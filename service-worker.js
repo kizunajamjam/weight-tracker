@@ -1,8 +1,32 @@
-const CACHE = 'weight-tracker-v2';
+const CACHE = 'weight-tracker-v3';
+// オフラインでも起動できるよう、初回にアプリ本体を保存しておく
 const LOCAL = [
+  './',
+  './index.html',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
+  './css/condition.css',
+  './js/main.js',
+  './js/core/config.js',
+  './js/core/date.js',
+  './js/core/nutrition.js',
+  './js/core/plan.js',
+  './js/core/readiness.js',
+  './js/core/running.js',
+  './js/core/summary.js',
+  './js/core/validation.js',
+  './js/core/weight.js',
+  './js/data/repo.js',
+  './js/data/storage.js',
+  './js/ui/charts.js',
+  './js/ui/dashboard.js',
+  './js/ui/dom.js',
+  './js/ui/forms.js',
+  './js/ui/plan.js',
+  './js/ui/running.js',
+  './js/ui/settings.js',
+  './js/ui/weight.js',
 ];
 
 self.addEventListener('install', e => {
@@ -19,39 +43,37 @@ self.addEventListener('activate', e => {
   self.clients.claim();
 });
 
+// ネットワーク優先、オフライン時のみキャッシュを使う
+function networkFirst(request, cacheKey = request) {
+  return fetch(request)
+    .then(res => {
+      if (res.ok) {
+        const clone = res.clone();
+        caches.open(CACHE).then(c => c.put(cacheKey, clone));
+      }
+      return res;
+    })
+    .catch(() => caches.match(cacheKey));
+}
+
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  const url = new URL(e.request.url);
 
-  // index.html（ナビゲーション） — ネットワーク優先、オフライン時のみキャッシュを使う
-  if (e.request.mode === 'navigate' || e.request.url.endsWith('/index.html') || e.request.url.endsWith('/')) {
-    e.respondWith(
-      fetch(e.request)
-        .then(res => {
-          const clone = res.clone();
-          caches.open(CACHE).then(c => c.put('./index.html', clone));
-          return res;
-        })
-        .catch(() => caches.match('./index.html'))
-    );
+  // index.html（ナビゲーション）
+  if (e.request.mode === 'navigate') {
+    e.respondWith(networkFirst(e.request, './index.html'));
     return;
   }
 
-  // CDN (Chart.js) — ネットワーク優先、キャッシュ fallback
-  if (e.request.url.includes('cdn.jsdelivr.net')) {
-    e.respondWith(
-      fetch(e.request)
-        .then(res => {
-          const clone = res.clone();
-          caches.open(CACHE).then(c => c.put(e.request, clone));
-          return res;
-        })
-        .catch(() => caches.match(e.request))
-    );
+  // CDN（Chart.js）
+  if (url.hostname === 'cdn.jsdelivr.net') {
+    e.respondWith(networkFirst(e.request));
     return;
   }
 
-  // ローカルファイル — キャッシュ優先
-  e.respondWith(
-    caches.match(e.request).then(cached => cached || fetch(e.request))
-  );
+  // 同じサイトのファイル（JS・CSS など）— 更新がすぐ反映されるようネットワーク優先
+  if (url.origin === self.location.origin) {
+    e.respondWith(networkFirst(e.request));
+  }
 });

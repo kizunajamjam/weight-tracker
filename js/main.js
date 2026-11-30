@@ -1,0 +1,91 @@
+// 大会・コンディション管理機能のエントリーポイント
+// 既存アプリ（index.html 内のスクリプト）とは window.WT を通してだけやり取りする。
+//   - 体重・身長・目標体重: 既存の records / 目標設定 を読み書き（既存の同期にそのまま乗る）
+//   - ラン・計画・設定: Firestore の users/{uid}.condition に同期
+import { Repo } from './data/repo.js';
+import { todayStr } from './core/date.js';
+import { renderDashboard } from './ui/dashboard.js';
+import { renderWeight } from './ui/weight.js';
+import { renderRunning } from './ui/running.js';
+import { renderPlan } from './ui/plan.js';
+import { renderSettings } from './ui/settings.js';
+import { destroyIn } from './ui/charts.js';
+import { esc } from './ui/dom.js';
+
+const WT = window.WT;
+
+// テスト用に日付を固定できる（?today=YYYY-MM-DD）
+const fixedToday = new URLSearchParams(location.search).get('today');
+const today = () => (fixedToday && /^\d{4}-\d{2}-\d{2}$/.test(fixedToday) ? fixedToday : todayStr());
+
+// ページ名 → [コンテナID, 描画関数] の一覧
+const VIEWS = {
+  home: [['ct-home', renderDashboard]],
+  graph: [['ct-weight', renderWeight]],
+  runs: [['ct-runs', renderRunning]],
+  plan: [['ct-plan', renderPlan], ['ct-settings', renderSettings]],
+};
+
+function activePage() {
+  return document.querySelector('.page.active')?.id.replace('page-', '') ?? 'home';
+}
+
+function render(ctx, page = activePage()) {
+  for (const [id, fn] of VIEWS[page] ?? []) {
+    const box = document.getElementById(id);
+    if (!box) continue;
+    destroyIn(box);
+    // 毎回新しい要素に描画し、イベントリスナーの重複登録を防ぐ
+    const section = document.createElement('section');
+    box.replaceChildren(section);
+    try { fn(section, ctx); } catch (e) {
+      console.error(e);
+      section.innerHTML = `<div class="card notice tone-danger">表示中にエラーが発生しました: ${esc(e.message)}</div>`;
+    }
+  }
+}
+
+function start() {
+  if (!WT) { console.error('WT bridge not found'); return; }
+  let repo;
+  try {
+    repo = new Repo(window.localStorage, today, {
+      weightStore: WT,
+      onPersist: (json, updatedAt) => WT.pushCondition(json, updatedAt),
+    });
+  } catch (e) {
+    console.error(e);
+    const box = document.getElementById('ct-home');
+    if (box) box.innerHTML = `<div class="card notice tone-danger"><strong>データを読み込めませんでした。</strong><br>${esc(e.message)}<br>データは削除していません。</div>`;
+    return;
+  }
+  const ctx = { repo, today };
+  window.__conditionRepo = repo; // デバッグ・テスト用
+
+  repo.subscribe(() => render(ctx));
+  // 既存アプリ側で体重・目標が変わった（入力タブでの記録・クラウドからの反映など）
+  WT.onWeightsChange(() => repo.refreshWeights());
+  // クラウドのラン・計画データが届いた
+  WT.onRemoteCondition(({ json, updatedAt }) => {
+    try {
+      if (repo.receiveRemote(json, updatedAt) === 'push') WT.pushCondition(repo.serialized(), repo.state.meta.updatedAt);
+    } catch (e) {
+      console.error('remote condition rejected', e);
+      WT.showToast('同期データを読み込めませんでした');
+    }
+  });
+  document.addEventListener('wt:pagechange', (e) => render(ctx, e.detail));
+  // 画面内の「詳細 ›」などのリンク
+  document.addEventListener('click', (e) => {
+    const g = e.target.closest('[data-goto]');
+    if (g) WT.showPage(g.dataset.goto);
+  });
+  // 日付が変わったら（朝アプリを開き直したとき等）再描画
+  let lastDay = today();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && today() !== lastDay) { lastDay = today(); render(ctx); }
+  });
+  render(ctx);
+}
+
+start();

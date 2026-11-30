@@ -22,6 +22,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js" integrity="sha384-mLD+wdwynYnAhgHAkdPP5hroWJXJTNy5C2OhPKM55zuiV2vjzFD1LtBohaHq2Ex8" crossorigin="anonymous"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js" integrity="sha384-NiuRnBs5Z0OgJ12kYJLSeWxANeJN369zH3+Zn0TGVPaCH/TKmbPFqfOmmLtrj+wg" crossorigin="anonymous"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="css/condition.css">
   <style>
     /* ── テーマ変数 ── */
     :root, [data-theme="light"] {
@@ -975,15 +976,23 @@
 
 <header>
   <div class="app-title">体重推移を公開したいダイエッター用アプリ</div>
-  <nav>
-    <button class="active" onclick="showPage('input')">入力</button>
-    <button onclick="showPage('graph')">グラフ</button>
-    <button onclick="showPage('guide')">使い方</button>
+  <nav class="nav-6">
+    <button class="active" data-page="home" onclick="showPage('home')">ホーム</button>
+    <button data-page="input" onclick="showPage('input')">入力</button>
+    <button data-page="graph" onclick="showPage('graph')">グラフ</button>
+    <button data-page="runs" onclick="showPage('runs')">ラン</button>
+    <button data-page="plan" onclick="showPage('plan')">計画</button>
+    <button data-page="guide" onclick="showPage('guide')">使い方</button>
   </nav>
 </header>
 
+<!-- ホーム（ダッシュボード）: js/ui/dashboard.js が描画 -->
+<div id="page-home" class="page active">
+  <div class="ct" id="ct-home"><div class="card" style="text-align:center;color:var(--text3)">読み込み中…</div></div>
+</div>
+
 <!-- 入力ページ -->
-<div id="page-input" class="page active">
+<div id="page-input" class="page">
 
   <div class="card">
     <h2>アカウント</h2>
@@ -1109,10 +1118,39 @@
     <button class="btn-story" onclick="openStory()">ストーリーズ用に表示</button>
   </div>
 
+  <!-- 減量の分析（7日平均・計画・予測）: js/ui/weight.js が描画 -->
+  <div class="ct" id="ct-weight"></div>
+
+</div>
+
+<!-- ランページ: js/ui/running.js が描画 -->
+<div id="page-runs" class="page">
+  <div class="ct" id="ct-runs"></div>
+</div>
+
+<!-- 計画ページ: js/ui/plan.js / settings.js が描画 -->
+<div id="page-plan" class="page">
+  <div class="ct" id="ct-plan"></div>
+  <div class="ct" id="ct-settings"></div>
 </div>
 
 <!-- 使い方ページ -->
 <div id="page-guide" class="page">
+
+  <div class="card">
+    <h2>ホーム（大会に向けた管理）</h2>
+    <p class="guide-text">大会までの日数、今日の練習予定、体重（直近7日平均と目標までの残り）、今週のランの達成率、今日の栄養目標、疲労・回復状態をまとめて表示します。朝は「今日の体重」を入力し、走ったら「✓ 完了を記録」で距離と時間を入れるだけでOKです。</p>
+  </div>
+
+  <div class="card">
+    <h2>ランと練習計画</h2>
+    <p class="guide-text">「計画」タブには大会日から逆算した週4回（＋余裕がある週は任意1回）の練習予定が入っています。実施したら記録、できなかったら「中止」で理由を残せます。痛みや強い疲労を記録すると、ホームに休養や軽めの練習への調整案が表示されます。大会日・目標タイム・減量計画は「計画」タブ下部の設定で変更できます。</p>
+  </div>
+
+  <div class="card">
+    <h2>減量のペース</h2>
+    <p class="guide-text">体重は日によって水分などで1kg前後動くため、「グラフ」タブ下部では7日平均と直近2週間の傾向で減量ペースを評価します。体重の0.5〜0.8%/週が走力を保ちやすい目安で、1%/週を超えると警告します。</p>
+  </div>
 
   <div class="card">
     <h2>体重を記録する</h2>
@@ -1231,6 +1269,7 @@ function saveLocal() {
   localStorage.setItem('weight_start_date', startDate);
   localStorage.setItem('weight_goal_date', goalDate);
   localStorage.setItem('weight_height', heightCm);
+  notifyWeightListeners();
 }
 
 function calcBMI(weightKg) {
@@ -1288,7 +1327,8 @@ function refreshAllUI() {
 async function syncToCloud() {
   if (!currentUser || !db) return;
   try {
-    await db.collection('users').doc(currentUser.uid).set({ records, goalWeight, startDate, goalDate, heightCm });
+    // merge: 大会・コンディション管理のデータ（condition フィールド）を上書きで消さないため
+    await db.collection('users').doc(currentUser.uid).set({ records, goalWeight, startDate, goalDate, heightCm }, { merge: true });
   } catch (e) {
     console.error('cloud sync failed', e);
     showToast('クラウド同期に失敗しました');
@@ -1314,6 +1354,7 @@ if (firebaseReady) {
     document.getElementById('account-signed-in').style.display = user ? 'flex' : 'none';
 
     if (unsubscribeCloud) { unsubscribeCloud(); unsubscribeCloud = null; }
+    lastRemoteCondition = null;
     if (!user) return;
 
     document.getElementById('account-name').textContent = user.displayName || user.email || '';
@@ -1334,6 +1375,7 @@ if (firebaseReady) {
       } else if (firstSnapshot) {
         await syncToCloud();
       }
+      deliverRemoteCondition(snap.exists ? snap.data() : {});
       if (firstSnapshot) { showToast('ログインしました'); firstSnapshot = false; }
     }, err => {
       console.error('cloud sync listener failed', err.code, err.message);
@@ -2114,11 +2156,12 @@ function renderStoryChart() {
 // ---- ページ切替 ----
 function showPage(name) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.page === name));
   document.getElementById(`page-${name}`).classList.add('active');
-  event.target.classList.add('active');
+  window.scrollTo(0, 0);
 
   if (name === 'graph') updateChart();
+  document.dispatchEvent(new CustomEvent('wt:pagechange', { detail: name }));
 }
 
 // ---- トースト ----
@@ -2151,8 +2194,62 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+// ---- 大会・コンディション管理（js/main.js）との橋渡し ----
+// 体重・身長・目標体重はこれまでどおり records 等に保存し、新機能はここを通して読み書きする。
+// ラン・練習計画・設定は Firestore の users/{uid}.condition（JSON 文字列）に保存する。
+const weightListeners = new Set();
+const conditionListeners = new Set();
+let lastRemoteCondition = null;
+
+function notifyWeightListeners() {
+  weightListeners.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
+}
+
+function deliverRemoteCondition(data) {
+  lastRemoteCondition = { json: data.condition || null, updatedAt: data.conditionUpdatedAt || '' };
+  conditionListeners.forEach(fn => { try { fn(lastRemoteCondition); } catch (e) { console.error(e); } });
+}
+
+window.WT = {
+  getRecords: () => records.slice(),
+  getProfile: () => ({ heightCm, goalWeight, startDate, goalDate }),
+  upsertWeight(date, weight) {
+    const i = records.findIndex(r => r.date === date);
+    if (i >= 0) records[i].weight = weight; else records.push({ date, weight });
+    records.sort((a, b) => a.date.localeCompare(b.date));
+    saveData();
+    renderRecordList();
+    if (chart) updateChart();
+  },
+  deleteWeight(date) {
+    records = records.filter(r => r.date !== date);
+    saveData();
+    renderRecordList();
+    if (chart) updateChart();
+  },
+  onWeightsChange(fn) { weightListeners.add(fn); },
+  onRemoteCondition(fn) {
+    conditionListeners.add(fn);
+    if (lastRemoteCondition) fn(lastRemoteCondition);
+  },
+  async pushCondition(json, updatedAt) {
+    if (!currentUser || !db) return false;
+    try {
+      await db.collection('users').doc(currentUser.uid).set({ condition: json, conditionUpdatedAt: updatedAt }, { merge: true });
+      return true;
+    } catch (e) {
+      console.error('condition sync failed', e);
+      showToast('クラウド同期に失敗しました');
+      return false;
+    }
+  },
+  showPage,
+  showToast,
+};
+
 // 初期化
 init();
 </script>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

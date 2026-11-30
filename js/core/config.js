@@ -1,0 +1,87 @@
+// アプリの初期設定値と列挙定義（UI に依存しない）
+
+export const HALF_MARATHON_KM = 21.0975;
+
+export const DEFAULT_SETTINGS = Object.freeze({
+  race: {
+    name: 'ハーフマラソン',
+    date: '2027-01-31',
+    distanceKm: HALF_MARATHON_KM,
+    targetTimeSec: 90 * 60, // 1:30:00 切り
+  },
+  body: {
+    heightCm: 169,
+    targetWeight: 65.0,
+    defaultStartWeight: 70.0,
+  },
+  // 減量計画（ユーザー希望値: 最初の1か月 -4.5kg、次の1か月 -1.0kg）
+  // milestones は起動時（移行時）に開始日・開始体重から生成する
+  weightPlan: {
+    desiredSteps: [
+      { months: 1, lossKg: 4.5 },
+      { months: 1, lossKg: 1.0 },
+    ],
+    milestones: [],     // [{ date, weight }]
+    source: 'desired',  // 'desired' | 'safe' | 'custom'
+  },
+  training: {
+    runsPerWeek: 4,
+    optionalRunsPerWeek: 1,
+    // 曜日割当（0=日…6=土）
+    weekdays: { quality: 2, easy1: 3, easy2: 5, long: 6, optional: 0 },
+  },
+  nutrition: {
+    maintenanceKcalPerKg: 33, // 運動を除いた維持カロリーの目安（kcal/kg）
+    deficitKcal: 500,         // 1日あたりの目標カロリー赤字
+    proteinGPerKg: 2.0,
+    fatGPerKg: 0.8,
+    saltMaxG: 7.5,
+  },
+});
+
+// ランニング／練習の種類
+export const RUN_TYPES = Object.freeze({
+  easy:      { label: 'イージージョグ', short: 'ジョグ',   color: '#22c55e', hard: false, defaultRpe: 3 },
+  recovery:  { label: 'リカバリーラン', short: 'リカバリー', color: '#14b8a6', hard: false, defaultRpe: 2 },
+  long:      { label: 'ロング走',       short: 'ロング',   color: '#3b82f6', hard: true,  defaultRpe: 5 },
+  threshold: { label: '閾値走',         short: '閾値',     color: '#f59e0b', hard: true,  defaultRpe: 7 },
+  interval:  { label: 'インターバル',   short: 'インター', color: '#ef4444', hard: true,  defaultRpe: 8 },
+  race:      { label: 'レース',         short: 'レース',   color: '#a855f7', hard: true,  defaultRpe: 9 },
+  other:     { label: 'その他',         short: 'その他',   color: '#64748b', hard: false, defaultRpe: 4 },
+});
+
+// 計画に置ける種類（ラン種別 + 休養）
+export const PLAN_TYPES = Object.freeze({
+  ...RUN_TYPES,
+  rest: { label: '休養日', short: '休養', color: '#94a3b8', hard: false, defaultRpe: 0 },
+});
+
+export const SKIP_REASONS = Object.freeze({
+  sick: '体調不良',
+  pain: '痛み・違和感',
+  fatigue: '疲労',
+  time: '時間がない',
+  weather: '天候',
+  adjusted: '計画調整',
+  other: 'その他',
+});
+
+export const PAIN_LEVELS = Object.freeze([
+  { value: 0, label: 'なし' },
+  { value: 1, label: '違和感' },
+  { value: 2, label: '痛み' },
+  { value: 3, label: '強い痛み' },
+]);
+
+export const PAIN_LOCATIONS = Object.freeze({
+  foot: '足裏・足首',
+  shin: 'すね',
+  calf: 'ふくらはぎ',
+  achilles: 'アキレス腱',
+  knee: '膝',
+  hamstring: 'ハムストリングス',
+  thigh: '太もも前',
+  hip: '股関節・お尻',
+  back: '腰',
+  other: 'その他',
+});

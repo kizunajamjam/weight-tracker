@@ -1,0 +1,173 @@
+// トレーニング計画の生成と予定/実績の比較（純粋関数）
+import { addDays, diffDays, weekStart, dayOfWeek } from './date.js';
+import { PLAN_TYPES } from './config.js';
+import { fmtPace } from './running.js';
+
+const round1 = (v) => Math.round(v * 10) / 10;
+
+/** 目標レースペース（秒/km）から各練習のペース帯 [速い側, 遅い側] を算出 */
+export function paceZones(racePaceSec) {
+  const rp = racePaceSec;
+  return {
+    recovery: [rp + 90, rp + 120],
+    easy: [rp + 50, rp + 85],
+    long: [rp + 40, rp + 75],
+    threshold: [rp - 10, rp - 5],
+    interval: [rp - 30, rp - 22],
+    race: [rp - 2, rp + 2],
+    other: null,
+    rest: null,
+  };
+}
+
+/**
+ * 大会から逆算した週ごとの内容。キーは「大会週から何週前か」。
+ * - 1週あたり主練習4回（ポイント練習1 + ジョグ2 + ロング1）+ 余裕がある週の任意ラン1回
+ * - ハードな日（ポイント練習・ロング走）は連続させない
+ * - 3週強化 → 1週回復、最後の2週で調整（テーパー）
+ */
+export const WEEK_BLOCKS = Object.freeze({
+  8: { phase: '基礎期', quality: { type: 'threshold', km: 8, detail: '閾値走 20分（前後にジョグ2km）' }, easy1: 6, easy2: 6, long: { km: 13, detail: '会話できるペースで' }, optional: 4 },
+  7: { phase: '基礎期', quality: { type: 'interval', km: 9, detail: '800m × 6（つなぎ 400m ジョグ）' }, easy1: 7, easy2: 6, long: { km: 14, detail: '会話できるペースで' }, optional: 4 },
+  6: { phase: '強化期', quality: { type: 'threshold', km: 10, detail: '閾値走 12分 × 2（つなぎ 3分ジョグ）' }, easy1: 7, easy2: 7, long: { km: 16, detail: '後半やや上げてもOK' }, optional: 5 },
+  5: { phase: '回復週', quality: { type: 'threshold', km: 8, detail: 'テンポ走 15分 ＋ 流し4本' }, easy1: 6, easy2: 5, long: { km: 12, detail: '疲労を抜く週。ゆっくり' }, optional: 0 },
+  4: { phase: '強化期', quality: { type: 'interval', km: 10, detail: '1000m × 5（つなぎ 400m ジョグ）' }, easy1: 7, easy2: 7, long: { km: 17, detail: '会話できるペースで' }, optional: 5 },
+  3: { phase: '特異期', quality: { type: 'threshold', km: 11, detail: '閾値走 10分 × 3（つなぎ 2分ジョグ）' }, easy1: 7, easy2: 7, long: { km: 18, detail: 'ラスト 5km を大会ペース' }, optional: 5 },
+  2: { phase: '特異期', quality: { type: 'interval', km: 11, detail: '1000m × 6（つなぎ 400m ジョグ）' }, easy1: 8, easy2: 7, long: { km: 18, detail: '中盤 8km を大会ペース' }, optional: 5 },
+  1: { phase: '調整期', quality: { type: 'threshold', km: 9, detail: '閾値走 10分 × 2' }, easy1: 6, easy2: 6, long: { km: 13, detail: '5km を大会ペースで確認' }, optional: 0 },
+});
+
+/** 大会週（大会日からの相対日 → 内容） */
+const RACE_WEEK = Object.freeze({
+  [-5]: { type: 'interval', km: 7, title: '刺激入れ', detail: '1km × 4 を大会ペース（つなぎ 400m ジョグ）' },
+  [-3]: { type: 'easy', km: 5, title: 'ジョグ', detail: '軽く。流し2〜3本' },
+  [-1]: { type: 'recovery', km: 3, title: '最終調整', detail: 'ごく軽いジョグで体をほぐす' },
+});
+
+const TITLE = { easy: 'イージージョグ', recovery: 'リカバリーラン', long: 'ロング走', threshold: '閾値走', interval: 'インターバル', race: '大会', rest: '休養日' };
+
+function newId() {
+  return (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
+}
+
+function blockFor(weeksBefore) {
+  if (weeksBefore >= 8) return WEEK_BLOCKS[8];
+  return WEEK_BLOCKS[weeksBefore];
+}
+
+/** 指定日が大会の何週前（月曜始まりの週単位）か */
+export function weeksBeforeRace(date, raceDate) {
+  return Math.round(diffDays(weekStart(date), weekStart(raceDate)) / 7);
+}
+
+export function phaseFor(date, raceDate) {
+  if (date > raceDate) return '大会後';
+  const w = weeksBeforeRace(date, raceDate);
+  return w === 0 ? '大会週' : blockFor(w).phase;
+}
+
+/**
+ * startDate〜raceDate の練習計画を生成する。
+ * 休養日は明示的なセッションとして持たない（予定がない日 = 休養日）。
+ */
+export function generatePlan({ startDate, raceDate, racePaceSec, weekdays }) {
+  const zones = paceZones(racePaceSec);
+  const sessions = [];
+  const push = (date, type, km, title, detail, optional = false) => {
+    sessions.push({
+      id: newId(), date, type, distanceKm: km, title, detail,
+      paceRange: zones[type] || null, optional, generated: true, edited: false,
+      status: null, skipReason: null, skipNote: '', adjustment: null,
+    });
+  };
+
+  for (let d = startDate; d <= raceDate; d = addDays(d, 1)) {
+    const rel = diffDays(raceDate, d);
+    if (rel === 0) { push(d, 'race', 21.1, '大会', `本番。目標ペース ${fmtPace(racePaceSec)}/km`); continue; }
+    const wb = weeksBeforeRace(d, raceDate);
+    if (wb === 0) {
+      const s = RACE_WEEK[rel];
+      if (s) push(d, s.type, s.km, s.title, s.detail);
+      continue;
+    }
+    const b = blockFor(wb);
+    const dow = dayOfWeek(d);
+    if (dow === weekdays.quality) push(d, b.quality.type, b.quality.km, TITLE[b.quality.type], b.quality.detail);
+    else if (dow === weekdays.easy1) push(d, 'easy', b.easy1, TITLE.easy, 'ゆっくり会話できるペース');
+    else if (dow === weekdays.easy2) push(d, 'easy', b.easy2, TITLE.easy, 'ゆっくり。ラスト流し3本');
+    else if (dow === weekdays.long) push(d, 'long', b.long.km, TITLE.long, b.long.detail);
+    else if (dow === weekdays.optional && b.optional > 0) push(d, 'recovery', b.optional, 'リカバリーラン（任意）', '余裕がある週だけ。疲労があれば休養', true);
+  }
+  return sessions;
+}
+
+/**
+ * 計画の再生成。過去の予定・記録済み（ステータスあり）・手動編集済みの予定は残し、
+ * 今日以降の未着手の自動生成分だけを置き換える。
+ */
+export function mergeRegeneratedPlan(existing, generated, today) {
+  const keep = existing.filter((s) => s.date < today || s.status || s.edited || !s.generated);
+  const keptDates = new Set(keep.filter((s) => s.date >= today).map((s) => s.date));
+  const fresh = generated.filter((s) => s.date >= today && !keptDates.has(s.date));
+  return [...keep, ...fresh].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}
+
+export function sessionsOn(sessions, date) {
+  return sessions.filter((s) => s.date === date);
+}
+
+/** セッションに実際に適用される内容（調整が適用されていればそちら） */
+export function effectiveSession(s) {
+  if (!s) return null;
+  return s.adjustment?.applied ? { ...s, ...s.adjustment.to } : s;
+}
+
+/**
+ * 予定と実績の照合でステータスを求める。
+ * 明示的なステータス（完了/中止など）を優先し、なければ同日のラン記録から推定する。
+ * 返り値: 'done' | 'partial' | 'skipped' | 'missed' | 'planned' | 'rest'
+ */
+export function sessionStatus(session, runsOnDate, today) {
+  const s = effectiveSession(session);
+  if (session.status === 'skipped') return 'skipped';
+  if (session.status === 'done') return 'done';
+  if (s.type === 'rest') return 'rest';
+  const km = runsOnDate.reduce((a, r) => a + (r.distanceKm || 0), 0);
+  if (km > 0) return km >= s.distanceKm * 0.8 ? 'done' : 'partial';
+  if (session.date < today) return session.optional ? 'rest' : 'missed';
+  return 'planned';
+}
+
+export const STATUS_LABELS = Object.freeze({
+  done: { label: '完了', icon: '✅' },
+  partial: { label: '一部', icon: '🔶' },
+  skipped: { label: '中止', icon: '⏸' },
+  missed: { label: '未実施', icon: '❌' },
+  planned: { label: '予定', icon: '' },
+  rest: { label: '休養', icon: '' },
+});
+
+/** 週の予定と実績の比較 */
+export function weekPlanSummary(sessions, runs, anyDate, today) {
+  const from = weekStart(anyDate);
+  const to = addDays(from, 6);
+  const ss = sessions.filter((s) => s.date >= from && s.date <= to);
+  const rs = runs.filter((r) => r.date >= from && r.date <= to);
+  const core = ss.map(effectiveSession).filter((s) => !s.optional && s.type !== 'rest');
+  const targetKm = round1(core.reduce((a, s) => a + (s.distanceKm || 0), 0));
+  const actualKm = round1(rs.reduce((a, r) => a + (r.distanceKm || 0), 0));
+  const statuses = ss.map((s) => sessionStatus(s, rs.filter((r) => r.date === s.date), today));
+  return {
+    from, to, targetKm, actualKm,
+    plannedRuns: core.length,
+    optionalRuns: ss.filter((s) => s.optional).length,
+    actualRuns: rs.length,
+    pct: targetKm > 0 ? Math.round((actualKm / targetKm) * 100) : null,
+    done: statuses.filter((x) => x === 'done').length,
+    skipped: statuses.filter((x) => x === 'skipped' || x === 'missed').length,
+  };
+}
+
+export function typeLabel(type) {
+  return PLAN_TYPES[type]?.label ?? type;
+}
