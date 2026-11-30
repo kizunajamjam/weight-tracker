@@ -1,6 +1,7 @@
 // トレーニング計画画面（週表示 / カレンダー表示）
 import { esc, segHtml, bindSeg, toneChip, openSheet, toast } from './dom.js';
 import { openRunForm, openSessionForm, openSkipForm, runLine } from './forms.js';
+import { openStrengthForm, strengthLine } from './careForms.js';
 import { PLAN_TYPES, SKIP_REASONS } from '../core/config.js';
 import { weekPlanSummary, sessionStatus, effectiveSession, STATUS_LABELS, phaseFor, weeksBeforeRace } from '../core/plan.js';
 import { fmtPace } from '../core/running.js';
@@ -38,6 +39,8 @@ function onClick(e, root, ctx, today) {
   if (!el) {
     const runEl = e.target.closest('[data-run]');
     if (runEl) { const run = ctx.repo.state.runs.find((r) => r.id === runEl.dataset.run); if (run) openRunForm(ctx, { run }); }
+    const stEl = e.target.closest('[data-strength]');
+    if (stEl) { const st = ctx.repo.state.strength.find((x) => x.id === stEl.dataset.strength); if (st) openStrengthForm(ctx, { session: st }); }
     return;
   }
   const { act, id, date } = el.dataset;
@@ -103,6 +106,8 @@ function dayContent(ctx, date, today) {
   const parts = sessions.map((s) => sessionBlock(s, dayRuns, date, today));
   if (!sessions.length) parts.push('<div class="small muted">休養日</div>');
   if (dayRuns.length) parts.push(`<div class="mt4">${dayRuns.map(runLine).join('')}</div>`);
+  const daySt = ctx.repo.state.strength.filter((x) => x.date === date);
+  if (daySt.length) parts.push(`<div class="mt4">${daySt.map(strengthLine).join('')}</div>`);
   const btns = [];
   if (date <= today && !sessions.some((s) => effectiveSession(s).type !== 'rest')) btns.push(`<button class="btn btn-ghost btn-sm" data-act="record" data-date="${date}">＋ ラン</button>`);
   btns.push(`<button class="link" data-act="add" data-date="${date}">＋ 予定</button>`);
@@ -154,7 +159,7 @@ function monthView(ctx, today) {
     cells.push(`<div class="cal-cell ${d === today ? 'today' : ''} ${d === settings.race.date ? 'race' : ''}" data-act="day" data-date="${d}">
       <span class="n">${i + 1}</span>
       ${t && e.type !== 'rest' ? `<span class="t" style="background:${t.color}${main.optional ? ';opacity:.55' : ''}">${e.type === 'race' ? '🏁' : e.distanceKm}</span>` : ''}
-      <span class="s">${icon}</span></div>`);
+      <span class="s">${icon}${ctx.repo.state.strength.some((x) => x.date === d) ? '💪' : ''}</span></div>`);
   }
   return `<div class="card">
     <div class="row between mb8">
@@ -165,7 +170,7 @@ function monthView(ctx, today) {
     <div class="cal-head">${['月', '火', '水', '木', '金', '土', '日'].map((x) => `<span>${x}</span>`).join('')}</div>
     <div class="cal-grid">${cells.join('')}</div>
     <div class="row wrap mt8 xsmall muted">${['easy', 'long', 'threshold', 'interval', 'recovery', 'race'].map((k) => `<span><span class="type-badge" style="background:${PLAN_TYPES[k].color}">${PLAN_TYPES[k].short}</span></span>`).join('')}
-      <span>✅完了 🔶一部 ⏸中止 ❌未実施</span></div>
+      <span>✅完了 🔶一部 ⏸中止 ❌未実施 💪筋トレ</span></div>
   </div>`;
 }
 
@@ -179,6 +184,8 @@ function openDaySheet(ctx, date, today) {
       if (el) { close(); sessionAction(ctx, el.dataset.act, el.dataset.id ? ctx.repo.findSession(el.dataset.id) : null, el.dataset.date); return; }
       const runEl = e.target.closest('[data-run]');
       if (runEl) { close(); const run = ctx.repo.state.runs.find((r) => r.id === runEl.dataset.run); if (run) openRunForm(ctx, { run }); }
+      const stEl = e.target.closest('[data-strength]');
+      if (stEl) { close(); const st = ctx.repo.state.strength.find((x) => x.id === stEl.dataset.strength); if (st) openStrengthForm(ctx, { session: st }); }
     });
   });
 }

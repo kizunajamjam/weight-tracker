@@ -2,6 +2,8 @@
 // 戻り値: { ok: boolean, errors: { field: message }, value: 正規化済みデータ }
 import { isValidDateStr } from './date.js';
 import { RUN_TYPES, PLAN_TYPES, PAIN_LOCATIONS, SKIP_REASONS } from './config.js';
+import { MEAL_SLOTS, NUTRIENTS } from './meals.js';
+import { STRENGTH_CATEGORIES } from './strength.js';
 
 const num = (v) => (v === '' || v == null ? null : typeof v === 'number' ? v : Number(String(v).trim().replace(',', '.')));
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -124,4 +126,99 @@ export function validateSettings({ raceDate, targetTimeSec, deficitKcal }) {
   const d = num(deficitKcal);
   if (!isNum(d) || d < 0 || d > 1000) errors.deficitKcal = '0〜1000kcal の範囲で入力してください';
   return result(errors, { raceDate, targetTimeSec: t, deficitKcal: d });
+}
+
+// ---------------- 第2段階: 食事・コンディション・筋トレ ----------------
+
+const NUTRIENT_MAX = { kcal: 5000, protein: 300, fat: 300, carbs: 800, salt: 50 };
+
+function validateNutrients(input, errors) {
+  const v = {};
+  for (const n of NUTRIENTS) {
+    const x = num(input[n.key]);
+    if (x == null) { v[n.key] = 0; continue; }
+    if (!isNum(x) || x < 0 || x > NUTRIENT_MAX[n.key]) { errors[n.key] = `0〜${NUTRIENT_MAX[n.key]}${n.unit} の範囲で入力してください`; continue; }
+    v[n.key] = n.digits === 0 ? Math.round(x) : Math.round(x * 10) / 10;
+  }
+  return v;
+}
+
+export function validateMeal(input, { today } = {}) {
+  const errors = {};
+  const v = {
+    date: input.date,
+    slot: input.slot,
+    name: (input.name ?? '').toString().trim(),
+    amount: (input.amount ?? '').toString().trim(),
+    presetId: input.presetId || null,
+  };
+  if (!isValidDateStr(v.date)) errors.date = '日付が正しくありません';
+  else if (today && v.date > today) errors.date = '未来の日付には記録できません';
+  if (!MEAL_SLOTS[v.slot]) errors.slot = '食事の区分を選択してください';
+  if (!v.name) errors.name = '食品名を入力してください';
+  else if (v.name.length > 40) errors.name = '40文字以内にしてください';
+  if (v.amount.length > 20) errors.amount = '20文字以内にしてください';
+  Object.assign(v, validateNutrients(input, errors));
+  return result(errors, v);
+}
+
+export function validatePreset(input) {
+  const errors = {};
+  const v = { name: (input.name ?? '').toString().trim(), amount: (input.amount ?? '').toString().trim() };
+  if (!v.name) errors.name = 'メニュー名を入力してください';
+  else if (v.name.length > 40) errors.name = '40文字以内にしてください';
+  if (v.amount.length > 20) errors.amount = '20文字以内にしてください';
+  Object.assign(v, validateNutrients(input, errors));
+  return result(errors, v);
+}
+
+/** 毎日のコンディション。すべて任意だが、1項目以上の入力が必要 */
+export function validateRecovery(input, { today } = {}) {
+  const errors = {};
+  const v = {
+    date: input.date,
+    sleepHours: num(input.sleepHours),
+    sleepQuality: int(input.sleepQuality),
+    fatigue: int(input.fatigue),
+    soreness: int(input.soreness),
+    painLevel: int(input.painLevel),
+    painLocation: input.painLocation || null,
+    condition: int(input.condition),
+    note: (input.note ?? '').toString().trim(),
+  };
+  if (!isValidDateStr(v.date)) errors.date = '日付が正しくありません';
+  else if (today && v.date > today) errors.date = '未来の日付には記録できません';
+  if (v.sleepHours != null && (!isNum(v.sleepHours) || v.sleepHours < 0 || v.sleepHours > 16)) errors.sleepHours = '0〜16時間で入力してください';
+  const range = (k, lo, hi) => { if (v[k] != null && (!Number.isInteger(v[k]) || v[k] < lo || v[k] > hi)) errors[k] = `${lo}〜${hi} で選択してください`; };
+  range('sleepQuality', 1, 5); range('fatigue', 1, 5); range('soreness', 0, 3); range('painLevel', 0, 3); range('condition', 1, 5);
+  if (v.painLocation && !PAIN_LOCATIONS[v.painLocation]) errors.painLocation = '部位を選択してください';
+  if (!v.painLevel) v.painLocation = null;
+  if (v.note.length > 200) errors.note = '200文字以内にしてください';
+  if (isNum(v.sleepHours)) v.sleepHours = Math.round(v.sleepHours * 10) / 10;
+  const filled = ['sleepHours', 'sleepQuality', 'fatigue', 'soreness', 'painLevel', 'condition'].some((k) => v[k] != null) || v.note;
+  if (!filled && !Object.keys(errors).length) errors.form = '1つ以上入力してください';
+  return result(errors, v);
+}
+
+export function validateStrength(input, { today } = {}) {
+  const errors = {};
+  const v = { date: input.date, note: (input.note ?? '').toString().trim(), items: [] };
+  if (!isValidDateStr(v.date)) errors.date = '日付が正しくありません';
+  else if (today && v.date > today) errors.date = '未来の日付には記録できません';
+  const items = Array.isArray(input.items) ? input.items : [];
+  if (!items.length) errors.items = '種目を1つ以上入力してください';
+  items.forEach((it, i) => {
+    const name = (it.name ?? '').toString().trim();
+    const sets = int(it.sets);
+    const reps = int(it.reps);
+    const unit = it.unit === 'sec' ? 'sec' : 'reps';
+    if (!name) { errors.items = `${i + 1}行目: 種目名を入力してください`; return; }
+    if (!STRENGTH_CATEGORIES[it.category]) { errors.items = `${i + 1}行目: 部位を選択してください`; return; }
+    if (!Number.isInteger(sets) || sets < 1 || sets > 20) { errors.items = `${i + 1}行目: セット数は1〜20`; return; }
+    const max = unit === 'sec' ? 600 : 500;
+    if (!Number.isInteger(reps) || reps < 1 || reps > max) { errors.items = `${i + 1}行目: ${unit === 'sec' ? '秒数は1〜600' : '回数は1〜500'}`; return; }
+    v.items.push({ exerciseId: it.exerciseId || null, name: name.slice(0, 40), category: it.category, unit, sets, reps });
+  });
+  if (v.note.length > 200) errors.note = '200文字以内にしてください';
+  return result(errors, v);
 }

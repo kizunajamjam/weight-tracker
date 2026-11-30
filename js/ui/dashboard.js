@@ -8,9 +8,12 @@ import { RATE_LEVELS, movingAverage, planWeightAt } from '../core/weight.js';
 import { READINESS_LEVELS } from '../core/readiness.js';
 import { STATUS_LABELS } from '../core/plan.js';
 import { DAY_TYPE_LABELS } from '../core/nutrition.js';
+import { WEEKLY_STRENGTH_TARGET } from '../core/strength.js';
+import { checkinFormHtml, bindCheckinForm, openCheckinForm, recoverySummary, openStrengthForm, strengthLine, openQuickAdd, guessSlot } from './careForms.js';
+import { intakeBars } from './meals.js';
+import { setTrainingTab } from './training.js';
 import { fmtPace, fmtDuration } from '../core/running.js';
 import { formatMD, formatYMD, addDays, dateRange, formatShort } from '../core/date.js';
-import { ValidationError } from '../data/repo.js';
 
 export function renderDashboard(root, ctx) {
   const today = ctx.today();
@@ -18,14 +21,32 @@ export function renderDashboard(root, ctx) {
   root.innerHTML = `
     <div class="small muted mb8">${esc(formatMD(today))}</div>
     ${raceCard(vm)}
+    ${checkinCard(vm, ctx)}
     ${trainingCard(vm)}
     ${weightCard(vm)}
     ${weekCard(vm)}
-    ${nutritionCard(vm)}
+    ${nutritionCard(vm, ctx)}
     ${conditionCard(vm)}
   `;
   bind(root, ctx, vm);
+  if (root.querySelector('[data-form="checkin"]')) bindCheckinForm(root, ctx, today);
   drawWeightMini(ctx, vm);
+}
+
+/** 朝のチェックイン（体重 + 体調）。記録済みなら1行の要約 */
+function checkinCard(vm, ctx) {
+  const r = vm.recovery;
+  const w = vm.weight.todayWeight;
+  if (r) {
+    return `<div class="card">
+      <div class="card-title">今朝のコンディション <button class="link" data-act="edit-checkin">編集</button></div>
+      <div class="small">${w != null ? `<strong>${fmtKg(w)}kg</strong> · ` : '<button class="link" data-act="edit-checkin">体重を記録</button> · '}${esc(recoverySummary(r))}</div>
+    </div>`;
+  }
+  return `<div class="card">
+    <div class="card-title">朝のチェックイン <span class="xsmall muted">分かる項目だけでOK</span></div>
+    ${checkinFormHtml(ctx, vm.today)}
+  </div>`;
 }
 
 function raceCard({ race }) {
@@ -50,8 +71,11 @@ function trainingCard(vm) {
   const e = training.effective;
   let body;
   if (!s || e.type === 'rest') {
+    const needStrength = vm.strength.week.count < WEEKLY_STRENGTH_TARGET && !vm.strength.today.length && readiness.level !== 'rest';
     body = `<div class="mid">🛌 休養日</div>
-      <div class="small muted mt4">ストレッチ・軽い筋トレ・睡眠を優先。${s?.adjustment?.applied ? '（体調に合わせて休養に変更済み）' : ''}</div>`;
+      <div class="small muted mt4">ストレッチ・睡眠を優先。${s?.adjustment?.applied ? '（体調に合わせて休養に変更済み）' : ''}</div>
+      ${needStrength ? `<div class="notice tone-ok">💪 今日は筋トレ（20〜30分）がおすすめです（今週 ${vm.strength.week.count}/${WEEKLY_STRENGTH_TARGET}回）。
+        <div class="btn-row"><button class="btn btn-sm btn-primary" data-act="record-strength">筋トレを記録</button></div></div>` : ''}`;
   } else {
     const t = PLAN_TYPES[e.type];
     const st = STATUS_LABELS[training.status];
@@ -80,7 +104,8 @@ function trainingCard(vm) {
   } else {
     actions = `<div class="btn-row"><button class="btn btn-ghost" data-act="record-free">＋ ランを記録</button></div>`;
   }
-  const done = training.runsToday.length ? `<div class="mt8">${training.runsToday.map(runLine).join('')}</div>` : '';
+  const done = training.runsToday.length || vm.strength.today.length
+    ? `<div class="mt8">${training.runsToday.map(runLine).join('')}${vm.strength.today.map(strengthLine).join('')}</div>` : '';
   const others = training.others.length ? `<div class="xsmall muted mt8">ほかの予定: ${training.others.map((o) => esc(o.title)).join('、')}</div>` : '';
   return `<div class="card hero" style="border-color:${s && e.type !== 'rest' ? PLAN_TYPES[e.type].color : 'var(--border)'}">
     <div class="card-title">今日のトレーニング <span class="chip tone-${rl.tone}">${rl.icon} ${esc(rl.label)}</span></div>
@@ -89,12 +114,6 @@ function trainingCard(vm) {
 
 function weightCard({ weight: w }) {
   const rate = w.rateLevel ? RATE_LEVELS[w.rateLevel] : null;
-  const input = w.todayWeight == null
-    ? `<form class="row mt8" data-form="quick-weight" novalidate>
-        <input class="big-input" type="number" name="weight" inputmode="decimal" step="0.1" placeholder="${fmtKg(w.latest?.weight ?? 70)}" aria-label="今日の体重">
-        <span class="muted">kg</span><button class="btn btn-primary" type="submit">記録</button></form>
-       <div class="err small" data-err="weight" style="color:var(--red)"></div>`
-    : '';
   return `<div class="card">
     <div class="card-title">体重 <button class="link" data-goto="graph">詳細 ›</button></div>
     <div class="stats">
@@ -105,13 +124,12 @@ function weightCard({ weight: w }) {
       <div class="stat"><div class="lbl">目標まで</div><div class="val">${w.remaining != null ? (w.remaining > 0 ? fmtKg(w.remaining) : '達成') : '--'}${w.remaining > 0 ? '<span class="unit">kg</span>' : ''}</div>
         <div class="sub">${w.vsPlan != null ? `計画比 ${signed(w.vsPlan)}kg` : ''}</div></div>
     </div>
-    ${input}
     <div class="chart xs mt8"><canvas id="dash-weight"></canvas></div>
     ${rate ? `<div class="row mt8 wrap">${toneChip(rate.tone, `減量ペース: ${rate.label}`)}<span class="xsmall muted">${signed(w.trend.kgPerWeek, 2)}kg/週（${w.trend.pctPerWeek}%）</span></div>` : '<div class="xsmall muted mt8">減量ペースは2週間ほど記録すると表示されます</div>'}
   </div>`;
 }
 
-function weekCard({ week, lastRun }) {
+function weekCard({ week, lastRun, strength }) {
   const pct = week.pct ?? 0;
   return `<div class="card">
     <div class="card-title">今週のランニング <button class="link" data-goto="plan">計画 ›</button></div>
@@ -121,29 +139,34 @@ function weekCard({ week, lastRun }) {
       <div class="stat"><div class="lbl">目標達成率</div><div class="val">${week.pct ?? '--'}<span class="unit">%</span></div><div class="sub">目標 ${week.targetKm}km</div></div>
     </div>
     <div class="prog ${pct >= 100 ? 'green' : ''}"><div style="width:${Math.min(100, pct)}%"></div></div>
+    <div class="row between small mt4"><span>💪 筋トレ ${strength.week.count}/${WEEKLY_STRENGTH_TARGET}回</span>
+      <button class="link" data-act="goto-strength">筋トレ ›</button></div>
     ${lastRun ? `<div class="xsmall muted mt8">直近のラン</div>${runLine(lastRun)}` : '<div class="xsmall muted mt8">まだラン記録がありません</div>'}
   </div>`;
 }
 
-function nutritionCard({ nutrition: n }) {
+function nutritionCard({ nutrition: day }, ctx) {
+  const soy = ctx.repo.state.mealPresets.find((p) => p.key === 'soy') ?? ctx.repo.state.mealPresets.find((p) => p.name.includes('ソイプロテイン'));
+  const soyDone = (slot) => day.meals.some((m) => m.slot === slot && soy && m.presetId === soy.id);
+  const soyBtn = (slot, label) => soyDone(slot)
+    ? `<span class="chip tone-good">✓ ${label}</span>`
+    : `<button class="btn btn-ghost btn-sm" data-act="soy" data-slot="${slot}">＋ ${label}</button>`;
   return `<div class="card">
-    <div class="card-title">今日の栄養目標 ${toneChip('muted', DAY_TYPE_LABELS[n.dayType])}</div>
-    <div class="stats three">
-      <div class="stat"><div class="lbl">カロリー</div><div class="val">${n.kcal.toLocaleString()}<span class="unit">kcal</span></div></div>
-      <div class="stat"><div class="lbl">タンパク質</div><div class="val">${n.protein}<span class="unit">g</span></div></div>
-      <div class="stat"><div class="lbl">糖質</div><div class="val">${n.carbs}<span class="unit">g</span></div></div>
-    </div>
-    <div class="xsmall muted mt8">脂質 ${n.fat}g 以内 · 食塩 ${n.saltMax ?? n.saltMaxG}g 未満 · ソイプロテイン朝晩20g を含めてOK</div>
-    ${n.dayType === 'race' ? '<div class="notice tone-info">大会直前は減量より糖質補給（カーボローディング）を優先しましょう。</div>' : ''}
-    <div class="xsmall muted mt4">※ 食事記録・実績との比較は次の段階で追加予定です</div>
+    <div class="card-title">今日の食事・栄養 ${toneChip('muted', DAY_TYPE_LABELS[day.targets.dayType])}</div>
+    ${intakeBars(day, { keys: ['kcal', 'protein', 'carbs', 'fat'] })}
+    ${day.advice.filter((a) => a.tone !== 'good').slice(0, 2).map((a) => `<div class="notice tone-${a.tone}">${esc(a.text)}</div>`).join('')}
+    ${day.targets.dayType === 'race' ? '<div class="notice tone-info">大会直前は減量より糖質補給（カーボローディング）を優先しましょう。</div>' : ''}
+    ${soy ? `<div class="row wrap mt8"><span class="small">🥛 ソイプロテイン</span>${soyBtn('breakfast', '朝')}${soyBtn('dinner', '夜')}</div>` : ''}
+    <div class="btn-row"><button class="btn btn-primary" data-act="add-meal">＋ 食事を記録</button><button class="btn btn-ghost" data-goto="meals">詳細</button></div>
   </div>`;
 }
 
-function conditionCard({ readiness }) {
+function conditionCard(vm) {
+  const { readiness } = vm;
   const rl = READINESS_LEVELS[readiness.level];
   const items = readiness.reasons.length
     ? readiness.reasons.map((r) => `<div class="notice tone-${r.tone}">${esc(r.text)}</div>`).join('')
-    : '<div class="small muted">疲労・痛みの兆候は見られません。ラン記録の「疲労度」「痛み」を入力すると判定精度が上がります。</div>';
+    : `<div class="small muted">疲労・痛みの兆候は見られません。${vm.recovery ? '' : '朝のチェックインを記録すると判定精度が上がります。'}</div>`;
   return `<div class="card">
     <div class="card-title">疲労・回復状態 <span class="chip tone-${rl.tone}">${rl.icon} ${esc(rl.label)}</span></div>
     ${items}
@@ -167,15 +190,19 @@ function bind(root, ctx, vm) {
     else if (act === 'clear-status') ctx.repo.clearSessionStatus(s.id);
     else if (act === 'apply-adj') { ctx.repo.applyAdjustment(s.id, vm.adjustment); toast('今日の予定を調整しました'); }
     else if (act === 'revert-adj') ctx.repo.revertAdjustment(s.id);
-  });
-  root.querySelector('[data-form="quick-weight"]')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    try {
-      ctx.repo.upsertWeight(vm.today, e.target.weight.value);
-      toast('体重を記録しました');
-    } catch (err) {
-      const box = root.querySelector('[data-err="weight"]');
-      if (box) box.textContent = err instanceof ValidationError ? err.errors.weight || err.message : err.message;
+    else if (act === 'edit-checkin') openCheckinForm(ctx, vm.today);
+    else if (act === 'record-strength') openStrengthForm(ctx, {});
+    else if (act === 'goto-strength') { setTrainingTab('strength'); window.WT?.showPage('runs'); }
+    else if (act === 'add-meal') openQuickAdd(ctx, { date: vm.today, slot: guessSlot() });
+    else if (act === 'soy') {
+      const soy = ctx.repo.state.mealPresets.find((p) => p.key === 'soy') ?? ctx.repo.state.mealPresets.find((p) => p.name.includes('ソイプロテイン'));
+      const slot = e.target.closest('[data-act]').dataset.slot;
+      if (soy) { ctx.repo.addMealFromPreset(soy.id, vm.today, slot); toast(`ソイプロテイン（${slot === 'breakfast' ? '朝' : '夜'}）を記録しました`); }
+    }
+    const strengthEl = e.target.closest('[data-strength]');
+    if (strengthEl && !act) {
+      const st = ctx.repo.state.strength.find((x) => x.id === strengthEl.dataset.strength);
+      if (st) openStrengthForm(ctx, { session: st });
     }
   });
 }

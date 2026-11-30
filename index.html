@@ -976,12 +976,13 @@
 
 <header>
   <div class="app-title">体重推移を公開したいダイエッター用アプリ</div>
-  <nav class="nav-6">
+  <nav class="nav-tabs-many">
     <button class="active" data-page="home" onclick="showPage('home')">ホーム</button>
     <button data-page="input" onclick="showPage('input')">入力</button>
     <button data-page="graph" onclick="showPage('graph')">グラフ</button>
-    <button data-page="runs" onclick="showPage('runs')">ラン</button>
+    <button data-page="runs" onclick="showPage('runs')">練習</button>
     <button data-page="plan" onclick="showPage('plan')">計画</button>
+    <button data-page="meals" onclick="showPage('meals')">食事</button>
     <button data-page="guide" onclick="showPage('guide')">使い方</button>
   </nav>
 </header>
@@ -1123,9 +1124,14 @@
 
 </div>
 
-<!-- ランページ: js/ui/running.js が描画 -->
+<!-- 練習ページ（ラン・筋トレ・回復）: js/ui/training.js が描画 -->
 <div id="page-runs" class="page">
   <div class="ct" id="ct-runs"></div>
+</div>
+
+<!-- 食事ページ: js/ui/meals.js が描画 -->
+<div id="page-meals" class="page">
+  <div class="ct" id="ct-meals"></div>
 </div>
 
 <!-- 計画ページ: js/ui/plan.js / settings.js が描画 -->
@@ -1144,7 +1150,22 @@
 
   <div class="card">
     <h2>ランと練習計画</h2>
-    <p class="guide-text">「計画」タブには大会日から逆算した週4回（＋余裕がある週は任意1回）の練習予定が入っています。実施したら記録、できなかったら「中止」で理由を残せます。痛みや強い疲労を記録すると、ホームに休養や軽めの練習への調整案が表示されます。大会日・目標タイム・減量計画は「計画」タブ下部の設定で変更できます。</p>
+    <p class="guide-text">「練習」タブの「ラン」で記録と分析、「計画」タブには大会日から逆算した週4回（＋余裕がある週は任意1回）の練習予定が入っています。実施したら記録、できなかったら「中止」で理由を残せます。痛みや強い疲労を記録すると、ホームに休養や軽めの練習への調整案が表示されます。大会日・目標タイム・減量計画は「計画」タブ下部の設定で変更できます。</p>
+  </div>
+
+  <div class="card">
+    <h2>朝のチェックイン</h2>
+    <p class="guide-text">ホームの「朝のチェックイン」で、体重・睡眠時間・睡眠の質・起床時の疲労感・筋肉痛・痛み・体調をまとめて記録できます。分かる項目だけでOKです。痛みや睡眠不足があると、今日の練習を軽くする提案が出ます。過去の記録は「練習」タブの「回復」で見られます。</p>
+  </div>
+
+  <div class="card">
+    <h2>食事の記録</h2>
+    <p class="guide-text">「食事」タブの各食事の「＋ 追加」から、よく食べるメニューをタップするだけで記録できます（量は ×0.5〜×2 で調整）。「前日と同じ」や手入力にも対応しています。目標は体重と練習内容から自動計算され、タンパク質・炭水化物の不足や脂質・食塩の摂りすぎが分かります。ソイプロテインはホームの「朝」「夜」ボタンでワンタップ記録できます。</p>
+  </div>
+
+  <div class="card">
+    <h2>筋トレ</h2>
+    <p class="guide-text">「練習」タブの「筋トレ」から記録します。「ランナー基本」「お尻・股関節」「サッカー強化」などのメニューをタップすると種目・セット数がまとめて入り、「前回と同じ」も使えます。週2回を目安に、部位ごとの最終実施日を確認できます。</p>
   </div>
 
   <div class="card">

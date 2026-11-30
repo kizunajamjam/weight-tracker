@@ -140,3 +140,51 @@ test('Repo: ラン記録の CRUD とバリデーション', () => {
   repo.deleteRun(r.id);
   assert.equal(repo.state.runs.length, 0);
 });
+
+test('v1 → v2: 第2段階のデータ枠とよく食べるメニュー（ソイプロテイン等）を追加', () => {
+  const v1 = { schemaVersion: 1, settings: {}, runs: [{ id: 'a', date: '2026-12-01', type: 'easy', distanceKm: 5, durationSec: 1800 }], planSessions: [], meta: { updatedAt: 'x' } };
+  const st = new MemStorage({ [STATE_KEY]: JSON.stringify(v1) });
+  const s = loadState(st, '2026-12-02');
+  assert.equal(s.schemaVersion, 2);
+  assert.equal(s.runs.length, 1, '既存のラン記録は保持');
+  assert.ok(s.mealPresets.some((p) => p.name === 'ソイプロテイン' && p.amount === '20g'));
+  assert.deepEqual(s.meals, []);
+  assert.deepEqual(s.recovery, {});
+  assert.ok(st.getItem(`${STATE_KEY}-backup-v1`), '移行前のデータを退避');
+});
+
+test('Repo: 食事（プリセット・倍率・コピー・編集・削除）', () => {
+  const repo = new Repo(new MemStorage(), () => '2026-12-02');
+  const soy = repo.state.mealPresets.find((p) => p.name === 'ソイプロテイン');
+  repo.addMealFromPreset(soy.id, '2026-12-02', 'breakfast');
+  repo.addMealFromPreset(soy.id, '2026-12-02', 'dinner', 1.5);
+  assert.equal(repo.state.meals.length, 2);
+  assert.equal(repo.state.meals[1].protein, 23.4);
+  assert.equal(repo.state.meals[1].amount, '20g ×1.5');
+  assert.equal(soy.uses, 2);
+  const m = repo.addMeal({ date: '2026-12-01', slot: 'lunch', name: '定食', amount: '1人前', kcal: 650, protein: 30, fat: 18, carbs: 90, salt: 3.5 });
+  assert.equal(repo.copyMeals('2026-12-01', '2026-12-02', 'lunch'), 1);
+  repo.updateMeal(m.id, { kcal: 700 });
+  assert.equal(repo.state.meals.find((x) => x.id === m.id).kcal, 700);
+  assert.throws(() => repo.addMeal({ date: '2026-12-02', slot: 'lunch', name: '' }));
+  repo.deleteMeal(m.id);
+  assert.equal(repo.state.meals.length, 3);
+  repo.savePreset(null, { name: '自家製カレー', amount: '1皿', kcal: 750, protein: 25, fat: 22, carbs: 110, salt: 3 });
+  assert.ok(repo.state.mealPresets.some((p) => p.name === '自家製カレー'));
+});
+
+test('Repo: コンディションと筋トレ', () => {
+  const repo = new Repo(new MemStorage(), () => '2026-12-02');
+  repo.upsertRecovery('2026-12-02', { sleepHours: 7, fatigue: 2, condition: 4 });
+  assert.equal(repo.state.recovery['2026-12-02'].sleepHours, 7);
+  repo.upsertRecovery('2026-12-02', { sleepHours: 6.5, fatigue: 3 });
+  assert.equal(repo.state.recovery['2026-12-02'].sleepHours, 6.5);
+  assert.throws(() => repo.upsertRecovery('2026-12-03', { sleepHours: 7 }), /未来/);
+  repo.deleteRecovery('2026-12-02');
+  assert.equal(repo.state.recovery['2026-12-02'], undefined);
+  const s = repo.addStrength({ date: '2026-12-02', items: [{ name: 'スクワット', category: 'lower', unit: 'reps', sets: 3, reps: 15 }] });
+  repo.updateStrength(s.id, { ...s, items: [...s.items, { name: 'プランク', category: 'core', unit: 'sec', sets: 3, reps: 45 }] });
+  assert.equal(repo.state.strength[0].items.length, 2);
+  repo.deleteStrength(s.id);
+  assert.equal(repo.state.strength.length, 0);
+});

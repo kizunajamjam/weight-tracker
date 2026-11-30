@@ -9,12 +9,22 @@
 import { DEFAULT_SETTINGS } from '../core/config.js';
 import { toSeries, latestEntry, buildDesiredPlan } from '../core/weight.js';
 import { addDays } from '../core/date.js';
+import { DEFAULT_PRESETS } from '../core/meals.js';
 
 // 同じ GitHub Pages ドメインの別アプリ（diet-tracker）と localStorage を共有するため、固有のキー名にする
 export const STATE_KEY = 'wt-condition';
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
+
+function newId() {
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/** よく食べるメニューの初期登録（ソイプロテインなど） */
+export function defaultPresets() {
+  return DEFAULT_PRESETS.map((p) => ({ id: newId(), ...clone(p), uses: 0, builtin: true }));
+}
 
 export function createEmptyState(today) {
   return {
@@ -24,10 +34,10 @@ export function createEmptyState(today) {
     runs: [],
     planSessions: [],
     // 第2段階で使用（スキーマは先に用意しておく）
-    meals: [],
-    mealPresets: [],
-    strength: [],
-    recovery: {},
+    meals: [],          // [{ id, date, slot, name, amount, kcal, protein, fat, carbs, salt, presetId, createdAt, updatedAt }]
+    mealPresets: defaultPresets(), // [{ id, name, amount, kcal, protein, fat, carbs, salt, uses, builtin }]
+    strength: [],       // [{ id, date, items: [{ exerciseId, name, category, unit, sets, reps }], note, createdAt, updatedAt }]
+    recovery: {},       // { 'YYYY-MM-DD': { sleepHours, sleepQuality, fatigue, soreness, painLevel, painLocation, condition, note, updatedAt } }
     meta: { createdAt: today, updatedAt: '', planGeneratedAt: null },
   };
 }
@@ -51,8 +61,18 @@ export function initWeightPlan(state, today) {
   return state;
 }
 
-// schemaVersion n → n+1（例: 1: (s) => { s.newField ??= []; s.schemaVersion = 2; return s; }）
-export const MIGRATIONS = {};
+// schemaVersion n → n+1
+export const MIGRATIONS = {
+  // v1 → v2: 食事・コンディション・筋トレ（第2段階）。よく食べるメニューの初期登録を追加
+  1: (s) => {
+    s.meals = Array.isArray(s.meals) ? s.meals : [];
+    s.strength = Array.isArray(s.strength) ? s.strength : [];
+    s.recovery = s.recovery && typeof s.recovery === 'object' ? s.recovery : {};
+    s.mealPresets = Array.isArray(s.mealPresets) && s.mealPresets.length ? s.mealPresets : defaultPresets();
+    s.schemaVersion = 2;
+    return s;
+  },
+};
 
 function deepMergeDefaults(obj, defaults) {
   const out = { ...(obj || {}) };

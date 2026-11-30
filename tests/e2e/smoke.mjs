@@ -68,10 +68,23 @@ assert.equal(await ls('weight_records'), JSON.stringify(RECORDS), '起動した�
 assert.ok((await cond()).planSessions.length > 30, '練習計画が生成される');
 await shot('01-home');
 
-// 2) ホームで今日の体重 → 既存の records と「入力」タブの一覧に反映
-await page.fill('[data-form="quick-weight"] input', '69.7');
-await page.click('[data-form="quick-weight"] button');
+// 2) 朝のチェックイン（体重 + 体調）→ 体重は既存の records と「入力」タブの一覧に反映
+await page.fill('[data-form="checkin"] [name="weight"]', '999');
+await page.click('[data-form="checkin"] button[type="submit"]');
+await page.waitForSelector('[data-form="checkin"] >> text=20〜300kg');
+await page.fill('[data-form="checkin"] [name="weight"]', '69.7');
+await page.fill('[data-form="checkin"] [name="sleepHours"]', '7.5');
+await page.click('[data-form="checkin"] [data-seg="sleepQuality"] button[data-v="4"]');
+await page.click('[data-form="checkin"] [data-seg="fatigue"] button[data-v="2"]');
+await page.click('[data-form="checkin"] [data-seg="soreness"] button[data-v="1"]');
+await page.click('[data-form="checkin"] [data-seg="painLevel"] button[data-v="0"]');
+await page.click('[data-form="checkin"] [data-seg="condition"] button[data-v="4"]');
+await shot('01b-checkin');
+await page.click('[data-form="checkin"] button[type="submit"]');
+await page.waitForSelector('#ct-home >> text=今朝のコンディション');
+await page.waitForSelector('#ct-home >> text=睡眠 7.5h（質4）');
 await page.waitForFunction(() => JSON.parse(localStorage.getItem('weight_records')).some((r) => r.date === '2026-12-01' && r.weight === 69.7));
+assert.equal((await cond()).recovery['2026-12-01'].fatigue, 2);
 await nav('input');
 await page.waitForSelector('#record-list >> text=69.7 kg');
 
@@ -94,6 +107,45 @@ await page.click('.sheet button[type="submit"]');
 await page.waitForSelector('.sheet', { state: 'detached' });
 await page.waitForSelector('#ct-home >> text=✅ 完了');
 assert.equal((await cond()).runs.length, 1);
+
+// 4b) 食事: ホームのソイプロテイン（朝）→ 食事タブでメニューから追加・手入力（バリデーション）
+await page.click('#ct-home [data-act="soy"][data-slot="breakfast"]');
+await page.waitForSelector('#ct-home >> text=✓ 朝');
+await nav('meals');
+await page.waitForSelector('#ct-meals >> text=栄養の目標と実績');
+await page.click('#ct-meals [data-act="add"][data-slot="lunch"]');
+await page.click('.sheet [data-seg="factor"] button[data-v="1.5"]');
+await page.click('.sheet [data-preset] >> text=ごはん');
+await page.click('.sheet [data-preset] >> text=鶏むね肉（皮なし）');
+await page.click('.sheet [data-act="manual"]');
+await page.click('.sheet button[type="submit"]');
+await page.waitForSelector('.sheet >> text=食品名を入力してください');
+await page.fill('.sheet [name="name"]', 'ブロッコリー');
+await page.fill('.sheet [name="amount"]', '100g');
+await page.fill('.sheet [name="kcal"]', '37');
+await page.fill('.sheet [name="protein"]', '5.4');
+await page.click('.sheet button[type="submit"]');
+await page.waitForSelector('.sheet', { state: 'detached' });
+await page.waitForSelector('#ct-meals >> text=ブロッコリー');
+let st = await cond();
+assert.equal(st.meals.length, 4);
+assert.equal(st.meals.find((m) => m.name === 'ごはん').kcal, 351, '×1.5');
+await shot('07-meals');
+
+// 4c) 筋トレ（テンプレート）と回復の記録
+await nav('runs');
+await page.click('#ct-runs [data-seg="ttab"] button[data-v="strength"]');
+await page.click('#ct-runs [data-act="add"]');
+await page.click('.sheet [data-tpl="hip"]');
+await page.click('.sheet button[type="submit"]');
+await page.waitForSelector('.sheet', { state: 'detached' });
+await page.waitForSelector('#ct-runs >> text=片脚ヒップリフト');
+assert.equal((await cond()).strength[0].items.length, 4);
+await shot('08-strength');
+await page.click('#ct-runs [data-seg="ttab"] button[data-v="recovery"]');
+await page.waitForSelector('#ct-recovery-chart');
+await shot('09-recovery');
+await page.click('#ct-runs [data-seg="ttab"] button[data-v="run"]');
 
 // 5) グラフ（既存グラフ + 減量の分析）、ストーリーズ
 await nav('graph');
@@ -122,6 +174,15 @@ await page.click('#ct-plan [data-seg="view"] button[data-v="month"]');
 await page.waitForSelector('#ct-plan .cal-grid');
 await page.waitForSelector('#ct-settings >> text=大会・目標');
 
+// 6b) 翌朝のチェックインで膝の痛み → 休養推奨と調整案
+await page.goto(url('2026-12-04'));
+await page.click('[data-form="checkin"] [data-seg="painLevel"] button[data-v="2"]');
+await page.selectOption('[data-form="checkin"] [name="painLocation"]', 'knee');
+await page.click('[data-form="checkin"] button[type="submit"]');
+await page.waitForSelector('#ct-home >> text=休養推奨');
+await page.waitForSelector('#ct-home >> text=膝に痛み');
+await shot('10-home-pain');
+
 // 7) Googleログイン → 体重（既存）とラン・計画（新規）が同じドキュメントに保存される
 await nav('input');
 await page.click('#google-signin-btn');
@@ -129,6 +190,8 @@ await page.waitForSelector('#account-signed-in', { state: 'visible' });
 await page.waitForFunction(() => window.__fake.doc?.records && window.__fake.doc?.condition);
 let doc = await page.evaluate(() => window.__fake.doc);
 assert.equal(JSON.parse(doc.condition).runs.length, 1);
+assert.equal(JSON.parse(doc.condition).meals.length, 4, '食事も同期');
+assert.equal(JSON.parse(doc.condition).strength.length, 1, '筋トレも同期');
 assert.ok(doc.records.length >= 6);
 assert.ok(await page.evaluate(() => window.__fake.writes.every((w) => w.opts?.merge)), 'すべて merge で書き込む');
 

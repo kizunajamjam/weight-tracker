@@ -54,3 +54,34 @@ test('大会2日前からは赤字なし（カーボローディング）', () =
   const t = dailyTargets({ weightKg: 66, session: { type: 'recovery', distanceKm: 3 }, daysToRace: 1, settings: DEFAULT_SETTINGS.nutrition });
   assert.ok(t.estimatedDeficit <= 0);
 });
+
+import { validateRecovery } from '../js/core/validation.js';
+
+test('毎日のコンディション: 痛み・体調不良・疲労・睡眠不足を反映', () => {
+  const t = '2026-12-05';
+  const lv = (log, extra = {}) => assessReadiness({ runs: [], today: t, recovery: { [t]: log, ...extra } }).level;
+  assert.equal(lv({ painLevel: 2, painLocation: 'knee' }), 'rest');
+  assert.equal(lv({ painLevel: 1 }), 'caution');
+  assert.equal(lv({ condition: 1 }), 'rest');
+  assert.equal(lv({ condition: 2 }), 'caution');
+  assert.equal(lv({ fatigue: 5 }), 'rest');
+  assert.equal(lv({ fatigue: 4 }), 'caution');
+  assert.equal(lv({ soreness: 3 }), 'caution');
+  assert.equal(lv({ sleepHours: 5 }), 'caution');
+  assert.equal(lv({ sleepHours: 7.5, sleepQuality: 4, fatigue: 2, soreness: 1, painLevel: 0, condition: 4 }), 'good');
+  // 今日の記録がなければ昨日の記録を使う
+  assert.equal(assessReadiness({ runs: [], today: t, recovery: { '2026-12-04': { painLevel: 2 } } }).level, 'rest');
+  // 3日続けて睡眠6時間未満
+  const r = { '2026-12-03': { sleepHours: 5.8 }, '2026-12-04': { sleepHours: 5.6 }, [t]: { sleepHours: 6 } };
+  const res = assessReadiness({ runs: [], today: t, recovery: r });
+  assert.equal(res.level, 'caution');
+  assert.ok(res.reasons.some((x) => x.text.includes('直近3日')));
+});
+
+test('コンディションのバリデーション', () => {
+  assert.ok(validateRecovery({ date: '2026-12-01', sleepHours: '7.5', fatigue: 2 }).ok);
+  assert.ok(validateRecovery({ date: '2026-12-01' }).errors.form, '何も入力しないとエラー');
+  assert.ok(validateRecovery({ date: '2026-12-01', sleepHours: 20 }).errors.sleepHours);
+  assert.ok(validateRecovery({ date: '2026-12-01', fatigue: 6 }).errors.fatigue);
+  assert.equal(validateRecovery({ date: '2026-12-01', painLevel: 0, painLocation: 'knee' }).value.painLocation, null);
+});

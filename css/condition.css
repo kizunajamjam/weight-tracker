@@ -153,6 +153,20 @@
 .ct .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .ct .sheet-head h2 { font-size: 16px; }
 
-/* ナビ（6タブ）— 既存の nav をスマホ幅に収める */
-nav.nav-6 button { padding: 14px 2px; font-size: 13px; min-width: 0; }
-@media (max-width: 360px) { nav.nav-6 button { font-size: 12px; } }
+/* ナビ（7タブ）— 既存の nav をスマホ幅に収める */
+nav.nav-tabs-many button { padding: 14px 0; font-size: 12.5px; min-width: 0; letter-spacing: -0.02em; }
+@media (max-width: 360px) { nav.nav-tabs-many button { font-size: 11px; } }
+
+/* 栄養のバー・食事 */
+.ct .nbar { margin-bottom: 6px; }
+.ct .nbar .prog { margin: 4px 0 2px; height: 7px; }
+.ct .nutri-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 8px; }
+.ct .nutri-grid .field label { font-size: 11px; }
+.ct .add-mark { font-size: 20px; font-weight: 700; color: var(--text2); width: 28px; text-align: center; }
+.ct .list-item.added .add-mark::after { content: '✓'; }
+.ct .list-item.added .add-mark { color: var(--good); font-size: 0; }
+.ct .list-item.added .add-mark::after { font-size: 18px; }
+.ct tr.clickable { cursor: pointer; }
+.ct .st-item { border: 1px solid var(--border); border-radius: 10px; padding: 8px; margin-bottom: 8px; }
+.ct .st-item input[type="number"] { display: inline-block; padding: 8px; text-align: center; }
+.ct .seg button[data-tpl].on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }

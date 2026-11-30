@@ -7,7 +7,8 @@
 // onPersist: (json, updatedAt) => void  変更をクラウドへ送る（ログイン中のみ実際に送信）
 
 import { loadState, saveState, serialize, parseState, weightsFromRecords } from './storage.js';
-import { validateWeight, validateRun, validatePlanSession, validateSkip, validateMilestones } from '../core/validation.js';
+import { validateWeight, validateRun, validatePlanSession, validateSkip, validateMilestones, validateMeal, validatePreset, validateRecovery, validateStrength } from '../core/validation.js';
+import { scaleNutrients, amountLabel } from '../core/meals.js';
 import { generatePlan, mergeRegeneratedPlan } from '../core/plan.js';
 import { weekStart } from '../core/date.js';
 
@@ -227,6 +228,121 @@ export class Repo {
     const s = this.findSession(id);
     if (!s) return;
     s.adjustment = null;
+    this.persist();
+  }
+
+  // ---------- 食事 ----------
+  addMeal(input) {
+    const res = validateMeal(input, { today: this.today() });
+    if (!res.ok) throw new ValidationError(res.errors);
+    const now = new Date().toISOString();
+    const meal = { id: newId(), ...res.value, createdAt: now, updatedAt: now };
+    this.state.meals.push(meal);
+    this.persist();
+    return meal;
+  }
+
+  updateMeal(id, input) {
+    const m = this.state.meals.find((x) => x.id === id);
+    if (!m) throw new Error('記録が見つかりません');
+    const res = validateMeal({ ...m, ...input }, { today: this.today() });
+    if (!res.ok) throw new ValidationError(res.errors);
+    Object.assign(m, res.value, { updatedAt: new Date().toISOString() });
+    this.persist();
+    return m;
+  }
+
+  deleteMeal(id) {
+    this.state.meals = this.state.meals.filter((m) => m.id !== id);
+    this.persist();
+  }
+
+  /** よく食べるメニューからワンタップで記録（factor: 量の倍率） */
+  addMealFromPreset(presetId, date, slot, factor = 1) {
+    const p = this.state.mealPresets.find((x) => x.id === presetId);
+    if (!p) throw new Error('メニューが見つかりません');
+    const meal = this.addMealSilently({ date, slot, name: p.name, amount: amountLabel(p.amount, factor), presetId: p.id, ...scaleNutrients(p, factor) });
+    p.uses = (p.uses || 0) + 1;
+    this.persist();
+    return meal;
+  }
+
+  addMealSilently(input) {
+    const res = validateMeal(input, { today: this.today() });
+    if (!res.ok) throw new ValidationError(res.errors);
+    const now = new Date().toISOString();
+    const meal = { id: newId(), ...res.value, createdAt: now, updatedAt: now };
+    this.state.meals.push(meal);
+    return meal;
+  }
+
+  /** 前日の同じ区分の食事をコピー */
+  copyMeals(fromDate, toDate, slot) {
+    const src = this.state.meals.filter((m) => m.date === fromDate && (!slot || m.slot === slot));
+    if (!src.length) return 0;
+    for (const m of src) this.addMealSilently({ ...m, date: toDate });
+    this.persist();
+    return src.length;
+  }
+
+  savePreset(id, input) {
+    const res = validatePreset(input);
+    if (!res.ok) throw new ValidationError(res.errors);
+    if (id) {
+      const p = this.state.mealPresets.find((x) => x.id === id);
+      if (!p) throw new Error('メニューが見つかりません');
+      Object.assign(p, res.value);
+    } else {
+      this.state.mealPresets.push({ id: newId(), ...res.value, uses: 0, builtin: false });
+    }
+    this.persist();
+  }
+
+  deletePreset(id) {
+    this.state.mealPresets = this.state.mealPresets.filter((p) => p.id !== id);
+    this.persist();
+  }
+
+  // ---------- 毎日のコンディション ----------
+  upsertRecovery(date, input) {
+    const res = validateRecovery({ ...input, date }, { today: this.today() });
+    if (!res.ok) throw new ValidationError(res.errors);
+    const { date: d, ...v } = res.value;
+    this.state.recovery[d] = { ...v, updatedAt: new Date().toISOString() };
+    this.persist();
+    return this.state.recovery[d];
+  }
+
+  deleteRecovery(date) {
+    delete this.state.recovery[date];
+    this.persist();
+  }
+
+  // ---------- 筋トレ ----------
+  addStrength(input) {
+    const res = validateStrength(input, { today: this.today() });
+    if (!res.ok) throw new ValidationError(res.errors);
+    const now = new Date().toISOString();
+    const s = { id: newId(), ...res.value, createdAt: now, updatedAt: now };
+    this.state.strength.push(s);
+    this.state.strength.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    this.persist();
+    return s;
+  }
+
+  updateStrength(id, input) {
+    const s = this.state.strength.find((x) => x.id === id);
+    if (!s) throw new Error('記録が見つかりません');
+    const res = validateStrength(input, { today: this.today() });
+    if (!res.ok) throw new ValidationError(res.errors);
+    Object.assign(s, res.value, { updatedAt: new Date().toISOString() });
+    this.state.strength.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    this.persist();
+    return s;
+  }
+
+  deleteStrength(id) {
+    this.state.strength = this.state.strength.filter((s) => s.id !== id);
     this.persist();
   }
 

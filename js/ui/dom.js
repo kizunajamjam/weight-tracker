@@ -40,12 +40,26 @@ export function openSheet(title, bodyHtml, onMount) {
   document.addEventListener('keydown', onKey);
   document.body.appendChild(ov);
   const sheet = ov.querySelector('.sheet');
+  clearErrorsOnInput(sheet);
   onMount?.(sheet, close);
   return { el: sheet, close };
 }
 
 export function closeSheet() {
   document.querySelectorAll('.sheet-overlay').forEach((o) => o.remove());
+}
+
+/** 入力し直した項目のエラー表示を消す */
+export function clearErrorsOnInput(root) {
+  root.addEventListener('input', (e) => {
+    const name = e.target.name;
+    if (!name) return;
+    e.target.classList.remove('invalid');
+    const box = root.querySelector(`[data-err="${name}"]`);
+    if (box) box.textContent = '';
+    const form = root.querySelector('[data-err="form"]');
+    if (form) form.textContent = '';
+  });
 }
 
 /** フォームのエラー表示（errors: { field: message }） */

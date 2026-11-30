@@ -4,6 +4,8 @@ import { toSeries, latestEntry, windowAverage, currentTrend, classifyLossRate, f
 import { weekPlanSummary, sessionsOn, effectiveSession, sessionStatus, phaseFor, weeksBeforeRace } from './plan.js';
 import { assessReadiness, suggestAdjustment } from './readiness.js';
 import { dailyTargets } from './nutrition.js';
+import { mealsOn, sumNutrients, evaluateIntake, intakeAdvice } from './meals.js';
+import { strengthWeekSummary, strengthAdvice } from './strength.js';
 
 const round1 = (v) => Math.round(v * 10) / 10;
 
@@ -42,21 +44,37 @@ export function buildDashboard(state, today) {
   const s = state.settings;
   const weight = weightSummary(state, today);
   const training = todayTraining(state, today);
-  const readiness = assessReadiness({ runs: state.runs, today, weightLossPctPerWeek: weight.trend?.pctPerWeek ?? null });
+  const readiness = assessReadiness({ runs: state.runs, today, weightLossPctPerWeek: weight.trend?.pctPerWeek ?? null, recovery: state.recovery });
   const adjustment = training.session && !training.session.adjustment?.applied && !training.session.status && training.status === 'planned'
     ? suggestAdjustment(training.effective, readiness) : null;
   const daysToRace = diffDays(today, s.race.date);
   const week = weekPlanSummary(state.planSessions, state.runs, today, today);
   const lastRun = [...state.runs].filter((r) => r.date <= today).at(-1) ?? null;
-  const nutrition = dailyTargets({
-    weightKg: weight.avg7?.avg ?? weight.latest?.weight ?? s.body.defaultStartWeight,
-    session: training.effective,
-    daysToRace,
-    settings: s.nutrition,
-  });
+  const nutrition = nutritionDay(state, today, today);
+  const strength = { week: strengthWeekSummary(state.strength, today), today: state.strength.filter((x) => x.date === today), advice: strengthAdvice(state.strength, today) };
   return {
     today,
     race: { ...s.race, daysToRace, phase: phaseFor(today, s.race.date), weeksBefore: weeksBeforeRace(today, s.race.date) },
-    weight, training, readiness, adjustment, week, lastRun, nutrition,
+    weight, training, readiness, adjustment, week, lastRun, nutrition, strength,
+    recovery: state.recovery[today] ?? null,
   };
+}
+
+/**
+ * 指定日の栄養目標と実績。
+ * 目標はその日の練習予定（調整後）と、その時点の7日平均体重から計算する。
+ */
+export function nutritionDay(state, date, today) {
+  const s = state.settings;
+  const series = toSeries(state.weights);
+  const weightKg = windowAverage(series, date, 7)?.avg ?? latestEntry(series, date)?.weight ?? s.body.defaultStartWeight;
+  const sessions = sessionsOn(state.planSessions, date);
+  const session = effectiveSession(sessions.find((x) => !x.optional) ?? sessions[0] ?? null);
+  const targets = dailyTargets({ weightKg, session, daysToRace: diffDays(date, s.race.date), settings: s.nutrition });
+  const meals = mealsOn(state.meals, date);
+  const totals = sumNutrients(meals);
+  // その日が終わったか、夕食まで記録済みなら「確定」として不足も判定する
+  const complete = date < today || meals.some((m) => m.slot === 'dinner');
+  const evals = evaluateIntake(totals, targets, { complete });
+  return { date, targets, totals, meals, complete, evals, advice: meals.length ? intakeAdvice(evals, targets.dayType, { complete }) : [] };
 }

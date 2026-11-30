@@ -1,0 +1,67 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { sumNutrients, scaleNutrients, amountLabel, evaluateIntake, intakeAdvice, mealsBySlot, sortPresets, dailyTotals, averageTotals, DEFAULT_PRESETS } from '../js/core/meals.js';
+import { validateMeal, validatePreset } from '../js/core/validation.js';
+
+const T = { kcal: 2400, protein: 140, fat: 56, carbs: 350, saltMaxG: 7.5 };
+
+test('合計: kcal は整数、他は小数1桁', () => {
+  const t = sumNutrients([{ kcal: 76.4, protein: 15.6, fat: 0.8, carbs: 1.2, salt: 0.3 }, { kcal: 234, protein: 3.8, fat: 0.5, carbs: 55.7, salt: 0 }]);
+  assert.deepEqual(t, { kcal: 310, protein: 19.4, fat: 1.3, carbs: 56.9, salt: 0.3 });
+});
+
+test('プリセットの倍率', () => {
+  const soy = DEFAULT_PRESETS.find((p) => p.key === 'soy');
+  assert.deepEqual(scaleNutrients(soy, 2), { kcal: 152, protein: 31.2, fat: 1.6, carbs: 2.4, salt: 0.6 });
+  assert.equal(amountLabel('20g', 1), '20g');
+  assert.equal(amountLabel('150g', 1.5), '150g ×1.5');
+});
+
+test('評価: 確定した日は不足を判定、途中は「あと◯g」', () => {
+  const totals = { kcal: 1700, protein: 100, fat: 70, carbs: 200, salt: 9 };
+  const done = evaluateIntake(totals, T, { complete: true });
+  assert.equal(done.protein.status, 'low');
+  assert.equal(done.carbs.status, 'low');
+  assert.equal(done.kcal.status, 'low');
+  assert.equal(done.fat.status, 'high');
+  assert.equal(done.salt.status, 'high');
+  assert.equal(done.protein.remaining, 40);
+  const mid = evaluateIntake(totals, T, { complete: false });
+  assert.equal(mid.protein.status, 'pending');
+  assert.equal(mid.fat.status, 'high', '過剰は途中でも表示');
+  const adv = intakeAdvice(done, 'quality', { complete: true });
+  assert.ok(adv.some((a) => a.text.includes('タンパク質')));
+  assert.ok(adv.some((a) => a.text.includes('脂質')));
+});
+
+test('評価: 目標どおりなら適正', () => {
+  const ev = evaluateIntake({ kcal: 2400, protein: 145, fat: 50, carbs: 360, salt: 7 }, T, { complete: true });
+  for (const k of ['kcal', 'protein', 'fat', 'carbs', 'salt']) assert.equal(ev[k].status, 'ok', k);
+  assert.equal(intakeAdvice(ev, 'easy', { complete: true })[0].tone, 'good');
+});
+
+test('区分別・日別集計・よく使う順', () => {
+  const meals = [
+    { date: '2026-12-01', slot: 'breakfast', kcal: 300, protein: 20, fat: 5, carbs: 40, salt: 1 },
+    { date: '2026-12-01', slot: 'dinner', kcal: 700, protein: 40, fat: 20, carbs: 80, salt: 3 },
+    { date: '2026-12-03', slot: 'lunch', kcal: 600, protein: 30, fat: 15, carbs: 90, salt: 2 },
+  ];
+  const by = mealsBySlot(meals, '2026-12-01');
+  assert.equal(by.breakfast.length, 1);
+  assert.equal(by.lunch.length, 0);
+  const days = dailyTotals(meals, '2026-12-01', '2026-12-07');
+  assert.equal(days.length, 2);
+  assert.equal(averageTotals(days).kcal, 800);
+  assert.deepEqual(sortPresets([{ name: 'b', uses: 1 }, { name: 'a', uses: 3 }, { name: 'c' }]).map((p) => p.name), ['a', 'b', 'c']);
+});
+
+test('食事・メニューのバリデーション', () => {
+  assert.ok(validateMeal({ date: '2026-12-01', slot: 'lunch', name: '定食', kcal: '650', protein: 30 }).ok);
+  assert.equal(validateMeal({ date: '2026-12-01', slot: 'x', name: 'a' }).errors.slot != null, true);
+  assert.ok(validateMeal({ date: '2026-12-01', slot: 'lunch', name: '' }).errors.name);
+  assert.ok(validateMeal({ date: '2026-12-01', slot: 'lunch', name: 'a', kcal: -1 }).errors.kcal);
+  assert.ok(validateMeal({ date: '2026-12-02', slot: 'lunch', name: 'a' }, { today: '2026-12-01' }).errors.date);
+  assert.equal(validateMeal({ date: '2026-12-01', slot: 'lunch', name: 'a', protein: '12.34' }).value.protein, 12.3);
+  assert.ok(validatePreset({ name: 'カレー', kcal: 800 }).ok);
+  assert.ok(validatePreset({ name: '', kcal: 800 }).errors.name);
+});

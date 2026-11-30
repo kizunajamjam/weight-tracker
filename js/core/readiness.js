@@ -1,6 +1,5 @@
 // 疲労・怪我リスクの評価と練習調整の提案（純粋関数）
-// 第1段階ではラン記録（RPE・疲労度・痛み）と練習負荷から判定する。
-// 第2段階で毎日のコンディション記録（睡眠・筋肉痛など）を recoveryLogs として追加できる設計。
+// ラン記録（RPE・疲労度・痛み）、練習負荷、毎日のコンディション記録（睡眠・疲労感・筋肉痛・痛み・体調）から判定する。
 import { addDays } from './date.js';
 import { RUN_TYPES, PAIN_LOCATIONS } from './config.js';
 import { consecutiveRunDays, acuteChronicRatio } from './running.js';
@@ -16,9 +15,9 @@ export const READINESS_LEVELS = Object.freeze({
  * @param {Array} p.runs
  * @param {string} p.today
  * @param {number|null} [p.weightLossPctPerWeek] 減量ペース（%/週）
- * @param {Array} [p.recoveryLogs] 将来拡張: [{date, sleepHours, sleepQuality, fatigue, soreness, pain, condition}]
+ * @param {object} [p.recovery] 毎日のコンディション { 'YYYY-MM-DD': { sleepHours, sleepQuality, fatigue, soreness, painLevel, painLocation, condition } }
  */
-export function assessReadiness({ runs, today, weightLossPctPerWeek = null, recoveryLogs = [] }) {
+export function assessReadiness({ runs, today, weightLossPctPerWeek = null, recovery = {} }) {
   const reasons = [];
   let level = 'good';
   const raise = (lv) => { if (lv === 'rest' || (lv === 'caution' && level === 'good')) level = lv; };
@@ -78,12 +77,31 @@ export function assessReadiness({ runs, today, weightLossPctPerWeek = null, reco
     reasons.push({ tone: 'warn', text: '減量ペースが速すぎます。エネルギー不足は疲労・怪我の原因になります。' });
   }
 
-  // 将来: 日々のコンディション記録
-  const log = recoveryLogs.find((l) => l.date === today);
+  // 毎日のコンディション記録（今日の分。なければ昨日の分）
+  const logDate = recovery[today] ? today : recovery[addDays(today, -1)] ? addDays(today, -1) : null;
+  const log = logDate ? recovery[logDate] : null;
+  const when = logDate === today ? '今朝' : '昨日';
   if (log) {
-    if (log.sleepHours != null && log.sleepHours < 5.5) { raise('caution'); reasons.push({ tone: 'warn', text: '睡眠不足です。強度を落としましょう。' }); }
-    if ((log.fatigue ?? 0) >= 4) { raise('caution'); reasons.push({ tone: 'warn', text: '起床時の疲労感が強めです。' }); }
-    if ((log.pain ?? 0) >= 2) { raise('rest'); reasons.push({ tone: 'danger', text: '痛みがあります。休養を優先しましょう。' }); }
+    if ((log.painLevel ?? 0) >= 2) {
+      raise('rest');
+      reasons.push({ tone: 'danger', text: `${when}の記録で${PAIN_LOCATIONS[log.painLocation] ? `${PAIN_LOCATIONS[log.painLocation]}に` : ''}痛みがあります。休養を優先し、続く場合は医療機関へ。` });
+    } else if ((log.painLevel ?? 0) === 1) {
+      raise('caution');
+      reasons.push({ tone: 'warn', text: `${PAIN_LOCATIONS[log.painLocation] ? `${PAIN_LOCATIONS[log.painLocation]}に` : ''}違和感があります。ポイント練習は控えめに。` });
+    }
+    if ((log.condition ?? 5) <= 1) { raise('rest'); reasons.push({ tone: 'danger', text: '体調がかなり悪いようです。今日は休みましょう。' }); }
+    else if ((log.condition ?? 5) === 2) { raise('caution'); reasons.push({ tone: 'warn', text: '体調が優れません。無理をせず軽めにしましょう。' }); }
+    if ((log.fatigue ?? 0) >= 5) { raise('rest'); reasons.push({ tone: 'danger', text: '起床時の疲労感が非常に強いです。休養かごく軽いリカバリーに。' }); }
+    else if ((log.fatigue ?? 0) === 4) { raise('caution'); reasons.push({ tone: 'warn', text: '起床時の疲労感が強めです。強度を落としましょう。' }); }
+    if ((log.soreness ?? 0) >= 3) { raise('caution'); reasons.push({ tone: 'warn', text: '強い筋肉痛があります。ポイント練習は回復してからにしましょう。' }); }
+    if (log.sleepHours != null && log.sleepHours < 5.5) { raise('caution'); reasons.push({ tone: 'warn', text: `睡眠が ${log.sleepHours} 時間と短めです。強度を落としましょう。` }); }
+    else if ((log.sleepQuality ?? 5) <= 1) { raise('caution'); reasons.push({ tone: 'warn', text: '睡眠の質がかなり悪かったようです。様子を見ながら軽めに。' }); }
+  }
+  // 慢性的な睡眠不足（直近3日の平均）
+  const sleeps = [0, 1, 2].map((i) => recovery[addDays(today, -i)]?.sleepHours).filter((v) => v != null);
+  if (sleeps.length >= 3) {
+    const avg = sleeps.reduce((a, b) => a + b, 0) / sleeps.length;
+    if (avg < 6) { raise('caution'); reasons.push({ tone: 'warn', text: `直近3日の睡眠が平均 ${Math.round(avg * 10) / 10} 時間です。回復が追いつかず怪我のリスクが上がります。` }); }
   }
 
   return { level, reasons, acwr, streak };

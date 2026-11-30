@@ -1,12 +1,13 @@
 // 大会・コンディション管理機能のエントリーポイント
 // 既存アプリ（index.html 内のスクリプト）とは window.WT を通してだけやり取りする。
 //   - 体重・身長・目標体重: 既存の records / 目標設定 を読み書き（既存の同期にそのまま乗る）
-//   - ラン・計画・設定: Firestore の users/{uid}.condition に同期
+//   - ラン・計画・食事・コンディション・筋トレ・設定: Firestore の users/{uid}.condition に同期
 import { Repo } from './data/repo.js';
 import { todayStr } from './core/date.js';
 import { renderDashboard } from './ui/dashboard.js';
 import { renderWeight } from './ui/weight.js';
-import { renderRunning } from './ui/running.js';
+import { renderTraining } from './ui/training.js';
+import { renderMeals } from './ui/meals.js';
 import { renderPlan } from './ui/plan.js';
 import { renderSettings } from './ui/settings.js';
 import { destroyIn } from './ui/charts.js';
@@ -22,7 +23,8 @@ const today = () => (fixedToday && /^\d{4}-\d{2}-\d{2}$/.test(fixedToday) ? fixe
 const VIEWS = {
   home: [['ct-home', renderDashboard]],
   graph: [['ct-weight', renderWeight]],
-  runs: [['ct-runs', renderRunning]],
+  runs: [['ct-runs', renderTraining]],
+  meals: [['ct-meals', renderMeals]],
   plan: [['ct-plan', renderPlan], ['ct-settings', renderSettings]],
 };
 

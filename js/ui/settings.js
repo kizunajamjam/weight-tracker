@@ -35,10 +35,10 @@ export function renderSettings(root, ctx) {
 
     <div class="card">
       <div class="card-title">データ</div>
-      <div class="small mb8">Googleでログインしていれば、ラン記録・練習計画・設定も体重と同じように他の端末と同期されます。念のためのバックアップとして書き出すこともできます。</div>
+      <div class="small mb8">Googleでログインしていれば、ラン・筋トレ・食事・コンディションの記録、練習計画、設定も体重と同じように他の端末と同期されます。念のためのバックアップとして書き出すこともできます。</div>
       <div class="btn-row"><button class="btn btn-ghost" data-act="export">書き出し（JSON）</button>
         <label class="btn btn-ghost">読み込み<input type="file" accept="application/json,.json" data-act="import" hidden></label></div>
-      <div class="xsmall muted mt8">体重 ${Object.keys(st.weights).length}件 · ラン ${st.runs.length}件 · 予定 ${st.planSessions.length}件${st.meta.updatedAt ? ` · 最終更新 ${esc(new Date(st.meta.updatedAt).toLocaleString('ja-JP'))}` : ''}</div>
+      <div class="xsmall muted mt8">体重 ${Object.keys(st.weights).length}件 · ラン ${st.runs.length}件 · 食事 ${st.meals.length}件 · 筋トレ ${st.strength.length}件 · 体調 ${Object.keys(st.recovery).length}件 · 予定 ${st.planSessions.length}件${st.meta.updatedAt ? ` · 最終更新 ${esc(new Date(st.meta.updatedAt).toLocaleString('ja-JP'))}` : ''}</div>
     </div>
   `;
   bind(root, ctx);
