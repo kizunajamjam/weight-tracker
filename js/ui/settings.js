@@ -21,6 +21,8 @@ export function renderSettings(root, ctx) {
         <div class="xsmall muted" data-pace>目標ペース ${fmtPace(s.race.targetTimeSec / s.race.distanceKm)}/km</div></div>
       <div class="field"><label class="row"><input type="checkbox" name="deficitAuto" ${s.nutrition.deficitAuto !== false ? 'checked' : ''} style="width:auto"> 食事の目標を減量計画のペースに合わせる</label>
         <div class="xsmall muted">1日のカロリー赤字を計画の減り方から自動で決めます（上限 ${esc(s.nutrition.maxDeficitKcal ?? 700)}kcal）。</div></div>
+      <div class="field"><label class="row"><input type="checkbox" name="conservative" ${s.nutrition.conservative !== false ? 'checked' : ''} style="width:auto"> 推定の食事は悲観的に数える（おすすめ）</label>
+        <div class="xsmall muted">AI や手入力の推定は、食塩 +20%・脂質とカロリー +10%・タンパク質 −10%・炭水化物 −5% で数えます。登録メニューの値はそのまま。</div></div>
       <div class="field" data-deficit-manual ${s.nutrition.deficitAuto !== false ? 'hidden' : ''}><label>1日の目標カロリー赤字 (kcal)</label><input type="number" name="deficitKcal" inputmode="numeric" step="50" value="${esc(s.nutrition.deficitKcal)}"><div class="err" data-err="deficitKcal"></div>
         <div class="xsmall muted">目安 300〜500kcal。糖質の下限は練習内容に応じて自動で確保します。</div></div>
       <div class="xsmall muted mb8">身長 ${esc(s.body.heightCm)}cm · 目標体重 ${fmtKg(s.body.targetWeight)}kg（この画面の「体重の目標」で変更できます）</div>
@@ -136,7 +138,7 @@ function bind(root, ctx) {
     showErrors(form, res.errors);
     if (!res.ok) { toast(Object.values(res.errors)[0]); return; }
     const v = res.value;
-    const { raceChanged } = ctx.repo.updateSettings({ race: { date: v.raceDate, targetTimeSec: v.targetTimeSec }, nutrition: { deficitAuto: v.deficitAuto, ...(v.deficitKcal != null ? { deficitKcal: v.deficitKcal } : {}) } });
+    const { raceChanged } = ctx.repo.updateSettings({ race: { date: v.raceDate, targetTimeSec: v.targetTimeSec }, nutrition: { deficitAuto: v.deficitAuto, conservative: form.conservative.checked, ...(v.deficitKcal != null ? { deficitKcal: v.deficitKcal } : {}) } });
     toast('設定を保存しました');
     if (raceChanged && confirm('大会日または目標タイムが変わりました。練習計画（未着手分）を作り直しますか？')) ctx.repo.regeneratePlan();
   });

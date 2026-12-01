@@ -3,7 +3,7 @@ import { esc, toneChip, toast } from './dom.js';
 import { buildMealPrompt, parseMealReply } from '../core/mealImport.js';
 import { openMealForm, openQuickAdd, openPresetForm } from './careForms.js';
 import { nutritionDay } from '../core/summary.js';
-import { MEAL_SLOTS, NUTRIENTS, INTAKE_STATUS, mealsBySlot, sortPresets, sumNutrients } from '../core/meals.js';
+import { MEAL_SLOTS, NUTRIENTS, INTAKE_STATUS, mealsBySlot, sortPresets, sumNutrients, countedNutrients, CONSERVATIVE } from '../core/meals.js';
 import { DAY_TYPE_LABELS } from '../core/nutrition.js';
 import { addDays, formatMD, formatShort } from '../core/date.js';
 
@@ -25,8 +25,8 @@ export function renderMeals(root, ctx) {
       </div>
     </div>
     ${aiCard()}
-    ${intakeCard(day)}
-    ${Object.entries(MEAL_SLOTS).map(([slot, label]) => slotCard(slot, label, bySlot[slot])).join('')}
+    ${intakeCard(day, state.settings.nutrition.conservative !== false)}
+    ${Object.entries(MEAL_SLOTS).map(([slot, label]) => slotCard(slot, label, bySlot[slot], state.settings.nutrition.conservative !== false)).join('')}
     ${historyCard(ctx, today)}
     ${presetCard(state.mealPresets)}
   `;
@@ -146,7 +146,7 @@ export function intakeBars(day, { keys = NUTRIENTS.map((n) => n.key) } = {}) {
   }).join('');
 }
 
-function intakeCard(day) {
+function intakeCard(day, conservativeOn = true) {
   return `<div class="card">
     <div class="card-title">栄養の目標と実績 ${toneChip('muted', DAY_TYPE_LABELS[day.targets.dayType])}</div>
     ${day.tips?.length ? `<div class="notice tone-info" style="margin-top:0">${day.tips.map((t) => `🍚 ${esc(t)}`).join('<br>')}</div>` : ''}
@@ -154,6 +154,7 @@ function intakeCard(day) {
     ${day.advice.map((a) => `<div class="notice tone-${a.tone}">${esc(a.text)}</div>`).join('')}
     ${!day.meals.length ? '<div class="xsmall muted mt8">下の「＋ 追加」から、よく食べるメニューをタップするだけで記録できます。</div>' : ''}
     ${deficitNote(day.deficit)}
+    ${day.meals.some((m) => !m.presetId) && conservativeOn ? `<div class="xsmall muted mt8">🛡️ 推定の食事（「余裕込み」）は悲観的に数えています: 食塩 +${Math.round((CONSERVATIVE.salt - 1) * 100)}%・脂質とカロリー +${Math.round((CONSERVATIVE.fat - 1) * 100)}%・タンパク質 −${Math.round((1 - CONSERVATIVE.protein) * 100)}%・炭水化物 −${Math.round((1 - CONSERVATIVE.carbs) * 100)}%。登録メニューの値はそのまま。</div>` : ''}
     <div class="xsmall muted mt8">目安は体重と${day.targets.dayType === 'rest' ? '休養日' : 'その日の練習内容'}から自動計算。レンジ（薄い帯）に入っていればOK（タンパク質 体重×1.8〜2.4g、脂質 体重×0.6〜1.0g、炭水化物は練習量に応じた下限を確保）。</div>
   </div>`;
 }
@@ -168,14 +169,15 @@ function deficitNote(d) {
   return `<div class="xsmall muted mt8">${text}。きつい練習の日は少なめ、休養日は多めに配分します。</div>`;
 }
 
-function slotCard(slot, label, meals) {
-  const t = sumNutrients(meals);
+function slotCard(slot, label, meals, conservative = true) {
+  const counted = meals.map((m) => countedNutrients(m, conservative));
+  const t = sumNutrients(counted);
   return `<div class="card">
     <div class="card-title">${esc(label)} ${meals.length ? `<span class="muted">${t.kcal}kcal · P${t.protein}g</span>` : ''}
       <button class="btn btn-ghost btn-sm" data-act="add" data-slot="${slot}">＋ 追加</button></div>
-    ${meals.map((m) => `<div class="list-item clickable" data-meal="${esc(m.id)}">
+    ${counted.map((m) => `<div class="list-item clickable" data-meal="${esc(m.id)}">
         <div class="main"><div class="title">${esc(m.name)} <span class="muted small">${esc(m.amount)}</span></div>
-        <div class="meta">${m.kcal}kcal · P${m.protein} F${m.fat} C${m.carbs} · 塩${m.salt}g</div></div><span class="muted">›</span></div>`).join('') || '<div class="xsmall muted">記録なし</div>'}
+        <div class="meta">${m.kcal}kcal · P${m.protein} F${m.fat} C${m.carbs} · 塩${m.salt}g${m.adjusted ? ' <span class="chip tone-muted" title="推定なので悲観的に数えています">余裕込み</span>' : ''}</div></div><span class="muted">›</span></div>`).join('') || '<div class="xsmall muted">記録なし</div>'}
   </div>`;
 }
 

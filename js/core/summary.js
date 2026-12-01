@@ -6,7 +6,7 @@ import { assessReadiness, suggestAdjustment } from './readiness.js';
 import { dailyTargets, fuelingTips, planDeficit } from './nutrition.js';
 import { strengthPlanOn, strengthTargetFor } from './strengthPlan.js';
 import { workoutSteps } from './workout.js';
-import { mealsOn, sumNutrients, evaluateIntake, intakeAdvice } from './meals.js';
+import { mealsOn, sumNutrients, evaluateIntake, intakeAdvice, countedNutrients } from './meals.js';
 import { strengthWeekSummary, strengthAdvice } from './strength.js';
 import { stepsSummary } from './health.js';
 import { trainingZones } from './fitness.js';
@@ -119,7 +119,8 @@ export function nutritionDay(state, date, today) {
   const tomorrow = effectiveSession(tmr.find((x) => !x.optional) ?? tmr[0] ?? null);
   const tips = fuelingTips({ dayType: targets.dayType, session, tomorrow, daysToRace });
   const meals = mealsOn(state.meals, date);
-  const totals = sumNutrients(meals);
+  // 推定の食事は悲観的に数える（設定でオフにできる）
+  const totals = sumNutrients(meals.map((m) => countedNutrients(m, s.nutrition.conservative !== false)));
   // その日が終わったか、夕食まで記録済みなら「確定」として不足も判定する
   const complete = date < today || meals.some((m) => m.slot === 'dinner');
   const evals = evaluateIntake(totals, targets, { complete });

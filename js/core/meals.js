@@ -28,6 +28,24 @@ export const DEFAULT_PRESETS = Object.freeze([
 
 const r1 = (v) => Math.round(v * 10) / 10;
 
+/**
+ * 推定の食事（AI・手入力。登録メニューから入れたもの以外）の見積もりを、悲観的にする倍率。
+ * 推定はぶれるので、気をつけたいもの（食塩・脂質・カロリー）は多めに、
+ * 足りているか確かめたいもの（タンパク質・炭水化物）は少なめに数える
+ */
+export const CONSERVATIVE = Object.freeze({ kcal: 1.1, protein: 0.9, fat: 1.1, carbs: 0.95, salt: 1.2 });
+
+/** 合計に使う値（推定の食事は悲観的に）。登録メニューの値はそのまま */
+export function countedNutrients(meal, conservative = true) {
+  if (!conservative || meal.presetId) return meal;
+  const out = { ...meal, adjusted: true };
+  for (const n of NUTRIENTS) {
+    const v = (Number(meal[n.key]) || 0) * CONSERVATIVE[n.key];
+    out[n.key] = n.digits === 0 ? Math.round(v) : r1(v);
+  }
+  return out;
+}
+
 export function emptyTotals() {
   return { kcal: 0, protein: 0, fat: 0, carbs: 0, salt: 0 };
 }

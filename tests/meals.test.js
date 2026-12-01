@@ -92,3 +92,17 @@ test('脂質が少なすぎる日はアドバイスを出す。レンジは設�
   const t2 = dailyTargets({ weightKg: 70, session: null, settings: { ...DEFAULT_SETTINGS.nutrition, fatGPerKg: 1.2 } });
   assert.ok(t2.ranges.fat[0] <= t2.fat && t2.fat <= t2.ranges.fat[1]);
 });
+
+test('推定の食事は悲観的に数える（食塩・脂質・カロリーは多め、タンパク質・炭水化物は少なめ）。登録メニューはそのまま', async () => {
+  const { countedNutrients } = await import('../js/core/meals.js');
+  const est = { name: '生姜焼き', kcal: 300, protein: 20, fat: 20, carbs: 10, salt: 2 };
+  const c = countedNutrients(est);
+  assert.deepEqual([c.kcal, c.protein, c.fat, c.carbs, c.salt], [330, 18, 22, 9.5, 2.4]);
+  assert.ok(c.adjusted);
+  assert.equal(countedNutrients({ ...est, presetId: 'p1' }).salt, 2, '登録メニュー');
+  assert.equal(countedNutrients(est, false).salt, 2, '設定でオフ');
+  const { nutritionDay } = await import('../js/core/summary.js');
+  const { DEFAULT_SETTINGS } = await import('../js/core/config.js');
+  const state = { settings: structuredClone(DEFAULT_SETTINGS), weights: {}, planSessions: [], meals: [{ ...est, id: 'm1', date: '2026-12-01', slot: 'lunch' }] };
+  assert.equal(nutritionDay(state, '2026-12-01', '2026-12-01').totals.salt, 2.4);
+});

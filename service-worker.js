@@ -1,4 +1,4 @@
-const CACHE = 'weight-tracker-v35';
+const CACHE = 'weight-tracker-v36';
 // オフラインでも起動できるよう、初回にアプリ本体を保存しておく
 const LOCAL = [
   './',
