@@ -6,6 +6,7 @@ import { assessReadiness, suggestAdjustment } from './readiness.js';
 import { dailyTargets } from './nutrition.js';
 import { mealsOn, sumNutrients, evaluateIntake, intakeAdvice } from './meals.js';
 import { strengthWeekSummary, strengthAdvice } from './strength.js';
+import { stepsSummary } from './health.js';
 
 const round1 = (v) => Math.round(v * 10) / 10;
 
@@ -58,6 +59,7 @@ export function buildDashboard(state, today) {
     weight, training, readiness, adjustment, week, lastRun, nutrition, strength,
     recovery: state.recovery[today] ?? null,
     garminToday: state.garmin?.data?.daily?.[today] ?? null,
+    steps: stepsSummary(state, today),
   };
 }
 

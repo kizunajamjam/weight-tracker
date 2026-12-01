@@ -113,7 +113,7 @@ function trainingCard(vm) {
     ${body}${adj}${actions}${done}${others}</div>`;
 }
 
-function weightCard({ weight: w }) {
+function weightCard({ weight: w, steps }) {
   const rate = w.rateLevel ? RATE_LEVELS[w.rateLevel] : null;
   return `<div class="card">
     <div class="card-title">体重 <button class="link" data-goto="graph">詳細 ›</button></div>
@@ -127,7 +127,19 @@ function weightCard({ weight: w }) {
     </div>
     <div class="chart xs mt8"><canvas id="dash-weight"></canvas></div>
     ${rate ? `<div class="row mt8 wrap">${toneChip(rate.tone, `減量ペース: ${rate.label}`)}<span class="xsmall muted">${signed(w.trend.kgPerWeek, 2)}kg/週（${w.trend.pctPerWeek}%）</span></div>` : '<div class="xsmall muted mt8">減量ペースは2週間ほど記録すると表示されます</div>'}
+    ${stepsLine(steps)}
   </div>`;
+}
+
+/** 歩数（昨日・7日平均）。データがなければ表示しない */
+function stepsLine(s) {
+  if (!s || (!s.yesterday && s.avg7 == null && !s.today)) return '';
+  const src = (s.yesterday ?? s.today)?.source === 'health' ? 'ヘルスケア' : 'Garmin';
+  const parts = [];
+  if (s.today) parts.push(`今日 ${s.today.steps.toLocaleString()}`);
+  if (s.yesterday) parts.push(`昨日 ${s.yesterday.steps.toLocaleString()}`);
+  if (s.avg7 != null) parts.push(`7日平均 ${s.avg7.toLocaleString()}`);
+  return `<div class="small mt8">👣 歩数 ${esc(parts.join(' · '))} <span class="xsmall muted">（${src}）</span></div>`;
 }
 
 function weekCard({ week, lastRun, strength }) {

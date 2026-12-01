@@ -1,0 +1,39 @@
+# iPhone ヘルスケアの歩数を Firestore に保存する
+# iPhone の「ショートカット」から GitHub API（workflow_dispatch）で呼び出す。
+# 公開リポジトリのため、歩数の値はログに出さない（スクリプトがイベントファイルから直接読む）。
+name: Health steps
+run-name: Health steps
+
+on:
+  workflow_dispatch:
+    inputs:
+      data:
+        description: '日付:歩数 をカンマ区切り（例: 2026-12-01:8234,2026-11-30:10234）'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: health-steps
+  cancel-in-progress: false
+
+jobs:
+  save:
+    # フォークでは実行しない
+    if: github.repository == 'kizunajamjam/weight-tracker'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Save steps
+        # 注意: inputs.data をここ（env や run）に書かないこと。ログに値が表示されてしまう
+        run: node scripts/health-sync.mjs
+        env:
+          TZ: Asia/Tokyo
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_UID: ${{ secrets.FIREBASE_UID }}

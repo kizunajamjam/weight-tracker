@@ -34,6 +34,7 @@ export function renderSettings(root, ctx) {
     </div>
 
     ${garminCard(ctx)}
+    ${healthCard(ctx)}
 
     <div class="card">
       <div class="card-title">データ</div>
@@ -47,6 +48,20 @@ export function renderSettings(root, ctx) {
 }
 
 const GARMIN_GUIDE = 'https://github.com/kizunajamjam/weight-tracker/blob/master/docs/GARMIN_SETUP.md';
+
+const HEALTH_GUIDE = 'https://github.com/kizunajamjam/weight-tracker/blob/master/docs/HEALTH_STEPS_SETUP.md';
+
+function healthCard(ctx) {
+  const h = ctx.repo.health ?? {};
+  const days = Object.keys(h.data?.steps ?? {}).length;
+  return `<div class="card">
+    <div class="card-title">iPhone ヘルスケア（歩数）</div>
+    ${h.syncedAt
+      ? `<div class="notice tone-good">受信中（最終 ${esc(new Date(h.syncedAt).toLocaleString('ja-JP'))}・${days}日分）</div>`
+      : '<div class="small muted">未設定です。iPhone の「ショートカット」から、ウォッチをつけていない時間も含めた歩数を送れます（1日2回の自動送信）。</div>'}
+    <div class="mt8"><a class="link" href="${HEALTH_GUIDE}" target="_blank" rel="noopener">設定手順を見る ›</a></div>
+  </div>`;
+}
 
 function garminCard(ctx) {
   const g = ctx.repo.garmin ?? {};

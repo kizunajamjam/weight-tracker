@@ -14,6 +14,7 @@ import { weekStart } from '../core/date.js';
 import { isRunType, activityToRunInput } from '../core/garmin.js';
 
 const GARMIN_CACHE_KEY = 'wt-garmin';
+const HEALTH_CACHE_KEY = 'wt-health';
 
 function newId() {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -52,7 +53,8 @@ export class Repo {
     this.state = loadState(storage, todayFn(), weightsFromRecords(weightStore.getRecords()));
     this.applyProfile();
     this.garmin = this.loadGarminCache();
-    this.state.garmin = this.garmin;
+    this.health = this.loadCache(HEALTH_CACHE_KEY);
+    this.attachExternal();
     if (!this.state.meta.planGeneratedAt && this.state.planSessions.length === 0) {
       this.state.planSessions = this.buildPlan(weekStart(todayFn()));
       this.state.meta.planGeneratedAt = todayFn();
@@ -106,7 +108,7 @@ export class Repo {
       const next = parseState(json, this.today(), this.state.weights);
       next.meta.updatedAt = remote;
       this.state = next;
-      this.state.garmin = this.garmin;
+      this.attachExternal();
       this.applyProfile();
       saveState(this.storage, this.state);
       this.notify();
@@ -116,6 +118,31 @@ export class Repo {
   }
 
   serialized() { return serialize(this.state); }
+
+  /** 外部から取り込んだデータ（保存・同期の対象外）を state に付ける */
+  attachExternal() {
+    this.state.garmin = this.garmin;
+    this.state.health = this.health;
+  }
+
+  loadCache(key) {
+    try {
+      const c = JSON.parse(this.storage.getItem(key) || 'null');
+      if (c && typeof c === 'object') return { data: c.data ?? null, syncedAt: c.syncedAt ?? '' };
+    } catch { /* 壊れていれば作り直す */ }
+    return { data: null, syncedAt: '' };
+  }
+
+  // ---------- iPhone ヘルスケア（歩数） ----------
+  /** ショートカット → GitHub Actions が Firestore に書いた歩数を受け取る */
+  receiveHealth(json, syncedAt) {
+    let data = null;
+    if (json) { try { data = JSON.parse(json); } catch { data = null; } }
+    this.health = { data: data ?? this.health.data, syncedAt: syncedAt || this.health.syncedAt };
+    this.attachExternal();
+    try { this.storage.setItem(HEALTH_CACHE_KEY, JSON.stringify(this.health)); } catch { /* 容量不足でも続行 */ }
+    this.notify();
+  }
 
   // ---------- Garmin 連携 ----------
   loadGarminCache() {
@@ -135,7 +162,7 @@ export class Repo {
     let data = null;
     if (json) { try { data = JSON.parse(json); } catch { data = null; } }
     this.garmin = { data: data ?? this.garmin.data, syncedAt: syncedAt || this.garmin.syncedAt, error: error ?? null };
-    this.state.garmin = this.garmin;
+    this.attachExternal();
     try { this.storage.setItem(GARMIN_CACHE_KEY, JSON.stringify(this.garmin)); } catch { /* 容量不足でも続行 */ }
     const added = this.importGarminRuns();
     if (added) this.persist(); else this.notify();
@@ -451,7 +478,7 @@ export class Repo {
       if (validateWeight(r).ok) this.weightStore.upsertWeight(r.date, Math.round(r.weight * 10) / 10);
     }
     this.state = state;
-    this.state.garmin = this.garmin;
+    this.attachExternal();
     this.state.weights = weightsFromRecords(this.weightStore.getRecords());
     this.applyProfile();
     this.persist();

@@ -1,4 +1,4 @@
-const CACHE = 'weight-tracker-v5';
+const CACHE = 'weight-tracker-v6';
 // オフラインでも起動できるよう、初回にアプリ本体を保存しておく
 const LOCAL = [
   './',
@@ -13,6 +13,7 @@ const LOCAL = [
   './js/core/strength.js',
   './js/core/date.js',
   './js/core/garmin.js',
+  './js/core/health.js',
   './js/core/nutrition.js',
   './js/core/plan.js',
   './js/core/readiness.js',

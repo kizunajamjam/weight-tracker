@@ -121,9 +121,9 @@ export function migrate(current, today, weights = {}) {
   return { state, changed };
 }
 
-/** 保存・同期用の JSON（体重は records 側、Garmin は garminData 側にあるので含めない） */
+/** 保存・同期用の JSON（体重は records 側、Garmin・ヘルスケアは garminData・healthData 側にあるので含めない） */
 export function serialize(state) {
-  const { weights, garmin, ...rest } = state;
+  const { weights, garmin, health, ...rest } = state;
   return JSON.stringify(rest);
 }
 

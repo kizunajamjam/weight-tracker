@@ -2234,6 +2234,9 @@ function deliverRemoteCondition(data) {
     garmin: data.garminData || null,
     garminSyncedAt: data.garminSyncedAt || '',
     garminError: data.garminError || null,
+    // iPhone ヘルスケアの歩数（ショートカット → GitHub Actions が書き込む）
+    health: data.healthData || null,
+    healthSyncedAt: data.healthSyncedAt || '',
   };
   conditionListeners.forEach(fn => { try { fn(lastRemoteCondition); } catch (e) { console.error(e); } });
 }

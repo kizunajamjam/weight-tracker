@@ -63,13 +63,14 @@ function start() {
   }
   const ctx = { repo, today, uid: () => WT.getUid?.() ?? null };
   let lastGarminKey = '';
+  let lastHealthKey = '';
   window.__conditionRepo = repo; // デバッグ・テスト用
 
   repo.subscribe(() => render(ctx));
   // 既存アプリ側で体重・目標が変わった（入力タブでの記録・クラウドからの反映など）
   WT.onWeightsChange(() => repo.refreshWeights());
   // クラウドのラン・計画データが届いた
-  WT.onRemoteCondition(({ json, updatedAt, garmin, garminSyncedAt, garminError }) => {
+  WT.onRemoteCondition(({ json, updatedAt, garmin, garminSyncedAt, garminError, health, healthSyncedAt }) => {
     try {
       if (repo.receiveRemote(json, updatedAt) === 'push') WT.pushCondition(repo.serialized(), repo.state.meta.updatedAt);
     } catch (e) {
@@ -82,6 +83,11 @@ function start() {
       lastGarminKey = key;
       const added = repo.receiveGarmin(garmin, garminSyncedAt, garminError);
       if (added) WT.showToast(`Garmin からランを ${added} 件取り込みました`);
+    }
+    // iPhone ヘルスケアの歩数
+    if (healthSyncedAt && healthSyncedAt !== lastHealthKey) {
+      lastHealthKey = healthSyncedAt;
+      repo.receiveHealth(health, healthSyncedAt);
     }
   });
   document.addEventListener('wt:pagechange', (e) => render(ctx, e.detail));

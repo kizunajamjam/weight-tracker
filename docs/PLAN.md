@@ -217,6 +217,16 @@ recovery:    { 'YYYY-MM-DD': { sleepHours, sleepQuality, fatigue, soreness, pain
 - 設定手順: [GARMIN_SETUP.md](GARMIN_SETUP.md)
 - 未確認: Garmin の応答の項目名は公式に公開されていない。Garmin Connect で一般的な項目名を候補にして実装しているので、初回は `debug_schema` で実際の項目名を確認する
 
+## 7b. iPhone ヘルスケアの歩数（実装済み）
+
+- 流れ: iPhone の「ショートカット」が1日2回、直近3日分の歩数を GitHub API で送る → `.github/workflows/health-steps.yml` が受け取る → `scripts/health-sync.mjs` が Firestore `users/{uid}.healthData` / `healthSyncedAt` に保存する → アプリが読み込む
+- GitHub API の呼び出しには、このリポジトリの Actions 実行だけの権限（Actions: Read and write）を持つトークンを使う
+- 歩数の値はログに出さない
+  - ステップの env に書くとログに表示されるため、スクリプトがイベントファイルから直接読む
+  - ログに値が出ないことはテストで確認済み
+- アプリはヘルスケアの歩数を Garmin より優先する（iPhone とウォッチを重複なく合算した値のため）。ホームの体重カードと回復タブに表示する
+- 設定手順: [HEALTH_STEPS_SETUP.md](HEALTH_STEPS_SETUP.md)
+
 ## 8. 次の段階（候補）
 
 - 大会後の維持期の計画

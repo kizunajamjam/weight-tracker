@@ -236,9 +236,16 @@ await page.waitForFunction(() => window.__fake.doc.records.some((r) => r.date ==
 doc = await page.evaluate(() => window.__fake.doc);
 assert.equal(JSON.parse(doc.condition).runs.length, 3, '体重を保存しても condition が残る（手入力2件＋Garmin 1件）');
 
+// 9a) iPhone ヘルスケアの歩数（ショートカット → GitHub Actions が書き込む healthData）
+await page.evaluate(() => window.__fakeEmitRemote({ healthData: JSON.stringify({ version: 1, steps: { '2026-12-02': 9876, '2026-12-01': 8000 } }), healthSyncedAt: '2026-12-02T14:30:00.000Z' }));
+await page.waitForFunction(() => window.__conditionRepo.state.health?.data?.steps?.['2026-12-02'] === 9876);
+await nav('plan');
+await page.waitForSelector('#ct-settings >> text=受信中');
+
 // 9b) 再読み込み（未ログイン）でも、Garmin のデータは端末のキャッシュから表示され、睡眠時間が自動入力される
 await page.goto(url('2026-12-03'));
 await page.waitForSelector('#ct-home >> text=⌚ 睡眠 6.8h（スコア78）');
+await page.waitForSelector('#ct-home >> text=昨日 9,876');  // ヘルスケアの歩数（Garmin より優先）
 assert.equal(await page.inputValue('[data-form="checkin"] [name="sleepHours"]'), '6.8', 'Garmin の睡眠時間を自動入力');
 await shot('12-home-garmin');
 
