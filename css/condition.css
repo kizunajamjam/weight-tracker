@@ -240,3 +240,7 @@ details.guide-item .guide-text { margin-top: 8px; }
 .ct .wsteps { margin-top: 6px; }
 .ct .wsteps summary { cursor: pointer; color: var(--muted, #64748b); }
 .ct .wstep { padding: 2px 0 2px 4px; line-height: 1.5; }
+
+/* 筋トレ種目のやり方 */
+.ct .how-link { font-size: inherit; padding: 0; text-decoration: underline dotted; }
+.ct .how-steps { margin: 4px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }

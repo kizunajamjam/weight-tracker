@@ -1,0 +1,43 @@
+// 筋トレ種目のやり方（シート表示と、種目一覧）
+import { esc, openSheet } from './dom.js';
+import { EXERCISE_GUIDE } from '../core/exerciseGuide.js';
+import { EXERCISES, EXERCISE_BY_ID, STRENGTH_CATEGORIES } from '../core/strength.js';
+
+/** 種目名（タップでやり方を開く） */
+export function exerciseLink(item, extra = '') {
+  const id = item.exerciseId;
+  if (!id || !EXERCISE_GUIDE[id]) return `${esc(item.name)}${extra}`;
+  return `<button type="button" class="link how-link" data-act="exercise-how" data-ex="${esc(id)}">${esc(item.name)}</button>${extra}`;
+}
+
+export function guideHtml(id) {
+  const g = EXERCISE_GUIDE[id];
+  if (!g) return '<div class="small muted">説明はまだありません。</div>';
+  return `
+    <div class="small"><strong>効くところ:</strong> ${esc(g.target)}</div>
+    <div class="xsmall muted mt4">${esc(g.why)}</div>
+    <div class="card-title mt12">やり方</div>
+    <ol class="how-steps">${g.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
+    <div class="card-title mt12">ポイント</div>
+    <ul class="how-steps">${g.points.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
+    <div class="stats mt8">
+      <div class="stat"><div class="lbl">楽にするなら</div><div class="small">${esc(g.easier)}</div></div>
+      <div class="stat"><div class="lbl">きつくするなら</div><div class="small">${esc(g.harder)}</div></div>
+    </div>
+    <div class="xsmall muted mt8">痛み（筋肉痛ではない鋭い痛み）が出たら中止してください。</div>
+    <button class="btn btn-primary btn-block mt12" data-close>閉じる</button>`;
+}
+
+export function openExerciseGuide(id) {
+  const e = EXERCISE_BY_ID[id];
+  if (!e) return;
+  openSheet(e.name, guideHtml(id));
+}
+
+/** 部位ごとの種目一覧（筋トレタブ） */
+export function exerciseListCard() {
+  return `<details class="card more"><summary class="small">📖 種目のやり方</summary>
+    ${Object.entries(STRENGTH_CATEGORIES).map(([cat, label]) => `<div class="xsmall muted mt8">${esc(label)}</div>
+      <div class="row wrap">${EXERCISES.filter((x) => x.category === cat).map((x) => `<button type="button" class="chip-btn" data-act="exercise-how" data-ex="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>`).join('')}
+  </details>`;
+}

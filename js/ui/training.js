@@ -8,6 +8,7 @@ import { recoveryWithGarmin } from '../core/summary.js';
 import { stepsFor, stepsSummary } from '../core/health.js';
 import { STRENGTH_CATEGORIES, strengthWeekSummary, categoryLastDone, strengthAdvice } from '../core/strength.js';
 import { weekStrengthPlan } from '../core/strengthPlan.js';
+import { exerciseLink, exerciseListCard, openExerciseGuide } from './exerciseGuide.js';
 import { assessReadiness, READINESS_LEVELS } from '../core/readiness.js';
 import { addDays, formatMD, formatShort, dateRange } from '../core/date.js';
 
@@ -47,7 +48,7 @@ function renderStrength(root, ctx) {
     </div>
     <div class="card"><div class="card-title">今週の予定</div>
       ${plan.map((p) => `<div class="list-item"><div class="main"><div class="title">${esc(formatMD(p.date))} ${esc(p.menu.title)} <span class="muted small">約${p.menu.minutes}分</span></div>
-        <div class="meta">${p.menu.items.map((it) => `${esc(it.name)} ${it.sets}×${it.reps}${it.unit === 'sec' ? '秒' : '回'}`).join(' / ')}</div></div>
+        <div class="meta">${p.menu.items.map((it) => exerciseLink(it, ` ${it.sets}×${it.reps}${it.unit === 'sec' ? '秒' : '回'}`)).join(' / ')}</div></div>
         ${ss.some((x) => x.date === p.date) ? toneChip('good', '✅') : ''}</div>`).join('') || '<div class="small muted">今週は筋トレなし（大会に向けて休む週です）。ストレッチだけ続けましょう。</div>'}
       <div class="xsmall muted mt8">脚の筋トレはポイント練習の日（走った後）に入れて、ジョグの日を楽なまま保ちます。きつい練習・試合の前日には脚の筋トレを入れません。</div>
     </div>
@@ -59,10 +60,12 @@ function renderStrength(root, ctx) {
     <div class="card"><div class="card-title">記録（タップで編集・削除）</div>
       ${list.slice(0, ui.strengthLimit).map(strengthLine).join('') || '<div class="empty-state">まだ記録がありません。<br>「ランナー基本」をタップすると、よく使う種目がまとめて入ります。</div>'}
       ${list.length > ui.strengthLimit ? '<button class="btn btn-ghost btn-block mt8" data-act="more">さらに表示</button>' : ''}
-    </div>`;
+    </div>
+    ${exerciseListCard()}`;
   root.onclick = (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'add') return openStrengthForm(ctx, {});
+    if (act === 'exercise-how') return openExerciseGuide(e.target.closest('[data-act]').dataset.ex);
     if (act === 'more') { ui.strengthLimit += 30; return renderStrength(root, ctx); }
     const el = e.target.closest('[data-strength]');
     if (el) { const s = ctx.repo.state.strength.find((x) => x.id === el.dataset.strength); if (s) openStrengthForm(ctx, { session: s }); }

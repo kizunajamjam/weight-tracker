@@ -151,6 +151,14 @@ await page.waitForSelector('.sheet', { state: 'detached' });
 await page.waitForSelector('#ct-runs >> text=片脚ヒップリフト');
 assert.equal((await cond()).strength[0].items.length, 4);
 await shot('08-strength');
+// 種目のやり方
+await page.click('#ct-runs summary:has-text("種目のやり方")');
+await page.click('#ct-runs [data-act="exercise-how"][data-ex="nordic"]');
+await page.waitForSelector('.sheet >> text=ゆっくり下ろすところが大事');
+await page.waitForTimeout(400); // シートのアニメーションを待つ
+await shot('08b-exercise-guide');
+await page.click('.sheet [data-close]');
+await page.waitForSelector('.sheet', { state: 'detached' });
 await page.click('#ct-runs [data-seg="ttab"] button[data-v="recovery"]');
 await page.waitForSelector('#ct-recovery-chart');
 await shot('09-recovery');

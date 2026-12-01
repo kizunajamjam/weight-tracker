@@ -10,6 +10,7 @@ import { describeChanges } from '../core/soccer.js';
 import { workoutSteps } from '../core/workout.js';
 import { weekStrengthPlan, STRENGTH_MENUS } from '../core/strengthPlan.js';
 import { stepsHtml, strengthPlanHtml } from './planExtras.js';
+import { openExerciseGuide } from './exerciseGuide.js';
 import { addDays, diffDays, weekStart, formatShort, formatMD, dowJa, dayOfWeek, monthStart, daysInMonth, addMonths } from '../core/date.js';
 
 const ui = { view: 'week', anchor: null, month: null, tz: null, soccerMsg: null, raceDate: null };
@@ -83,12 +84,7 @@ function onClick(e, root, ctx, today) {
     case 'mprev': ui.month = addMonths(ui.month, -1); return renderPlan(root, ctx);
     case 'mnext': ui.month = addMonths(ui.month, 1); return renderPlan(root, ctx);
     case 'day': return openDaySheet(ctx, date, today);
-    case 'strength-done': case 'strength-edit': {
-      const menu = STRENGTH_MENUS[el.dataset.menu];
-      if (!menu) return;
-      if (act === 'strength-edit') return openStrengthForm(ctx, { date: today, items: menu.items, note: menu.title });
-      ctx.repo.addStrengthFromMenu(menu, today); toast('筋トレを記録しました'); return;
-    }
+    case 'strength-done': case 'strength-edit': case 'exercise-how': return strengthAction(ctx, el, today);
     case 'import-soccer': {
       const text = root.querySelector('[data-soccer-paste]')?.value ?? '';
       const r = ctx.repo.importSoccer(text);
@@ -105,6 +101,18 @@ function onClick(e, root, ctx, today) {
       return;
     default: return sessionAction(ctx, act, session, date);
   }
+}
+
+/** 筋トレの予定の操作（やった・変えて記録・種目のやり方）。扱ったら true */
+function strengthAction(ctx, el, today) {
+  const act = el.dataset.act;
+  if (act === 'exercise-how') { openExerciseGuide(el.dataset.ex); return true; }
+  if (act !== 'strength-done' && act !== 'strength-edit') return false;
+  const menu = STRENGTH_MENUS[el.dataset.menu];
+  if (!menu) return true;
+  if (act === 'strength-edit') openStrengthForm(ctx, { date: today, items: menu.items, note: menu.title });
+  else { ctx.repo.addStrengthFromMenu(menu, today); toast('筋トレを記録しました'); }
+  return true;
 }
 
 function sessionAction(ctx, act, session, date) {
@@ -236,7 +244,7 @@ function openDaySheet(ctx, date, today) {
     render(body);
     body.addEventListener('click', (e) => {
       const el = e.target.closest('[data-act]');
-      if (el) { close(); sessionAction(ctx, el.dataset.act, el.dataset.id ? ctx.repo.findSession(el.dataset.id) : null, el.dataset.date); return; }
+      if (el) { close(); if (!strengthAction(ctx, el, today)) sessionAction(ctx, el.dataset.act, el.dataset.id ? ctx.repo.findSession(el.dataset.id) : null, el.dataset.date); return; }
       const runEl = e.target.closest('[data-run]');
       if (runEl) { close(); const run = ctx.repo.state.runs.find((r) => r.id === runEl.dataset.run); if (run) openRunForm(ctx, { run }); }
       const stEl = e.target.closest('[data-strength]');
