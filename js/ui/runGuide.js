@@ -5,6 +5,7 @@
 // 画面は消さない（Wake Lock）。ポケットでの誤タップを防ぐロック付き。
 
 import { esc } from './dom.js';
+import { icon } from './icons.js';
 import { beep, say, unlockAudio, voicePrefs, voiceOptionsHtml, handleVoiceOption, loadProgress, saveProgress, clearProgress } from './workoutPlayer.js';
 import { runTimeline } from '../core/workout.js';
 import { fmtPace } from '../core/running.js';
@@ -38,7 +39,7 @@ export function openRunGuide(session, raceDate, zones, { onRecord, hr = null } =
   const ov = document.createElement('div');
   ov.className = 'sheet-overlay ct wplayer-overlay';
   ov.innerHTML = `<div class="sheet wplayer" role="dialog" aria-modal="true" aria-label="${esc(e.title)}">
-    <div class="sheet-head"><h2>🏃 ${esc(e.title)}</h2><button class="icon-btn" data-rg="close" aria-label="閉じる">✕</button></div>
+    <div class="sheet-head"><h2>${icon('run')}${esc(e.title)}</h2><button class="icon-btn" data-rg="close" aria-label="閉じる">✕</button></div>
     <div data-rg-body></div></div>`;
   document.body.appendChild(ov);
   const body = ov.querySelector('[data-rg-body]');
@@ -66,19 +67,19 @@ export function openRunGuide(session, raceDate, zones, { onRecord, hr = null } =
   const total = steps.reduce((a, s) => a + (s.sec ?? 0), 0);
   body.innerHTML = `
     ${saved && saved.abs > 0 && saved.abs < steps.length ? `<div class="notice tone-ok" style="margin-top:0">前回の続きがあります: <strong>${esc(saved.sub ? `${saved.sub} ` : '')}${esc(saved.title)}</strong>から
-      <button class="btn btn-primary btn-block mt8" data-rg="resume">▶ 続きから再開</button>
+      <button class="btn btn-primary btn-block mt8" data-rg="resume">${icon('play')}続きから再開</button>
       <div class="xsmall muted mt4">最初からやり直すときは、下の「スタート」を押してください。</div></div>` : ''}
     <div class="small">区間ごとに、声とビープ音で「何を・どのペースで・あと何秒」を知らせます。</div>
     <ol class="how-steps xsmall mt8">${steps.filter((s, i, arr) => i === 0 || s.title !== arr[i - 1].title || s.sub !== arr[i - 1].sub).slice(0, 14)
       .map((s) => `<li>${esc(s.sub ? `${s.sub} ` : '')}${esc(s.title)} ${s.kind === 'open' ? '（終わったら「次へ」）' : esc(sayLen(s).replace('キロ', 'km').replace('メートル', 'm'))}${s.pace ? ` <span class="muted">${fmtPace(s.pace[0])}〜${fmtPace(s.pace[1])}/km</span>` : ''}</li>`).join('')}</ol>
     <ul class="how-steps xsmall muted">
       <li>GPS は使わず、距離は目安ペースの時間で区切ります。時計の距離とずれたら「次へ」で進めてください</li>
-      <li>画面はつけたままにします（腕に付けるか手に持って）。「🔒」でボタンをロックできます</li>
+      <li>画面はつけたままにします（腕に付けるか手に持って）。鍵のボタンでボタンをロックできます</li>
       <li>マナーモードだと音が出ないことがあります。イヤホン推奨</li>
     </ul>
     <div data-rg-voice>${voiceOptionsHtml(opts)}</div>
     <div class="xsmall muted mt8">決まった時間の区間の合計 約${Math.round(total / 60)}分${steps.some((s) => s.kind === 'open') ? '＋終わりが自由な区間' : ''}</div>
-    <button class="btn btn-primary btn-block mt12" data-rg="start">▶ スタート</button>`;
+    <button class="btn btn-primary btn-block mt12" data-rg="start">${icon('play')}スタート</button>`;
 
   const renderPlaying = () => {
     body.innerHTML = `
@@ -91,11 +92,11 @@ export function openRunGuide(session, raceDate, zones, { onRecord, hr = null } =
       <div class="xsmall muted center" data-rg-total></div>
       <div class="btn-row mt12" data-rg-ctrl>
         <button class="btn btn-ghost" data-rg="prev">⏮</button>
-        <button class="btn btn-primary" data-rg="pause">⏸ 停止</button>
+        <button class="btn btn-primary" data-rg="pause">${icon('pause')}停止</button>
         <button class="btn btn-ghost" data-rg="skip">次へ ⏭</button>
-        <button class="btn btn-ghost" data-rg="lock" aria-label="ロック">🔒</button>
+        <button class="btn btn-ghost" data-rg="lock" aria-label="ロック">${icon('lock')}</button>
       </div>
-      <button class="btn btn-ghost btn-block mt12" data-rg="unlock" style="display:none">🔓 長押しでロック解除</button>`;
+      <button class="btn btn-ghost btn-block mt12" data-rg="unlock" style="display:none">${icon('unlock')}長押しでロック解除</button>`;
   };
   const el = (k) => body.querySelector(`[data-rg-${k}]`);
 
@@ -133,7 +134,7 @@ export function openRunGuide(session, raceDate, zones, { onRecord, hr = null } =
     const elapsed = (now - segStart) / 1000;
     el('sub').textContent = `${st.sub || ''}　区間 ${idx + 1}/${steps.length}`;
     el('title').textContent = st.title;
-    el('pace').textContent = `${st.pace ? `${fmtPace(st.pace[0])}〜${fmtPace(st.pace[1])}/km` : st.kind === 'open' && st.hard ? '全力' : ''}${st.hr ? `　❤️${st.hr[0]}〜${st.hr[1]}` : ''}`;
+    el('pace').textContent = `${st.pace ? `${fmtPace(st.pace[0])}〜${fmtPace(st.pace[1])}/km` : st.kind === 'open' && st.hard ? '全力' : ''}${st.hr ? `　心拍 ${st.hr[0]}〜${st.hr[1]}` : ''}`;
     el('pace').dataset.tone = st.hard ? 'up' : 'down';
     el('total').textContent = `経過 ${mmss((now - runStart) / 1000)}`;
     const nxt = steps[idx + 1];
@@ -163,7 +164,7 @@ export function openRunGuide(session, raceDate, zones, { onRecord, hr = null } =
     try { lock?.release(); } catch { /* なし */ }
     beep('end', 300); setTimeout(() => beep('go', 400), 320);
     say('お疲れさまでした。ゆっくり歩いて、ストレッチをしましょう', opts);
-    body.innerHTML = `<div class="center mt12"><div class="wp-big">🎉</div><div class="mid">お疲れさまでした！</div>
+    body.innerHTML = `<div class="center mt12"><div class="wp-big">${icon('party')}</div><div class="mid">お疲れさまでした！</div>
       <div class="small muted mt8">合計 ${mmss((performance.now() - runStart) / 1000)}</div></div>
       ${onRecord ? '<div class="xsmall muted mt8">Garmin で記録していれば自動で入ります。Garmin を使っていないときだけ記録してください。</div><button class="btn btn-primary btn-block mt8" data-rg="record">ランを記録する</button>' : ''}
       <button class="btn btn-ghost btn-block mt8" data-rg="close">閉じる</button>`;
@@ -200,14 +201,14 @@ export function openRunGuide(session, raceDate, zones, { onRecord, hr = null } =
       timer = setInterval(tick, 200);
       tick();
     } else if (act === 'pause') {
-      if (pausedAt == null) { pausedAt = performance.now(); ev.target.closest('button').textContent = '▶ 再開'; say('一時停止', opts); }
-      else { const d = performance.now() - pausedAt; segStart += d; runStart += d; pausedAt = null; ev.target.closest('button').textContent = '⏸ 停止'; }
+      if (pausedAt == null) { pausedAt = performance.now(); ev.target.closest('button').innerHTML = `${icon('play')}再開`; say('一時停止', opts); }
+      else { const d = performance.now() - pausedAt; segStart += d; runStart += d; pausedAt = null; ev.target.closest('button').innerHTML = `${icon('pause')}停止`; }
     } else if (act === 'skip') {
-      if (pausedAt != null) { const d = performance.now() - pausedAt; runStart += d; pausedAt = null; body.querySelector('[data-rg="pause"]').textContent = '⏸ 停止'; }
+      if (pausedAt != null) { const d = performance.now() - pausedAt; runStart += d; pausedAt = null; body.querySelector('[data-rg="pause"]').innerHTML = `${icon('pause')}停止`; }
       startSeg(idx + 1);
     } else if (act === 'prev') {
       // 一時停止中なら解除してから（止めていた時間を区間に足さない）
-      if (pausedAt != null) { const d = performance.now() - pausedAt; runStart += d; pausedAt = null; body.querySelector('[data-rg="pause"]').textContent = '⏸ 停止'; }
+      if (pausedAt != null) { const d = performance.now() - pausedAt; runStart += d; pausedAt = null; body.querySelector('[data-rg="pause"]').innerHTML = `${icon('pause')}停止`; }
       startSeg((performance.now() - segStart) / 1000 < 3 ? Math.max(0, idx - 1) : idx);
     } else if (act === 'lock') {
       setLocked(true);

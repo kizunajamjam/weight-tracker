@@ -5,6 +5,7 @@
 // - 時間は performance.now() の差で計算する（タイマーの遅れで狂わない）
 
 import { esc, toast } from './dom.js';
+import { icon } from './icons.js';
 import { buildTimeline, timelineSec, repPosition, INTERVAL_PRESETS, resumeTimeline } from '../core/workoutSession.js';
 import { STRENGTH_MENUS } from '../core/strengthPlan.js';
 import { figureSvg, lerpPose, STRENGTH_POSES, stretchPoses, STAND_POSE } from './stickFigure.js';
@@ -117,7 +118,7 @@ export function clearProgress(key) {
 export function voiceOptionsHtml(opts) {
   return `<label class="row small mt8"><input type="checkbox" data-voice-opt="voice" ${opts.voice ? 'checked' : ''}> 声で案内する（オフならビープ音だけ）</label>
     <div class="row wrap small mt4"><span>話す速さ</span>${VOICE_RATES.map((r) => `<button type="button" class="chip-btn ${opts.rate === r.key ? 'on' : ''}" data-voice-rate="${r.key}">${r.label}</button>`).join('')}
-      <button type="button" class="chip-btn" data-voice-test>🔈 声のテスト</button></div>`;
+      <button type="button" class="chip-btn" data-voice-test>${icon('soundLow')}声のテスト</button></div>`;
 }
 
 /** 声の設定の操作。扱ったら true */
@@ -137,7 +138,7 @@ const fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).pad
  * @param {object} menu STRENGTH_MENUS の1つ
  * @param {{ onFinish?: () => void }} [hooks]
  */
-export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey = null, timeline = null, simple = false, intro = null, finishLabel = '✓ 全部完了にする', finishToast = '筋トレを記録しました' } = {}) {
+export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey = null, timeline = null, simple = false, intro = null, finishLabel = '全部完了にする', finishToast = '筋トレを記録しました' } = {}) {
   const ov = document.createElement('div');
   ov.className = 'sheet-overlay ct wplayer-overlay';
   const maxSetsOf = Math.max(...menu.items.map((it) => it.sets));
@@ -180,7 +181,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
     const total = Math.round(timelineSec(tl()) / 60);
     body.innerHTML = `
       ${saved ? `<div class="notice tone-ok" style="margin-top:0">前回の続きがあります: <strong>${esc(saved.title)}</strong>（${esc(saved.sub ?? '')}）から
-        <button class="btn btn-primary btn-block mt8" data-wp="resume">▶ 続きから再開</button>
+        <button class="btn btn-primary btn-block mt8" data-wp="resume">${icon('play')}続きから再開</button>
         <div class="xsmall muted mt4">最初からやり直すときは、下の「スタート」を押してください。</div></div>` : ''}
       ${intro ?? `<div class="small">声とビープ音、動くボールで、カウントダウン・動きのテンポ・休憩を案内します。</div>
       <ul class="how-steps xsmall mt8">
@@ -193,11 +194,11 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
       ${simple ? '' : `<div class="field mt8"><span class="lbl">進め方</span>
         <div class="seg seg-col">
           <button type="button" data-wp-mode="" class="${opts.interval ? '' : 'on'}">回数とテンポ（メニューの回数・休憩）</button>
-          ${INTERVAL_PRESETS.map((p) => `<button type="button" data-wp-mode="${p.key}" class="${opts.interval === p.key ? 'on' : ''}">⏱ インターバル: ${esc(p.label)}</button>`).join('')}
+          ${INTERVAL_PRESETS.map((p) => `<button type="button" data-wp-mode="${p.key}" class="${opts.interval === p.key ? 'on' : ''}">${icon('timer')}インターバル: ${esc(p.label)}</button>`).join('')}
         </div>
         <div class="xsmall muted mt4">インターバルは回数を数えず、時間いっぱい正しいフォームでくり返します。${menu.format === 'circuit' ? 'サーキットは1周ごとに1分休憩。' : ''}片脚の種目は右・左で1回ずつ。</div></div>`}
       <div class="xsmall muted mt8">所要 約${total}分</div>
-      <button class="btn btn-primary btn-block mt12" data-wp="start">▶ スタート</button>`;
+      <button class="btn btn-primary btn-block mt12" data-wp="start">${icon('play')}スタート</button>`;
   };
 
   // ---------- 再生中 ----------
@@ -213,7 +214,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
       <div class="xsmall muted center mt4" data-wp-next></div>
       <div class="btn-row mt12">
         <button class="btn btn-ghost" data-wp="prev">⏮ 戻る</button>
-        <button class="btn btn-primary" data-wp="pause">⏸ 一時停止</button>
+        <button class="btn btn-primary" data-wp="pause">${icon('pause')}一時停止</button>
         <button class="btn btn-ghost" data-wp="skip">⏭ 次へ</button>
       </div>`;
   };
@@ -225,7 +226,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
     stepStart = performance.now();
     pausedAt = null;
     const pb = body.querySelector('[data-wp="pause"]');
-    if (pb) pb.textContent = '⏸ 一時停止'; // 一時停止中に⏭⏮したときも再生中に戻る
+    if (pb) pb.innerHTML = `${icon('pause')}一時停止`; // 一時停止中に⏭⏮したときも再生中に戻る
     last = { idx: -1, rep: 0, phase: -1, sec: -1 };
     if (idx >= steps.length) return finish();
     const st = steps[idx];
@@ -366,7 +367,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
     el('stage')?.classList.add('paused');
     try { speechSynthesis.cancel(); } catch { /* なし */ }
     const b = body.querySelector('[data-wp="pause"]');
-    if (b) b.textContent = '▶ 再開';
+    if (b) b.innerHTML = `${icon('play')}再開`;
   };
   const resume = () => {
     if (pausedAt == null) return;
@@ -374,7 +375,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
     pausedAt = null;
     el('stage')?.classList.remove('paused');
     const b = body.querySelector('[data-wp="pause"]');
-    if (b) b.textContent = '⏸ 一時停止';
+    if (b) b.innerHTML = `${icon('pause')}一時停止`;
   };
 
   const finish = () => {
@@ -383,7 +384,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
     if (progressKey) clearProgress(progressKey);
     beep('end', 300); setTimeout(() => beep('go', 400), 320);
     say('お疲れさまでした', opts);
-    body.innerHTML = `<div class="center mt12"><div class="wp-big">🎉</div><div class="mid">お疲れさまでした！</div></div>
+    body.innerHTML = `<div class="center mt12"><div class="wp-big">${icon('party')}</div><div class="mid">お疲れさまでした！</div></div>
       ${onFinish ? `<div class="xsmall muted mt8 center">${marked.size ? `${marked.size}種目を完了にしました。` : ''}${simple ? '' : '飛ばした種目も含めて記録するなら↓'}</div><button class="btn btn-primary btn-block mt8" data-wp="record">${esc(finishLabel)}</button>` : ''}
       <button class="btn btn-ghost btn-block mt8" data-wp="close">閉じる</button>`;
   };

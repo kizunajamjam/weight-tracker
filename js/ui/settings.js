@@ -1,5 +1,6 @@
 // 大会・減量計画・連携・バックアップの設定（右上の⚙ の画面に表示）
 import { esc, showErrors, toast, fmtKg } from './dom.js';
+import { icon } from './icons.js';
 import { validateSettings } from '../core/validation.js';
 import { parseDuration, fmtDuration, fmtPace } from '../core/running.js';
 import { evaluatePlan, RATE_LEVELS } from '../core/weight.js';
@@ -95,7 +96,7 @@ function paceCard(ctx) {
       ? `${termBtn('lthr')} 心拍の基準: <strong>乳酸閾値の心拍（LTHR）${tz.hrModel.lthr.lthr}拍</strong>（${esc(formatShort(tz.hrModel.lthr.date))} の全力の記録 ${tz.hrModel.lthr.distanceKm}km の平均心拍から推定）。閾値走・大会ペースの強さを一番正確に表せる基準です。練習の心拍の目安・ジョグの判定・強度のバランス・時計の設定は、すべて下の同じゾーンを使います（ジョグ・ロング走＝Z2、閾値走＝Z4、インターバル＝Z5）。`
       : `<strong>心拍の基準はまだ決まっていません。</strong>これまでの最高心拍（${tz.hrBasis.maxHr}）は全力で走ったときのものではないため、本当の最大心拍より低い可能性が高く、心拍の目安には使っていません。<br>
          タイムトライアルやレースを<strong>時計で心拍つきで記録</strong>すると、その心拍から「乳酸閾値の心拍」を出して、心拍の目安・ジョグの判定・時計の心拍ゾーンを自動で決めます。それまでは、ペースの目安と「会話できるか」で判断してください（時計の心拍ゾーンの設定も、まだ変えなくて大丈夫です）。`}</div>` : ''}
-    ${tz.watchZones ? `<details class="more mt8" data-hr-zones ${ctx.repo.state.meta.hrZonesSeen !== tz.hrModel.signature ? 'open' : ''}><summary class="small">⌚ 時計の心拍ゾーンをアプリと同じにする</summary>
+    ${tz.watchZones ? `<details class="more mt8" data-hr-zones ${ctx.repo.state.meta.hrZonesSeen !== tz.hrModel.signature ? 'open' : ''}><summary class="small">${icon('watch')}時計の心拍ゾーンをアプリと同じにする</summary>
       <div class="xsmall">心拍ゾーンとは ${termBtn('hrZones')}</div>
       <div class="xsmall mt8">時計の心拍ゾーン（Z1〜Z5）とアプリの目安は、区切り方が違うとずれます（目安どおりに走っても時計では「Z3」になる、など）。次の値を Garmin Connect アプリに入れると、時計とアプリが同じになります。</div>
       <table class="tbl mt8"><thead><tr><th>ゾーン</th><th>心拍（拍/分）</th><th>アプリでは</th></tr></thead><tbody>
@@ -107,10 +108,10 @@ function paceCard(ctx) {
         <li>各ゾーンの<strong>下限</strong>に、この5つの数字を入れる: <strong>Z1 ${tz.watchZones[0].from}・Z2 ${tz.watchZones[1].from}・Z3 ${tz.watchZones[2].from}・Z4 ${tz.watchZones[3].from}・Z5 ${tz.watchZones[4].from}</strong></li>
         <li>時計と同期する。走るときは、ジョグ・ロング走は時計の <strong>Z2</strong>、閾値走は <strong>Z4</strong> を目安に</li>
       </ol>
-      ${ctx.repo.state.meta.hrZonesSeen !== tz.hrModel.signature ? `<button class="btn btn-primary btn-sm mt8" data-act="hr-zones-done" data-sig="${tz.hrModel.signature}">✓ 時計に入れた</button>` : '<div class="xsmall mt8">✅ 時計に設定済み</div>'}
+      ${ctx.repo.state.meta.hrZonesSeen !== tz.hrModel.signature ? `<button class="btn btn-primary btn-sm mt8" data-act="hr-zones-done" data-sig="${tz.hrModel.signature}">✓ 時計に入れた</button>` : `<div class="xsmall mt8">${icon('done')}時計に設定済み</div>`}
       <div class="xsmall muted mt4">基準が更新されると（全力の記録が増えたときなど）、ホームでお知らせします。そのときは時計の設定も合わせて直してください。</div>
     </details>` : ''}
-    <label class="row small mt8"><input type="checkbox" name="aggressive" ${t.progression !== 'standard' ? 'checked' : ''}> 🔥 攻めモード（調子がいい週は距離を多めに増やす）</label>${termBtn('aggressive')}
+    <label class="row small mt8"><input type="checkbox" name="aggressive" ${t.progression !== 'standard' ? 'checked' : ''}> ${icon('fire')}攻めモード（調子がいい週は距離を多めに増やす）</label>${termBtn('aggressive')}
     <div class="xsmall muted">前の週を予定どおりこなし、疲れや痛みのサインがなければ、週の距離を +30%（最大 +8km）まで増やします。サインがあれば +20%、痛みがあれば +10%。</div>
     <label class="row small mt8"><input type="checkbox" name="adaptivePace" ${t.adaptivePace !== false ? 'checked' : ''}> 実力が目標より遅いときは練習ペースを遅めにする（おすすめ）</label>
     <div class="xsmall muted">今の実力が目標より遅いときだけ、練習ペースを遅めにします（目標タイム ${fmtDuration(ctx.repo.state.settings.race.targetTimeSec)} のペースより速くはしません）。大会ペース走は常に目標ペースです。</div>

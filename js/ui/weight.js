@@ -1,5 +1,6 @@
 // 体重・減量管理画面
 import { esc, fmtKg, signed, toneChip, segHtml, bindSeg, toast } from './dom.js';
+import { icon } from './icons.js';
 import { termBtn } from '../core/glossary.js';
 import { renderChart, dateAxis, GRID, TICK } from './charts.js';
 import { weightSummary } from '../core/summary.js';
@@ -57,7 +58,7 @@ export function renderWeight(root, ctx) {
 
 /** 減量ペースと予測を1枚に（日々の体重ではなく7日平均と2週間の傾向で判断） */
 function paceCard(w, s) {
-  const blip = w.blip ? `<div class="notice tone-info">💧 ${esc(w.blip)}</div>` : '';
+  const blip = w.blip ? `<div class="notice tone-info">${icon('drop')}${esc(w.blip)}</div>` : '';
   const rate = w.rateLevel ? RATE_LEVELS[w.rateLevel] : null;
   const f = w.forecast;
   return `<div class="card">
@@ -108,7 +109,7 @@ function planCard(ctx, w, today) {
         : `<div class="mt8"><button class="link" data-act="rebase-plan" data-ms='${esc(JSON.stringify(rebased))}'>今の体重（${fmtKg(base)}kg）から計画を作り直す</button></div>`;
     })()}
     ${s.weightPlan.source !== 'desired' ? `<div class="mt8"><button class="link" data-act="use-desired" data-ms='${esc(JSON.stringify(desired))}'>希望の計画（${esc(desiredPlanLabel(s.weightPlan.desiredSteps))}）に戻す</button></div>` : ''}
-    <div class="xsmall muted mt8">計画の数値は右上の⚙（設定）で個別に編集できます。希望値は目安であり、体調や走力を優先してください。</div>
+    <div class="xsmall muted mt8">計画の数値は右上の設定で個別に編集できます。希望値は目安であり、体調や走力を優先してください。</div>
   </div>`;
 }
 

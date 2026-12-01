@@ -141,7 +141,7 @@ export function garminDailyLine(g) {
   if (g.hrv != null) parts.push(`HRV ${g.hrv}ms`);
   if (g.restingHr != null) parts.push(`安静時心拍 ${g.restingHr}`);
   if (g.bodyBatteryHigh != null) parts.push(`Body Battery ${g.bodyBatteryHigh}`);
-  return parts.length ? `⌚ ${parts.join(' · ')}` : '';
+  return parts.length ? `Garmin: ${parts.join(' · ')}` : '';
 }
 
 export function checkinFormHtml(ctx, date) {

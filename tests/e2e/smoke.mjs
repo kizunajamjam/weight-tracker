@@ -211,7 +211,7 @@ await page.click('.sheet [data-seg="rpe"] button[data-v="8"]');
 await shot('02-run-form');
 await page.click('.sheet button[type="submit"]');
 await page.waitForSelector('.sheet', { state: 'detached' });
-await page.waitForSelector('#ct-home >> text=✅ 完了');
+await page.waitForSelector('#ct-home >> .chip.tone-good:has-text("完了")');
 assert.equal((await cond()).runs.length, 1);
 
 // 4b) 食事: ホームのソイプロテイン（朝）→ 食事タブでメニューから追加・手入力（バリデーション）
@@ -400,7 +400,7 @@ await page.waitForSelector('#page-settings >> text=受信中');
 
 // 9b) 再読み込み（未ログイン）でも、Garmin のデータは端末のキャッシュから表示され、睡眠時間が自動入力される
 await page.goto(url('2026-12-03'));
-await page.waitForSelector('#ct-home >> text=⌚ 睡眠 6.8h（スコア78）');
+await page.waitForSelector('#ct-home >> text=Garmin: 睡眠 6.8h（スコア78）');
 await page.waitForSelector('#ct-home >> text=昨日 9,876');  // ヘルスケアの歩数（Garmin より優先）
 await shot('12-home-garmin');
 

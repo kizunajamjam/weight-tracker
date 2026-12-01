@@ -1,5 +1,6 @@
 // 「練習」タブ: ラン / 筋トレ / 回復（毎日のコンディション）
 import { esc, segHtml, bindSeg, toneChip } from './dom.js';
+import { icon } from './icons.js';
 import { renderChart, dateAxis, GRID, TICK } from './charts.js';
 import { renderRunning } from './running.js';
 import { renderStretchTab } from './stretch.js';
@@ -17,7 +18,7 @@ import { addDays, formatMD, formatShort, dateRange } from '../core/date.js';
 const ui = { tab: 'run', strengthLimit: 15, recoveryLimit: 14 };
 
 export function renderTraining(root, ctx) {
-  root.innerHTML = `<div class="mb8">${segHtml('ttab', [{ value: 'run', label: '🏃 ラン' }, { value: 'strength', label: '💪 筋トレ' }, { value: 'stretch', label: '🧘 ストレッチ' }, { value: 'recovery', label: '😴 回復' }], ui.tab, { compact: true })}</div><div data-sub></div>`;
+  root.innerHTML = `<div class="mb8">${segHtml('ttab', [{ value: 'run', label: 'ラン', icon: 'run' }, { value: 'strength', label: '筋トレ', icon: 'strength' }, { value: 'stretch', label: 'ストレッチ', icon: 'stretch' }, { value: 'recovery', label: '回復', icon: 'sleep' }], ui.tab, { compact: true })}</div><div data-sub></div>`;
   bindSeg(root.querySelector('[data-seg="ttab"]'), (v) => { ui.tab = v || 'run'; renderTraining(root, ctx); });
   const sub = root.querySelector('[data-sub]');
   if (ui.tab === 'strength') renderStrength(sub, ctx);
@@ -51,8 +52,8 @@ function renderStrength(root, ctx) {
     <div class="card"><div class="card-title">今週の予定</div>
       ${plan.map((p) => `<div class="list-item"><div class="main"><div class="title">${esc(formatMD(p.date))} ${esc(p.menu.title)} <span class="muted small">約${p.menu.minutes}分</span></div>
         <details class="mt4"><summary class="xsmall muted">メニューと順番</summary>${menuStepsHtml(p.menu)}
-          <button class="btn btn-sm btn-ghost btn-block mt8" data-act="strength-guide" data-menu="${esc(p.menu.key)}">🔊 音声ガイドで始める</button></details></div>
-        ${ss.some((x) => x.date === p.date) ? toneChip('good', '✅') : ''}</div>`).join('') || '<div class="small muted">今週は筋トレなし（大会に向けて休む週です）。ストレッチだけ続けましょう。</div>'}
+          <button class="btn btn-sm btn-ghost btn-block mt8" data-act="strength-guide" data-menu="${esc(p.menu.key)}">${icon('sound')}音声ガイドで始める</button></details></div>
+        ${ss.some((x) => x.date === p.date) ? `<span class="chip tone-good">${icon('done', { label: '完了' })}</span>` : ''}</div>`).join('') || '<div class="small muted">今週は筋トレなし（大会に向けて休む週です）。ストレッチだけ続けましょう。</div>'}
       <div class="xsmall muted mt8">A＝脚（ポイント練習の後）、B＝股関節・体幹（休養日）、C＝減量サーキット（ロング走の翌日など）。きつい練習・試合の前日に脚の筋トレはしません。</div>
     </div>
     <div class="card"><div class="card-title">部位ごとの最終実施日（2週間以内）</div>
@@ -90,11 +91,11 @@ function renderRecovery(root, ctx) {
   root.innerHTML = `
     <button class="btn btn-primary btn-block mb8" data-act="add">${manual[today] ? '今日のコンディションを編集' : '＋ 今日のコンディションを記録'}</button>
     <div class="card">
-      <div class="card-title">今日の状態 <span class="chip tone-${rl.tone}">${rl.icon} ${esc(rl.label)}</span></div>
+      <div class="card-title">今日の状態 <span class="chip tone-${rl.tone}">${icon(rl.icon)}${esc(rl.label)}</span></div>
       <div class="stats">
         <div class="stat"><div class="lbl">直近7日の平均睡眠</div><div class="val">${avgSleep ?? '--'}<span class="unit">時間</span></div><div class="sub">${last7.length}日分</div></div>
         ${(() => { const st = stepsSummary(ctx.repo.state, today); return st.avg7 != null ? `<div class="stat"><div class="lbl">7日平均の歩数</div><div class="val">${st.avg7.toLocaleString()}<span class="unit">歩</span></div><div class="sub">${st.days}日分</div></div>` : ''; })()}
-        <div class="stat"><div class="lbl">記録日数</div><div class="val">${Object.keys(manual).length}<span class="unit">日</span></div>${Object.keys(gDaily).length ? `<div class="sub">⌚ Garmin ${Object.keys(gDaily).length}日分</div>` : ''}</div>
+        <div class="stat"><div class="lbl">記録日数</div><div class="val">${Object.keys(manual).length}<span class="unit">日</span></div>${Object.keys(gDaily).length ? `<div class="sub">${icon('watch')}Garmin ${Object.keys(gDaily).length}日分</div>` : ''}</div>
       </div>
       ${readiness.reasons.map((r) => `<div class="notice tone-${r.tone}">${esc(r.text)}</div>`).join('')}
     </div>
@@ -102,7 +103,7 @@ function renderRecovery(root, ctx) {
       <div class="xsmall muted mt4">棒＝睡眠時間、線＝起床時の疲労感（1 元気〜5 疲労困憊）</div></div>` : ''}
     <div class="card"><div class="card-title">記録（タップで編集・削除）</div>
       ${dates.slice(0, ui.recoveryLimit).map((d) => `<div class="list-item clickable" data-rec="${d}">
-        <div class="main"><div class="title">${esc(formatMD(d))}</div>${manual[d] ? `<div class="meta">${esc(recoverySummary(manual[d]))}</div>` : ''}${gDaily[d] ? `<div class="meta">${esc(garminDailyLine(gDaily[d]))}</div>` : ''}${(() => { const st = stepsFor(ctx.repo.state, d); return st ? `<div class="meta">👣 ${st.steps.toLocaleString()}歩</div>` : ''; })()}</div><span class="muted">›</span></div>`).join('')
+        <div class="main"><div class="title">${esc(formatMD(d))}</div>${manual[d] ? `<div class="meta">${esc(recoverySummary(manual[d]))}</div>` : ''}${gDaily[d] ? `<div class="meta">${esc(garminDailyLine(gDaily[d]))}</div>` : ''}${(() => { const st = stepsFor(ctx.repo.state, d); return st ? `<div class="meta">${icon('steps')}${st.steps.toLocaleString()}歩</div>` : ''; })()}</div><span class="muted">›</span></div>`).join('')
         || '<div class="empty-state">まだ記録がありません。<br>朝、体重と一緒に30秒で記録できます。</div>'}
       ${dates.length > ui.recoveryLimit ? '<button class="btn btn-ghost btn-block mt8" data-act="more">さらに表示</button>' : ''}
     </div>`;

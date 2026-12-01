@@ -1,5 +1,6 @@
 // 入力フォーム（ラン記録・体重・予定編集・中止理由）。各画面から共通で使う。
 import { esc, openSheet, showErrors, bindSeg, segHtml, toast } from './dom.js';
+import { icon } from './icons.js';
 import { termBtn } from '../core/glossary.js';
 import { RUN_TYPES, PLAN_TYPES, PAIN_LEVELS, PAIN_LOCATIONS, SKIP_REASONS } from '../core/config.js';
 import { fmtPace, paceSecPerKm, fmtDuration } from '../core/running.js';
@@ -207,12 +208,12 @@ export function runLine(r) {
   const t = RUN_TYPES[r.type] || RUN_TYPES.other;
   const chk = runCheck(r);
   const pace = fmtPace(paceSecPerKm(r.distanceKm, r.durationSec));
-  const extra = [r.avgHr ? `♥${r.avgHr}` : '', r.rpe ? `RPE${r.rpe}` : '', r.painLevel > 0 ? `⚠${PAIN_LOCATIONS[r.painLocation] ?? '痛み'}` : ''].filter(Boolean).join(' · ');
+  const extra = [r.avgHr ? `心拍${r.avgHr}` : '', r.rpe ? `RPE${r.rpe}` : '', r.painLevel > 0 ? `痛み:${PAIN_LOCATIONS[r.painLocation] ?? '痛み'}` : ''].filter(Boolean).join(' · ');
   return `<div class="list-item clickable" data-run="${esc(r.id)}">
       <span class="type-badge" style="background:${t.color}">${esc(t.short)}</span>
-      <div class="main"><div class="title">${r.distanceKm}km <span class="muted small">${fmtDuration(r.durationSec)} · ${pace}/km</span>${r.externalId?.startsWith('garmin:') ? ' <span class="garmin-mark" title="Garminから取り込み">⌚</span>' : ''}</div>
+      <div class="main"><div class="title">${r.distanceKm}km <span class="muted small">${fmtDuration(r.durationSec)} · ${pace}/km</span>${r.externalId?.startsWith('garmin:') ? ` <span class="garmin-mark" title="Garminから取り込み">${icon('watch', { label: 'Garmin から取り込み' })}</span>` : ''}</div>
       <div class="meta">${esc(formatMD(r.date))}${extra ? ` · ${esc(extra)}` : ''}${r.note ? ` · ${esc(r.note.slice(0, 30))}` : ''}</div>
-      ${chk?.level === 'warn' ? `<div class="xsmall" style="color:var(--tone-warn-fg)">⚠ ${esc(chk.text)}</div>` : ''}</div>
+      ${chk?.level === 'warn' ? `<div class="xsmall" style="color:var(--tone-warn-fg)">${icon('warn')}${esc(chk.text)}</div>` : ''}</div>
       <span class="muted">›</span>
     </div>`;
 }

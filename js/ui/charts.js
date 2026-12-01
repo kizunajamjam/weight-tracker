@@ -2,7 +2,7 @@
 const instances = new Map();
 
 export const GRID = 'rgba(148,163,184,.25)';
-export const TICK = { color: '#8a94a6', font: { size: 10 } };
+export const TICK = { color: '#64748b', font: { size: 12 } }; // 目盛りの文字も 12px・読みやすい濃さ
 
 export function renderChart(canvasId, config) {
   const canvas = document.getElementById(canvasId);
@@ -13,9 +13,9 @@ export function renderChart(canvasId, config) {
     canvas.parentElement.innerHTML = '<div class="chart-fallback">グラフを表示できません（通信状態を確認してください）</div>';
     return null;
   }
+  describeChart(canvas, config); // Chart.js が config を書き換える前に説明を作る
   const chart = new window.Chart(canvas.getContext('2d'), config);
   instances.set(canvasId, chart);
-  describeChart(canvas, config);
   return chart;
 }
 
@@ -26,7 +26,11 @@ export function renderChart(canvasId, config) {
 export function chartSummary(config) {
   const labels = config.data?.labels ?? [];
   const fmt = config.options?.scales?.y?.ticks?.callback;
-  const val = (v) => (v == null ? null : typeof fmt === 'function' ? fmt(v) : Math.round(v * 10) / 10);
+  const val = (v) => {
+    if (v == null) return null;
+    try { if (typeof fmt === 'function') { const t = fmt(v); if (t != null && t !== '') return t; } } catch { /* 目盛りの書式が使えなければ数字で */ }
+    return Math.round(v * 10) / 10;
+  };
   const parts = (config.data?.datasets ?? []).map((ds) => {
     const pts = (ds.data ?? []).map((v, i) => ({ v: typeof v === 'object' && v != null ? v.y : v, i })).filter((p) => p.v != null);
     if (!pts.length) return null;
@@ -38,10 +42,10 @@ export function chartSummary(config) {
 }
 
 function describeChart(canvas, config) {
-  try {
-    canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', chartSummary(config));
-  } catch { /* 説明を付けられなくても表示は続ける */ }
+  canvas.setAttribute('role', 'img');
+  let text = 'グラフ';
+  try { text = chartSummary(config); } catch { /* 説明を作れなくても「グラフ」とだけ付ける */ }
+  canvas.setAttribute('aria-label', text);
 }
 
 /** root 内のグラフだけ破棄（既存アプリのグラフには触れない） */

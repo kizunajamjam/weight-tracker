@@ -154,10 +154,10 @@ export function sessionStatus(session, runsOnDate, today) {
 }
 
 export const STATUS_LABELS = Object.freeze({
-  done: { label: '完了', icon: '✅' },
-  partial: { label: '一部', icon: '🔶' },
-  skipped: { label: '中止', icon: '⏸' },
-  missed: { label: '未実施', icon: '❌' },
+  done: { label: '完了', icon: 'done' },
+  partial: { label: '一部', icon: 'partial' },
+  skipped: { label: '中止', icon: 'pause' },
+  missed: { label: '未実施', icon: 'missed' },
   planned: { label: '予定', icon: '' },
   rest: { label: '休養', icon: '' },
 });

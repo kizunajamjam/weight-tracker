@@ -6,9 +6,9 @@ import { consecutiveRunDays, acuteChronicRatio } from './running.js';
 import { garminSignals } from './garmin.js';
 
 export const READINESS_LEVELS = Object.freeze({
-  good:    { label: '良好',     icon: '🟢', tone: 'good' },
-  caution: { label: '注意',     icon: '🟡', tone: 'warn' },
-  rest:    { label: '休養推奨', icon: '🔴', tone: 'danger' },
+  good:    { label: '良好',     icon: 'dot', tone: 'good' },
+  caution: { label: '注意',     icon: 'dot', tone: 'warn' },
+  rest:    { label: '休養推奨', icon: 'dot', tone: 'danger' },
 });
 
 /**
@@ -110,7 +110,7 @@ export function assessReadiness({ runs, today, weightLossPctPerWeek = null, plan
   // Garmin（HRV・安静時心拍・Body Battery）
   for (const g of garminSignals(garminDaily, today)) {
     raise(g.level);
-    reasons.push({ tone: 'warn', text: `⌚ ${g.text}` });
+    reasons.push({ tone: 'warn', text: g.text });
   }
 
   return { level, reasons, acwr, streak };

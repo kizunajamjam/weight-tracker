@@ -1,4 +1,5 @@
 // UI 共通ヘルパー
+import { icon } from './icons.js';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 /** ユーザー入力を HTML に埋め込むときは必ず esc() を通す */
@@ -110,7 +111,7 @@ export function bindSeg(container, onChange) {
 
 export function segHtml(name, options, value, { compact = false, toggle = false } = {}) {
   return `<div class="seg ${compact ? 'compact' : ''}" data-seg="${esc(name)}" data-value="${esc(value ?? '')}" ${toggle ? 'data-toggle' : ''}>
-    ${options.map((o) => `<button type="button" data-v="${esc(o.value)}" class="${String(o.value) === String(value ?? '') ? 'on' : ''}">${esc(o.label)}</button>`).join('')}
+    ${options.map((o) => `<button type="button" data-v="${esc(o.value)}" class="${String(o.value) === String(value ?? '') ? 'on' : ''}">${o.icon ? icon(o.icon) : ''}${esc(o.label)}</button>`).join('')}
   </div>`;
 }
 
@@ -121,4 +122,9 @@ export function typeBadge(type, types) {
 
 export function toneChip(tone, text) {
   return `<span class="chip tone-${esc(tone)}">${esc(text)}</span>`;
+}
+
+/** アイコンつきのチップ */
+export function iconChip(tone, iconName, text) {
+  return `<span class="chip tone-${esc(tone)}">${iconName ? icon(iconName) : ''}${esc(text)}</span>`;
 }

@@ -1,5 +1,6 @@
 // 食事・栄養画面
 import { esc, toneChip, toast } from './dom.js';
+import { icon } from './icons.js';
 import { buildMealPrompt, parseMealReply } from '../core/mealImport.js';
 import { openMealForm, openQuickAdd, openPresetForm } from './careForms.js';
 import { nutritionDay } from '../core/summary.js';
@@ -62,19 +63,19 @@ function aiCard() {
   const r = ui.aiResult;
   const total = r?.meals?.reduce((a, m) => ({ kcal: a.kcal + m.kcal, protein: a.protein + m.protein }), { kcal: 0, protein: 0 });
   return `<details class="card more" data-ai-box ${ui.aiOpen ? 'open' : ''}>
-    <summary><strong>🤖 文章で書いて、AI に計算してもらう</strong></summary>
+    <summary><strong>${icon('robot')}文章で書いて、AI に計算してもらう</strong></summary>
     <div class="xsmall muted mt8">① 食べたものを書く → ② AI への文をコピーして ChatGPT か Claude に貼る → ③ 返ってきた答えを全部コピーして、下に貼る</div>
     <div class="field mt8"><label>① 食べたもの（${esc(formatMD(ui.date))}・1日分でも1食分でもOK）</label>
       <textarea data-ai="text" rows="3" placeholder="例: 朝 ごはん小盛り・納豆・卵焼き / 昼 コンビニのサラダチキンとおにぎり2個 / 夜 豚の生姜焼き定食">${esc(ui.aiText)}</textarea></div>
     <div class="row wrap">
-      <button class="btn btn-primary btn-sm" data-act="ai-copy">📋 ② AI への文をコピー</button>
+      <button class="btn btn-primary btn-sm" data-act="ai-copy">${icon('copy')}② AI への文をコピー</button>
       <button class="btn btn-ghost btn-sm" data-act="ai-open" data-target="chatgpt">ChatGPT を開く</button>
       <button class="btn btn-ghost btn-sm" data-act="ai-open" data-target="claude">Claude を開く</button>
     </div>
     <div class="field mt12"><label>③ AI の答え（全部そのまま貼り付けてOK）</label>
       <textarea data-ai="reply" rows="3" placeholder='{"date":"…","meals":[…]} を含む答え'>${esc(ui.aiReply)}</textarea></div>
     <div class="row wrap">
-      <button class="btn btn-ghost btn-sm" data-act="ai-paste">📥 クリップボードから貼り付け</button>
+      <button class="btn btn-ghost btn-sm" data-act="ai-paste">${icon('download')}クリップボードから貼り付け</button>
       <button class="btn btn-primary btn-sm" data-act="ai-parse">読み込む</button>
     </div>
     ${r && !r.ok ? `<div class="notice tone-warn">${esc(r.error)}</div>` : ''}
@@ -149,12 +150,12 @@ export function intakeBars(day, { keys = NUTRIENTS.map((n) => n.key) } = {}) {
 function intakeCard(day, conservativeOn = true) {
   return `<div class="card">
     <div class="card-title">栄養の目標と実績 ${toneChip('muted', DAY_TYPE_LABELS[day.targets.dayType])}</div>
-    ${day.tips?.length ? `<div class="notice tone-info" style="margin-top:0">${day.tips.map((t) => `🍚 ${esc(t)}`).join('<br>')}</div>` : ''}
+    ${day.tips?.length ? `<div class="notice tone-info" style="margin-top:0">${day.tips.map((t) => `${icon('meal')}${esc(t)}`).join('<br>')}</div>` : ''}
     ${intakeBars(day)}
     ${day.advice.map((a) => `<div class="notice tone-${a.tone}">${esc(a.text)}</div>`).join('')}
     ${!day.meals.length ? '<div class="xsmall muted mt8">下の「＋ 追加」から、よく食べるメニューをタップするだけで記録できます。</div>' : ''}
     ${deficitNote(day.deficit)}
-    ${day.meals.some((m) => !m.presetId) && conservativeOn ? `<div class="xsmall muted mt8">🛡️ 推定の食事（「余裕込み」）は悲観的に数えています: 食塩 +${Math.round((CONSERVATIVE.salt - 1) * 100)}%・脂質とカロリー +${Math.round((CONSERVATIVE.fat - 1) * 100)}%・タンパク質 −${Math.round((1 - CONSERVATIVE.protein) * 100)}%・炭水化物 −${Math.round((1 - CONSERVATIVE.carbs) * 100)}%。登録メニューの値はそのまま。</div>` : ''}
+    ${day.meals.some((m) => !m.presetId) && conservativeOn ? `<div class="xsmall muted mt8">${icon('shield')}推定の食事（「余裕込み」）は悲観的に数えています: 食塩 +${Math.round((CONSERVATIVE.salt - 1) * 100)}%・脂質とカロリー +${Math.round((CONSERVATIVE.fat - 1) * 100)}%・タンパク質 −${Math.round((1 - CONSERVATIVE.protein) * 100)}%・炭水化物 −${Math.round((1 - CONSERVATIVE.carbs) * 100)}%。登録メニューの値はそのまま。</div>` : ''}
     <div class="xsmall muted mt8">目安は体重と${day.targets.dayType === 'rest' ? '休養日' : 'その日の練習内容'}から自動計算。レンジ（薄い帯）に入っていればOK（タンパク質 体重×1.8〜2.4g、脂質 体重×0.6〜1.0g、炭水化物は練習量に応じた下限を確保）。</div>
   </div>`;
 }
@@ -162,8 +163,8 @@ function intakeCard(day, conservativeOn = true) {
 /** 減量計画との連動の説明 */
 function deficitNote(d) {
   if (!d) return '';
-  if (d.kgPerWeek === 0) return '<div class="xsmall muted mt8">⚖️ 減量計画は今「維持」の期間なので、カロリーは維持量にしています。</div>';
-  let text = `⚖️ 減量計画（週 ${d.kgPerWeek}kg）に合わせて、1日 約${d.kcal}kcal 控えめにしています`;
+  if (d.kgPerWeek === 0) return `<div class="xsmall muted mt8">${icon('scale')}減量計画は今「維持」の期間なので、カロリーは維持量にしています。</div>`;
+  let text = `減量計画（週 ${d.kgPerWeek}kg）に合わせて、1日 約${d.kcal}kcal 控えめにしています`;
   if (d.ahead) text += `。計画より先に減っているので、赤字を半分にしています（計画では今 ${d.planWeight}kg）`;
   else if (d.capped) text += `。計画どおりだと約${d.neededKcal}kcal 必要ですが、練習の質を守るため上限の ${d.kcal}kcal にしています`;
   return `<div class="xsmall muted mt8">${text}。きつい練習の日は少なめ、休養日は多めに配分します。</div>`;

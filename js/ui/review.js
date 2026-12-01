@@ -1,5 +1,6 @@
 // 週の振り返り（「計画」タブの「振り返り」と、月・火曜のホームのカード）
 import { esc, toneChip, fmtKg, signed, openSheet } from './dom.js';
+import { icon } from './icons.js';
 import { buildWeeklyReview } from '../core/review.js';
 import { nutritionDay } from '../core/summary.js';
 import { RATE_LEVELS } from '../core/weight.js';
@@ -56,7 +57,7 @@ export function renderReview(root, ctx) {
         ${stat('達成率', rv.plan.pct != null ? `${rv.plan.pct}<span class="unit">%</span>` : '--', `ラン ${rv.plan.actualRuns}回`)}
         ${stat('楽な強度', rv.intensity ? `${rv.intensity.easy}<span class="unit">%</span>` : '--', rv.intensity ? `${rv.intensity.by === 'avgHr' ? `平均心拍 ${rv.intensity.easyMax}拍まで` : 'Z1〜2'}（目安75%以上）` : '心拍の基準が未設定')}
       </div>
-      <div class="row wrap small mt8"><span>💪 筋トレ ${rv.strength}回</span><span>🧘 ストレッチ ${rv.stretchDays}日</span>${rv.soccer ? `<span>⚽ サッカー ${rv.soccer}回</span>` : ''}</div>
+      <div class="row wrap small mt8"><span>${icon('strength')}筋トレ ${rv.strength}回</span><span>${icon('stretch')}ストレッチ ${rv.stretchDays}日</span>${rv.soccer ? `<span>${icon('soccer')}サッカー ${rv.soccer}回</span>` : ''}</div>
       ${rv.skipped.length ? `<div class="xsmall muted mt8">中止: ${rv.skipped.map((x) => `${esc(formatShort(x.date))} ${esc(x.title)}（${esc(x.reason)}）`).join('、')}</div>` : ''}
     </div>
     <div class="card">
@@ -108,9 +109,9 @@ function reportHtml(rv) {
     <div class="xsmall muted mb8">${esc(formatShort(rv.from))}〜${esc(formatShort(rv.to))}</div>
     ${rv.points.map((p) => `<div class="notice tone-${p.tone}">${esc(p.text)}</div>`).join('') || '<div class="small muted">特に気になる点はありません。この調子で！</div>'}
     <div class="mt12">
-      ${line('⚖️', '体重', w.change != null ? `${signed(w.change)}kg <span class="muted">· 週平均 ${fmtKg(w.avg)}kg</span>` : '<span class="muted">記録不足</span>')}
-      ${line('🏃', '練習', `${rv.plan.actualKm}${rv.plan.targetKm ? ` / ${rv.plan.targetKm}` : ''}km <span class="muted">· ${rv.plan.actualRuns}回${rv.plan.pct != null && rv.plan.targetKm ? ` · 達成率 ${rv.plan.pct}%` : ''}</span>`)}
-      ${line('😴', '回復', `${rv.recovery.sleep != null ? `睡眠 ${rv.recovery.sleep}h` : '<span class="muted">睡眠 --</span>'}${rv.recovery.hrv != null ? ` <span class="muted">· HRV ${rv.recovery.hrv}ms</span>` : ''}`)}
+      ${line(icon('scale'), '体重', w.change != null ? `${signed(w.change)}kg <span class="muted">· 週平均 ${fmtKg(w.avg)}kg</span>` : '<span class="muted">記録不足</span>')}
+      ${line(icon('run'), '練習', `${rv.plan.actualKm}${rv.plan.targetKm ? ` / ${rv.plan.targetKm}` : ''}km <span class="muted">· ${rv.plan.actualRuns}回${rv.plan.pct != null && rv.plan.targetKm ? ` · 達成率 ${rv.plan.pct}%` : ''}</span>`)}
+      ${line(icon('sleep'), '回復', `${rv.recovery.sleep != null ? `睡眠 ${rv.recovery.sleep}h` : '<span class="muted">睡眠 --</span>'}${rv.recovery.hrv != null ? ` <span class="muted">· HRV ${rv.recovery.hrv}ms</span>` : ''}`)}
     </div>
     <div class="card-title mt12">今週の予定（${esc(rv.next.phase)}・${rv.next.targetKm}km）</div>
     ${rv.next.key.map((k) => `<div class="row small mb8"><span class="type-badge" style="background:${PLAN_TYPES[k.type]?.color ?? '#64748b'}">${esc(k.label)}</span><span>${esc(formatMD(k.date))} ${esc(k.title)}${k.type !== 'soccer' && k.distanceKm ? ` ${k.distanceKm}km` : ''}</span></div>`).join('') || '<div class="small muted">予定はありません</div>'}

@@ -1,5 +1,6 @@
 // トレーニング計画画面（週表示 / カレンダー表示）
-import { esc, segHtml, bindSeg, toneChip, openSheet, toast } from './dom.js';
+import { esc, segHtml, bindSeg, toneChip, iconChip, openSheet, toast } from './dom.js';
+import { icon } from './icons.js';
 import { openRunForm, openSessionForm, openSkipForm, runLine } from './forms.js';
 import { openStrengthForm, strengthLine } from './careForms.js';
 import { PLAN_TYPES, SKIP_REASONS } from '../core/config.js';
@@ -55,7 +56,7 @@ function soccerCard(ctx, today) {
   const matches = ctx.repo.state.planSessions.filter((s) => s.type === 'soccer' && s.date >= today);
   const raceDate = ctx.repo.state.settings.race.date;
   return `<div class="card">
-    <div class="card-title">⚽ サッカーの予定 <button class="link" data-act="add-soccer">＋ 1件追加</button></div>
+    <div class="card-title">${icon('soccer')}サッカーの予定 <button class="link" data-act="add-soccer">＋ 1件追加</button></div>
     ${matches.map((m) => `<div class="list-item clickable" data-act="edit" data-id="${m.id}">
         <div class="main"><div class="title">${esc(formatMD(m.date))} ${esc(m.title)}</div>
         ${diffDays(m.date, raceDate) >= 0 && diffDays(m.date, raceDate) <= 10 ? `<div class="xsmall" style="color:var(--tone-warn-fg)">大会の${diffDays(m.date, raceDate)}日前です。捻挫・打撲に注意し、出場時間を調整できるなら相談を</div>` : ''}</div>
@@ -150,7 +151,7 @@ function weekView(ctx, today) {
     ${(() => { const vc = ctx.repo.state.meta.volumeCap; if (vc?.week !== from) return '';
       const tone = vc.mode === 'aggressive' ? 'good' : vc.mode === 'hold' ? 'warn' : 'ok';
       const base = vc.applied ? `今週の距離は、先週の実績（${vc.prev}km）から無理なく増やせる量（約${vc.cap}km）に合わせています。` : '';
-      return base || vc.reason ? `<div class="notice tone-${tone}" style="margin-top:0">${base}${vc.reason ? `${vc.mode === 'aggressive' ? '🔥 ' : ''}${esc(vc.reason)}。` : 'こなせたら来週はさらに増えます。'}</div>` : ''; })()}
+      return base || vc.reason ? `<div class="notice tone-${tone}" style="margin-top:0">${base}${vc.reason ? `${vc.mode === 'aggressive' ? icon('fire') : ''}${esc(vc.reason)}。` : 'こなせたら来週はさらに増えます。'}</div>` : ''; })()}
     ${days.map((d) => dayRow(ctx, d, today)).join('')}
   </div>`;
 }
@@ -185,8 +186,8 @@ function dayContent(ctx, date, today) {
   }
   const daySt = ctx.repo.state.strength.filter((x) => x.date === date);
   const done = dayRuns.length || daySt.length
-    ? `<div class="day-sec done-sec"><div class="day-tag">✅ やったこと</div>${dayRuns.map(runLine).join('')}${daySt.map(strengthLine).join('')}</div>` : '';
-  const out = [`<div class="day-sec plan-sec"><div class="day-tag">📅 予定</div>${parts.join('')}</div>`, done];
+    ? `<div class="day-sec done-sec"><div class="day-tag">${icon('done')}やったこと</div>${dayRuns.map(runLine).join('')}${daySt.map(strengthLine).join('')}</div>` : '';
+  const out = [`<div class="day-sec plan-sec"><div class="day-tag">${icon('calendar')}予定</div>${parts.join('')}</div>`, done];
   const btns = [];
   if (date <= today && !sessions.some((s) => effectiveSession(s).type !== 'rest')) btns.push(`<button class="btn btn-ghost btn-sm" data-act="record" data-date="${date}">＋ ラン</button>`);
   btns.push(`<button class="link" data-act="add" data-date="${date}">＋ 予定</button>`);
@@ -203,7 +204,7 @@ function planLine(s, st) {
   return `<div class="plan-line" data-act="edit" data-id="${s.id}">
     <span class="type-badge outline" style="color:${t.color};border-color:${t.color}">${esc(t.short)}</span>
     <span class="${st === 'skipped' ? 'strike' : ''}">${esc(e.title)}${e.type !== 'rest' && e.type !== 'soccer' ? ` ${e.distanceKm}km` : ''}</span>
-    ${tone ? toneChip(tone, `${lbl.icon} ${lbl.label}`) : ''}
+    ${tone ? iconChip(tone, lbl.icon, lbl.label) : ''}
     ${st === 'skipped' ? `<span class="xsmall muted">理由: ${esc(SKIP_REASONS[s.skipReason] ?? '')}${s.skipNote ? ` – ${esc(s.skipNote)}` : ''} <button class="link" data-act="clear" data-id="${s.id}">取消</button></span>` : ''}</div>`;
 }
 
@@ -218,13 +219,13 @@ function sessionBlock(s, dayRuns, date, today) {
     <div class="row wrap"><span class="type-badge outline" style="color:${t.color};border-color:${t.color}">${esc(t.short)}</span>
       <strong class="${st === 'skipped' ? 'strike' : ''}">${esc(e.title)}</strong>${termBtn(termKeyFor(e))}
       ${e.type !== 'rest' && e.type !== 'soccer' ? `<span class="small">${e.distanceKm}km</span>` : ''}
-      ${tone ? toneChip(tone, `${lbl.icon} ${lbl.label}`) : ''}</div>
-    ${(() => { const pr = paceRangeFor(e, ui.tz); const hr = hrRangeFor(e, ui.tz); return pr || hr ? `<div class="xsmall muted">${pr ? `${fmtPace(pr[0])}〜${fmtPace(pr[1])}/km` : ''}${pr && hr ? ' · ' : ''}${hr ? `❤️ ${hr[0]}〜${hr[1]}拍` : ''}</div>` : ''; })()}
+      ${tone ? iconChip(tone, lbl.icon, lbl.label) : ''}</div>
+    ${(() => { const pr = paceRangeFor(e, ui.tz); const hr = hrRangeFor(e, ui.tz); return pr || hr ? `<div class="xsmall muted">${pr ? `${fmtPace(pr[0])}〜${fmtPace(pr[1])}/km` : ''}${pr && hr ? ' · ' : ''}${hr ? `${icon('heart')}${hr[0]}〜${hr[1]}拍` : ''}</div>` : ''; })()}
     ${e.detail ? `<div class="xsmall">${esc(e.detail)}</div>` : ''}
     ${st === 'planned' || st === 'missed' ? stepsHtml(workoutSteps(s, ui.raceDate, ui.tz?.zones, ui.tz?.hr), { open: date === today }) : ''}
-    ${date === today && st === 'planned' && workoutSteps(s, ui.raceDate, ui.tz?.zones) ? `<button class="btn btn-sm btn-ghost mt4" data-act="run-guide" data-id="${s.id}">🔊 音声ガイドで走る</button>` : ''}
+    ${date === today && st === 'planned' && workoutSteps(s, ui.raceDate, ui.tz?.zones) ? `<button class="btn btn-sm btn-ghost mt4" data-act="run-guide" data-id="${s.id}">${icon('sound')}音声ガイドで走る</button>` : ''}
     ${s.scaledFrom ? `<div class="xsmall muted">今週の実績に合わせて ${s.scaledFrom}km → ${e.distanceKm}km</div>` : ''}
-    ${s.moved ? `<div class="xsmall muted">⚽ サッカーのため ${esc(formatMD(s.moved.from))} から${s.moved.eased ? '変更' : '移動'}</div>` : ''}
+    ${s.moved ? `<div class="xsmall muted">${icon('soccer')}サッカーのため ${esc(formatMD(s.moved.from))} から${s.moved.eased ? '変更' : '移動'}</div>` : ''}
     ${s.adjustment?.applied ? `<div class="xsmall muted">体調に合わせて調整（元: ${esc(s.title)} ${s.distanceKm}km） <button class="link" data-act="revert" data-id="${s.id}">戻す</button></div>` : ''}
     ${st === 'skipped' ? `<div class="xsmall muted">理由: ${esc(SKIP_REASONS[s.skipReason] ?? '')}${s.skipNote ? ` – ${esc(s.skipNote)}` : ''} <button class="link" data-act="clear" data-id="${s.id}">取消</button></div>` : ''}
     <div class="row mt4">
@@ -251,11 +252,11 @@ function monthView(ctx, today) {
     const e = main ? effectiveSession(main) : null;
     const t = e ? PLAN_TYPES[e.type] : null;
     const st = main ? sessionStatus(main, rs, today) : rs.length ? 'done' : null;
-    const icon = st ? STATUS_LABELS[st].icon : '';
+    const stIcon = st ? STATUS_LABELS[st].icon : '';
     cells.push(`<div class="cal-cell ${d === today ? 'today' : ''} ${d === settings.race.date ? 'race' : ''}" data-act="day" data-date="${d}">
       <span class="n">${i + 1}</span>
-      ${t && e.type !== 'rest' ? `<span class="t" style="background:${t.color}${main.optional ? ';opacity:.55' : ''}">${e.type === 'race' ? '🏁' : e.distanceKm}</span>` : ''}
-      <span class="s">${icon}${ctx.repo.state.strength.some((x) => x.date === d) ? '💪' : ''}</span></div>`);
+      ${t && e.type !== 'rest' ? `<span class="t" style="background:${t.color}${main.optional ? ';opacity:.55' : ''}">${e.type === 'race' ? icon('flag', { label: '大会' }) : e.distanceKm}</span>` : ''}
+      <span class="s">${stIcon ? icon(stIcon) : ''}${ctx.repo.state.strength.some((x) => x.date === d) ? icon('strength') : ''}</span></div>`);
   }
   return `<div class="card">
     <div class="row between mb8">
@@ -266,7 +267,7 @@ function monthView(ctx, today) {
     <div class="cal-head">${['月', '火', '水', '木', '金', '土', '日'].map((x) => `<span>${x}</span>`).join('')}</div>
     <div class="cal-grid">${cells.join('')}</div>
     <div class="row wrap mt8 xsmall muted">${['easy', 'long', 'threshold', 'interval', 'recovery', 'race'].map((k) => `<span><span class="type-badge" style="background:${PLAN_TYPES[k].color}">${PLAN_TYPES[k].short}</span></span>`).join('')}
-      <span>✅完了 🔶一部 ⏸中止 ❌未実施 💪筋トレ</span></div>
+      <span>${icon('done')}完了 ${icon('partial')}一部 ${icon('pause')}中止 ${icon('missed')}未実施 ${icon('strength')}筋トレ</span></div>
   </div>`;
 }
 

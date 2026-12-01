@@ -1,5 +1,6 @@
 // 筋トレ種目のやり方（シート表示と、種目一覧）
 import { esc, openSheet } from './dom.js';
+import { icon } from './icons.js';
 import { EXERCISE_GUIDE } from '../core/exerciseGuide.js';
 import { EXERCISES, EXERCISE_BY_ID, STRENGTH_CATEGORIES } from '../core/strength.js';
 
@@ -36,7 +37,7 @@ export function openExerciseGuide(id) {
 
 /** 部位ごとの種目一覧（筋トレタブ） */
 export function exerciseListCard() {
-  return `<details class="card more"><summary class="small">📖 種目のやり方</summary>
+  return `<details class="card more"><summary class="small">${icon('book')}種目のやり方</summary>
     ${Object.entries(STRENGTH_CATEGORIES).map(([cat, label]) => `<div class="xsmall muted mt8">${esc(label)}</div>
       <div class="row wrap">${EXERCISES.filter((x) => x.category === cat).map((x) => `<button type="button" class="chip-btn" data-act="exercise-how" data-ex="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>`).join('')}
   </details>`;

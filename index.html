@@ -1624,7 +1624,7 @@ function renderAchievementCard() {
   numEl.textContent = weightPct.toFixed(0) + '%';
   const subEl = document.createElement('div');
   subEl.className = 'achieve-pct-sub';
-  subEl.textContent = weightPct >= 100 ? '🎉 目標達成！' : '体重目標の達成率';
+  subEl.textContent = weightPct >= 100 ? '目標達成！' : '体重目標の達成率';
   bigDiv.appendChild(numEl); bigDiv.appendChild(subEl);
   content.appendChild(bigDiv);
 
@@ -1880,7 +1880,7 @@ function updateChart() {
           callbacks: {
             label(ctx) {
               if (ctx.dataset.label.startsWith('目標')) return `目標  ${ctx.parsed.y.toFixed(1)} kg`;
-              return `⚖️ 体重: ${ctx.parsed.y.toFixed(1)} kg`;
+              return `体重: ${ctx.parsed.y.toFixed(1)} kg`;
             }
           }
         }

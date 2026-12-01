@@ -355,3 +355,12 @@ html, body, * { touch-action: manipulation; }
 /* 用語の「？」 */
 .term-q { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-left: 4px; border-radius: 50%; border: 1.5px solid var(--text2); background: transparent; color: var(--text2); font-size: 12px; font-weight: 800; cursor: pointer; vertical-align: middle; padding: 0; font-family: inherit; }
 .sheet-overlay.ct.term-overlay { z-index: 400; }
+
+/* アイコン（Phosphor。絵文字の代わり） */
+.ic { width: 1.15em; height: 1.15em; vertical-align: -0.18em; margin-right: .3em; flex: 0 0 auto; display: inline-block; }
+.ct .chip .ic, .ct .day-tag .ic { margin-right: .2em; }
+.ct .wp-big .ic { width: 1em; height: 1em; margin: 0; }
+.ct .sum-ico .ic { width: 20px; height: 20px; margin: 0; color: var(--text2); }
+.ct .icon-btn .ic, .ct [data-rg="lock"] .ic { margin: 0; }
+.ct .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: 0; }
+.ct .chip.tone-good .ic, .ct .chip.tone-warn .ic, .ct .chip.tone-danger .ic { color: inherit; }

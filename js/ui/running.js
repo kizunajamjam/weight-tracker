@@ -89,7 +89,7 @@ function balanceHtml(b) {
     : ['楽（Z1〜2）', '中（Z3）', 'きつい（Z4〜5）'];
   return `<div class="card"><div class="card-title">強度のバランス（直近2週・心拍）</div>
     <div style="display:flex;height:14px;border-radius:7px;overflow:hidden">${seg(b.easy, '#22c55e', lbl[0])}${seg(b.mid, '#f59e0b', lbl[1])}${seg(b.hard, '#ef4444', lbl[2])}</div>
-    <div class="row wrap mt8 xsmall"><span>🟩 ${lbl[0]} ${b.easy}%</span><span>🟧 ${lbl[1]} ${b.mid}%</span><span>🟥 ${lbl[2]} ${b.hard}%</span><span class="muted">${b.runs}回分</span></div>
+    <div class="row wrap mt8 xsmall"><span><i class="sw" style="background:#16a34a"></i>${lbl[0]} ${b.easy}%</span><span><i class="sw" style="background:#d97706"></i>${lbl[1]} ${b.mid}%</span><span><i class="sw" style="background:#dc2626"></i>${lbl[2]} ${b.hard}%</span><span class="muted">${b.runs}回分</span></div>
     ${b.by === 'avgHr' ? '<div class="xsmall muted mt4">ランごとの平均心拍を、アプリの心拍の目安で分けています（時計の心拍ゾーンとは区切りが違うことがあります）。</div>' : ''}
     <div class="notice tone-${b.advice.tone}">${esc(b.advice.text)}</div></div>`;
 }

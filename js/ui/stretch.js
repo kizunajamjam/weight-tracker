@@ -1,5 +1,6 @@
 // ストレッチのメニュー表示（ホームから開くシートと、練習タブ）
 import { esc, openSheet, toast } from './dom.js';
+import { icon } from './icons.js';
 import { ROUTINES, stretchDay, stretchStreak } from '../core/stretch.js';
 import { stretchTimeline } from '../core/stretchSession.js';
 import { openWorkoutPlayer } from './workoutPlayer.js';
@@ -17,12 +18,12 @@ export function stretchForDate(state, date) {
 function routineHtml(id, done, { open = false } = {}) {
   const r = ROUTINES[id];
   return `<details class="more st-routine" ${open ? 'open' : ''}>
-    <summary><span class="row between"><span>${done ? '✅' : '⬜'} ${esc(r.title)}（${r.minutes}分）<span class="xsmall muted"> ${esc(r.when)}</span></span></span></summary>
+    <summary><span class="row between"><span>${icon(done ? 'done' : 'circle')}${esc(r.title)}（${r.minutes}分）<span class="xsmall muted"> ${esc(r.when)}</span></span></span></summary>
     <div class="xsmall muted mb8">${esc(r.note)}</div>
     ${r.items.map((it, i) => `<div class="list-item"><div class="main">
       <div class="title">${i + 1}. ${esc(it.name)} <span class="muted small">${esc(it.amount)}</span></div>
       <div class="meta">${esc(it.how)}（${esc(it.target)}）</div></div></div>`).join('')}
-    <div class="row wrap mt8"><button class="btn btn-ghost btn-sm" data-act="stretch-guide" data-id="${id}">🔊 音声ガイドで始める</button>
+    <div class="row wrap mt8"><button class="btn btn-ghost btn-sm" data-act="stretch-guide" data-id="${id}">${icon('sound')}音声ガイドで始める</button>
       <button class="btn ${done ? 'btn-ghost' : 'btn-primary'} btn-sm" data-act="toggle-stretch" data-id="${id}">${done ? '完了を取り消す' : '✓ 完了'}</button></div>
   </details>`;
 }
@@ -45,7 +46,7 @@ export function openStretchGuide(ctx, date, id) {
         <li>じっと伸ばす種目は、円の動きに合わせて呼吸（4秒吸って、6秒吐く）</li>
         <li>残り3秒でピッ・ピッ・ピッ。マナーモードだと音が出ないことがあります</li>
       </ul>`,
-    finishLabel: '✓ 完了にする',
+    finishLabel: '完了にする',
     finishToast: 'ストレッチ完了！',
     onFinish: () => { if (!(ctx.repo.state.stretchLog?.[date] ?? []).includes(id)) ctx.repo.toggleStretch(date, id); },
   });
@@ -72,8 +73,8 @@ export function openStretchSheet(ctx, date) {
 /** ホームの1行表示 */
 export function stretchLine(state, date) {
   const day = stretchForDate(state, date);
-  const label = day.ids.map((id) => `${day.done.includes(id) ? '✅' : '⬜'} ${ROUTINES[id].title.replace(/のストレッチ|のモビリティ|のウォームアップ|のクールダウン/, '')}`).join('　');
-  return `<button class="stretch-line" data-act="open-stretch"><span>🧘 今日のストレッチ（${day.minutes}分）</span><span class="xsmall">${esc(label)} ›</span></button>`;
+  const label = day.ids.map((id) => `${icon(day.done.includes(id) ? 'done' : 'circle')}${ROUTINES[id].title.replace(/のストレッチ|のモビリティ|のウォームアップ|のクールダウン/, '')}`).join('　');
+  return `<button class="stretch-line" data-act="open-stretch"><span>${icon('stretch')}今日のストレッチ（${day.minutes}分）</span><span class="xsmall">${esc(label)} ›</span></button>`;
 }
 
 /** 練習タブ: 今日のメニュー＋すべてのメニュー */

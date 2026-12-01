@@ -3,7 +3,8 @@
 //   2. 今日の練習（完了の記録・ストレッチ）
 //   3. 朝の記録（体重だけ。体調はシートで）
 //   4. 今日のまとめ（体重・今週・食事・体調・歩数を1行ずつ。タップで各タブへ）
-import { esc, fmtKg, signed, toneChip, toast } from './dom.js';
+import { esc, fmtKg, signed, toneChip, iconChip, toast } from './dom.js';
+import { icon } from './icons.js';
 import { openRunForm, openSkipForm, runLine } from './forms.js';
 import { buildDashboard } from '../core/summary.js';
 import { PLAN_TYPES } from '../core/config.js';
@@ -46,7 +47,7 @@ function hrZonesNotice(vm, ctx) {
   const m = vm.tz?.hrModel;
   if (!m || !m.confirmed || ctx.repo.state.meta.hrZonesSeen === m.signature) return '';
   const first = !ctx.repo.state.meta.hrZonesSeen;
-  return `<div class="card slim"><div class="small">⌚ ${first ? `あなたの心拍の基準が決まりました（乳酸閾値の心拍 ${m.lthr.lthr}拍）。時計の心拍ゾーンを、アプリと同じにしましょう` : `心拍の基準が新しくなりました（乳酸閾値の心拍 ${m.lthr.lthr}拍）。時計の心拍ゾーンも合わせてください`}。
+  return `<div class="card slim"><div class="small">${icon('watch')}${first ? `あなたの心拍の基準が決まりました（乳酸閾値の心拍 ${m.lthr.lthr}拍）。時計の心拍ゾーンを、アプリと同じにしましょう` : `心拍の基準が新しくなりました（乳酸閾値の心拍 ${m.lthr.lthr}拍）。時計の心拍ゾーンも合わせてください`}。
     <div class="xsmall muted mt4">Z1 ${m.zones[0].from}・Z2 ${m.zones[1].from}・Z3 ${m.zones[2].from}・Z4 ${m.zones[3].from}・Z5 ${m.zones[4].from}（各ゾーンの下限）</div>
     <div class="btn-row"><button class="btn btn-sm btn-primary" data-act="goto-hr-zones">入れ方を見る</button><button class="btn btn-sm btn-ghost" data-act="hr-zones-done" data-sig="${m.signature}">時計に入れた</button></div></div></div>`;
 }
@@ -64,12 +65,12 @@ function morningCard(vm) {
   const g = vm.garminToday ? `<div class="xsmall muted mt4">${esc(garminDailyLine(vm.garminToday))}</div>` : '';
   if (w != null) {
     return `<div class="card slim"><div class="row between">
-        <span class="small">⚖️ 今朝 <strong>${fmtKg(w)}kg</strong>${r ? ` · ${esc(recoverySummary(r))}` : ''}</span>
-        <button class="link" data-act="edit-checkin">${r ? '編集' : '体調も記録'}</button></div>${vm.weight.blip ? `<div class="xsmall muted mt4">💧 ${esc(vm.weight.blip)}</div>` : ''}${g}</div>`;
+        <span class="small">${icon('scale')}今朝 <strong>${fmtKg(w)}kg</strong>${r ? ` · ${esc(recoverySummary(r))}` : ''}</span>
+        <button class="link" data-act="edit-checkin">${r ? '編集' : '体調も記録'}</button></div>${vm.weight.blip ? `<div class="xsmall muted mt4">${icon('drop')}${esc(vm.weight.blip)}</div>` : ''}${g}</div>`;
   }
   return `<div class="card slim">
     <form class="row" data-form="quick-weight" novalidate>
-      <span class="small" style="white-space:nowrap">⚖️ 今朝の体重</span>
+      <span class="small" style="white-space:nowrap">${icon('scale')}今朝の体重</span>
       <input class="grow" type="number" name="weight" inputmode="decimal" step="0.1" placeholder="${fmtKg(vm.weight.latest?.weight ?? 70)}" aria-label="今朝の体重">
       <button class="btn btn-primary btn-sm" type="submit">記録</button>
     </form>
@@ -91,21 +92,21 @@ function summaryCard(vm, ctx) {
   const row = (goto, icon, label, value, extra = '') => `<div class="sum-row" data-goto-row="${goto}">
       <span class="sum-ico">${icon}</span><span class="sum-label">${label}</span><span class="sum-val">${value}</span>${extra}<span class="sum-arrow">›</span></div>`;
   const rows = [
-    row('graph', '⚖️', '体重', w.avg7 ? `${fmtKg(w.avg7.avg)}kg <span class="muted">· 目標まで ${w.remaining > 0 ? `${fmtKg(w.remaining)}kg` : '達成'}</span>` : '<span class="muted">記録なし</span>',
+    row('graph', icon('scale'), '体重', w.avg7 ? `${fmtKg(w.avg7.avg)}kg <span class="muted">· 目標まで ${w.remaining > 0 ? `${fmtKg(w.remaining)}kg` : '達成'}</span>` : '<span class="muted">記録なし</span>',
       w.onPlanFast ? toneChip('warn', '計画どおり') : rate ? toneChip(rate.tone, rate.label) : ''),
-    row('plan', '🏃', '今週', `${wk.actualKm} / ${wk.targetKm}km <span class="muted">· ${wk.actualRuns}回</span>`,
+    row('plan', icon('run'), '今週', `${wk.actualKm} / ${wk.targetKm}km <span class="muted">· ${wk.actualRuns}回</span>`,
       `<span class="mini-prog"><span style="width:${Math.min(100, wk.pct ?? 0)}%"></span></span>`),
-    row('meals', '🍚', '食事', `${n.totals.kcal.toLocaleString()} / ${n.evals.kcal.min.toLocaleString()}〜${n.evals.kcal.max.toLocaleString()}kcal <span class="muted">· P ${Math.round(n.totals.protein)}/${n.evals.protein.min}〜${n.evals.protein.max}g</span>`),
+    row('meals', icon('meal'), '食事', `${n.totals.kcal.toLocaleString()} / ${n.evals.kcal.min.toLocaleString()}〜${n.evals.kcal.max.toLocaleString()}kcal <span class="muted">· P ${Math.round(n.totals.protein)}/${n.evals.protein.min}〜${n.evals.protein.max}g</span>`),
   ];
   if (s.today || s.yesterday || s.avg7 != null) {
     const at = s.today?.at ? new Date(s.today.at) : null;
-    const atText = at && !Number.isNaN(at.getTime()) ? `${s.today.source === 'garmin' ? '⌚' : '📱'}${at.getHours()}:${String(at.getMinutes()).padStart(2, '0')}時点` : '';
-    rows.splice(1, 0, row('recovery', '👣', '歩数', `${s.today ? `今日 <strong>${s.today.steps.toLocaleString()}</strong>${atText ? ` <span class="muted xsmall">${atText}</span>` : ''}` : '今日 --'}${s.yesterday ? ` <span class="muted">· 昨日 ${s.yesterday.steps.toLocaleString()}</span>` : ''}`));
+    const atText = at && !Number.isNaN(at.getTime()) ? `${s.today.source === 'garmin' ? icon('watch', { label: 'Garmin' }) : icon('phone', { label: 'iPhone' })}${at.getHours()}:${String(at.getMinutes()).padStart(2, '0')}時点` : '';
+    rows.splice(1, 0, row('recovery', icon('steps'), '歩数', `${s.today ? `今日 <strong>${s.today.steps.toLocaleString()}</strong>${atText ? ` <span class="muted xsmall">${atText}</span>` : ''}` : '今日 --'}${s.yesterday ? ` <span class="muted">· 昨日 ${s.yesterday.steps.toLocaleString()}</span>` : ''}`));
   }
   return `<div class="card">
     <div class="card-title">今日のまとめ</div>
     ${rows.join('')}
-    ${soy ? `<div class="row between mt8"><span class="xsmall muted">🥛 ソイプロテイン ${soyChip('breakfast', '朝')} ${soyChip('dinner', '夜')}</span>
+    ${soy ? `<div class="row between mt8"><span class="xsmall muted">${icon('milk')}ソイプロテイン ${soyChip('breakfast', '朝')} ${soyChip('dinner', '夜')}</span>
       <button class="btn btn-ghost btn-sm" data-act="add-meal">＋ 食事</button></div>` : ''}
   </div>`;
 }
@@ -127,23 +128,23 @@ function trainingCard(vm) {
   const e = training.effective;
   let body;
   if (s && e.type === 'soccer') {
-    body = `<div class="mid">⚽ ${esc(e.title)}</div>
+    body = `<div class="mid">${icon('soccer')}${esc(e.title)}</div>
       ${e.detail && e.detail !== e.title ? `<div class="small muted mt4">${esc(e.detail)}</div>` : ''}
       <div class="small mt4">今日はランなし。試合前は動的ストレッチでしっかり温め、終わったら補食（糖質＋タンパク質）を。</div>`;
   } else if (!s || e.type === 'rest') {
-    body = `<div class="mid">🛌 休養日</div>
+    body = `<div class="mid">${icon('bed')}休養日</div>
       <div class="small muted mt4">ストレッチ・睡眠を優先。${s?.adjustment?.applied ? '（体調に合わせて休養に変更済み）' : ''}</div>`;
   } else {
     const t = PLAN_TYPES[e.type];
     const st = STATUS_LABELS[training.status];
     body = `<div class="row wrap"><span class="type-badge" style="background:${t.color}">${esc(t.short)}</span>
-        <span class="mid">${esc(e.title)}</span>${termBtn(termKeyFor(e))}${training.status !== 'planned' ? toneChip(training.status === 'done' ? 'good' : 'muted', `${st.icon} ${st.label}`) : ''}</div>
+        <span class="mid">${esc(e.title)}</span>${termBtn(termKeyFor(e))}${training.status !== 'planned' ? iconChip(training.status === 'done' ? 'good' : 'muted', st.icon, st.label) : ''}</div>
       <div class="row mt4"><span class="big">${e.distanceKm}</span><span class="unit">km</span>
         ${paceRangeFor(e, vm.tz) ? `<span class="small muted" style="margin-left:8px">${paceText(paceRangeFor(e, vm.tz))}</span>` : ''}</div>
-      ${hrRangeFor(e, vm.tz) ? `<div class="xsmall muted">❤️ 心拍 ${hrRangeFor(e, vm.tz)[0]}〜${hrRangeFor(e, vm.tz)[1]}拍${['interval', 'threshold'].includes(e.type) ? '（心拍は遅れて上がるので、本数・区間の後半で届けばOK）' : ['easy', 'recovery', 'long'].includes(e.type) ? '（これより上がるならペースを落とす）' : ''}</div>` : ''}
+      ${hrRangeFor(e, vm.tz) ? `<div class="xsmall muted">${icon('heart')}心拍 ${hrRangeFor(e, vm.tz)[0]}〜${hrRangeFor(e, vm.tz)[1]}拍${['interval', 'threshold'].includes(e.type) ? '（心拍は遅れて上がるので、本数・区間の後半で届けばOK）' : ['easy', 'recovery', 'long'].includes(e.type) ? '（これより上がるならペースを落とす）' : ''}</div>` : ''}
       ${e.detail ? `<div class="small mt4">${esc(e.detail)}</div>` : ''}
       ${stepsHtml(vm.workout)}
-      ${vm.workout && training.status === 'planned' ? '<button class="btn btn-sm btn-ghost btn-block mt8" data-act="run-guide">🔊 音声ガイドで走る</button>' : ''}
+      ${vm.workout && training.status === 'planned' ? `<button class="btn btn-sm btn-ghost btn-block mt8" data-act="run-guide">${icon('sound')}音声ガイドで走る</button>` : ''}
       ${s.optional ? '<div class="xsmall muted mt4">任意の練習です。疲れていれば休みましょう。</div>' : ''}`;
   }
   let adj = '';
@@ -175,12 +176,12 @@ function trainingCard(vm) {
   const rec = vm.strengthRecord;
   const partial = rec && rec.items.length < st.plan.items.length;
   const strengthHtml = st.plan && (partial || (!st.today.length && readiness.level !== 'rest' && st.week.count < st.target)) ? strengthPlanHtml(st.plan, { record: rec }) : '';
-  const tip = vm.nutrition.tips?.[0] ? `<div class="xsmall muted mt8">🍚 ${esc(vm.nutrition.tips[0])}</div>` : '';
+  const tip = vm.nutrition.tips?.[0] ? `<div class="xsmall muted mt8">${icon('meal')}${esc(vm.nutrition.tips[0])}</div>` : '';
   const done = training.runsToday.length || vm.strength.today.length
-    ? `<div class="day-sec done-sec"><div class="day-tag">✅ 今日やったこと</div>${training.runsToday.map(runLine).join('')}${vm.strength.today.map(strengthLine).join('')}</div>` : '';
+    ? `<div class="day-sec done-sec"><div class="day-tag">${icon('done')}今日やったこと</div>${training.runsToday.map(runLine).join('')}${vm.strength.today.map(strengthLine).join('')}</div>` : '';
   const others = training.others.length ? `<div class="xsmall muted mt8">ほかの予定: ${training.others.map((o) => esc(o.title)).join('、')}</div>` : '';
   return `<div class="card hero" style="border-color:${s && e.type !== 'rest' ? PLAN_TYPES[e.type].color : 'var(--border)'}">
-    <div class="card-title">今日のトレーニング <span class="chip tone-${rl.tone}">${rl.icon} ${esc(rl.label)}</span></div>
+    <div class="card-title">今日のトレーニング <span class="chip tone-${rl.tone}">${icon(rl.icon)}${esc(rl.label)}</span></div>
     ${readiness.level !== 'good' && topReason(readiness) ? `<div class="xsmall" style="color:var(--tone-${rl.tone}-fg);margin:-4px 0 8px">${esc(topReason(readiness).text.split('。')[0])}</div>` : ''}
     ${body}${hardNote}${adj}${actions}${strengthHtml}${done}${others}${tip}
     ${vm.stretchHtml ?? ''}</div>`;
