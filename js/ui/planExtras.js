@@ -2,6 +2,7 @@
 import { esc } from './dom.js';
 import { fmtPace } from '../core/running.js';
 import { exerciseLink } from './exerciseGuide.js';
+import { FORMATS } from '../core/strengthPlan.js';
 
 const pace = (p) => (p ? ` <span class="muted">${fmtPace(p[0])}〜${fmtPace(p[1])}/km</span>` : '');
 
@@ -13,7 +14,17 @@ export function stepsHtml(steps, { open = true } = {}) {
     ${steps.map((s, i) => `<div class="xsmall wstep">${nums[i] ?? `${i + 1}.`} ${esc(s.text)}${pace(s.pace)}</div>`).join('')}</details>`;
 }
 
-const amount = (it) => `${it.sets}×${it.reps}${it.unit === 'sec' ? '秒' : '回'}`;
+const amount = (it, circuit) => `${circuit ? '' : `${it.sets}セット × `}${it.reps}${it.unit === 'sec' ? '秒' : '回'}${['bulgarian', 'lunge', 'stepup', 'slhipbridge', 'slrdl', 'clamshell', 'copenhagen', 'sideplank'].includes(it.exerciseId) ? '（左右それぞれ）' : ''}`;
+
+/** 順番つきのメニュー（進め方・休み方つき） */
+export function menuStepsHtml(menu) {
+  const f = FORMATS[menu.format] ?? FORMATS.sets;
+  const circuit = menu.format === 'circuit';
+  const rounds = circuit ? Math.max(...menu.items.map((it) => it.sets)) : null;
+  return `<div class="xsmall mt4"><strong>進め方:</strong> ${esc(f.label)}${circuit ? ` × ${rounds}周` : ''}</div>
+    <ol class="how-steps xsmall">${menu.items.map((it) => `<li>${exerciseLink(it, ` ${amount(it, circuit)}`)}</li>`).join('')}</ol>
+    <div class="xsmall muted">${esc(f.rest)}。始める前に、その場足踏みと脚の前後スイングを30秒ずつ（ランの直後ならなしでOK）。</div>`;
+}
 
 /** 筋トレの予定（記録ボタン付き） */
 export function strengthPlanHtml(menu, { done = false, compact = false } = {}) {
@@ -21,7 +32,7 @@ export function strengthPlanHtml(menu, { done = false, compact = false } = {}) {
   if (done) return `<div class="xsmall muted mt4">💪 ${esc(menu.title)} ✅ 記録済み</div>`;
   if (compact) return `<div class="xsmall mt4">💪 ${esc(menu.title)}（${menu.minutes}分）</div>`;
   return `<div class="notice tone-ok">💪 <strong>${esc(menu.title)}</strong>（約${menu.minutes}分）
-    <div class="xsmall mt4">${menu.items.map((it) => exerciseLink(it, ` ${amount(it)}`)).join(' / ')}</div>
+    ${menuStepsHtml(menu)}
     <div class="xsmall muted mt4">種目名をタップするとやり方が見られます</div>
     ${menu.note ? `<div class="xsmall muted mt4">${esc(menu.note)}</div>` : ''}
     <div class="btn-row"><button class="btn btn-sm btn-primary" data-act="strength-done" data-menu="${esc(menu.key)}">✓ やった</button>

@@ -8,7 +8,8 @@ import { recoveryWithGarmin } from '../core/summary.js';
 import { stepsFor, stepsSummary } from '../core/health.js';
 import { STRENGTH_CATEGORIES, strengthWeekSummary, categoryLastDone, strengthAdvice } from '../core/strength.js';
 import { weekStrengthPlan } from '../core/strengthPlan.js';
-import { exerciseLink, exerciseListCard, openExerciseGuide } from './exerciseGuide.js';
+import { exerciseListCard, openExerciseGuide } from './exerciseGuide.js';
+import { menuStepsHtml } from './planExtras.js';
 import { assessReadiness, READINESS_LEVELS } from '../core/readiness.js';
 import { addDays, formatMD, formatShort, dateRange } from '../core/date.js';
 
@@ -48,7 +49,7 @@ function renderStrength(root, ctx) {
     </div>
     <div class="card"><div class="card-title">今週の予定</div>
       ${plan.map((p) => `<div class="list-item"><div class="main"><div class="title">${esc(formatMD(p.date))} ${esc(p.menu.title)} <span class="muted small">約${p.menu.minutes}分</span></div>
-        <div class="meta">${p.menu.items.map((it) => exerciseLink(it, ` ${it.sets}×${it.reps}${it.unit === 'sec' ? '秒' : '回'}`)).join(' / ')}</div></div>
+        <details class="mt4"><summary class="xsmall muted">メニューと順番</summary>${menuStepsHtml(p.menu)}</details></div>
         ${ss.some((x) => x.date === p.date) ? toneChip('good', '✅') : ''}</div>`).join('') || '<div class="small muted">今週は筋トレなし（大会に向けて休む週です）。ストレッチだけ続けましょう。</div>'}
       <div class="xsmall muted mt8">A（脚）はポイント練習の日の走った後、B（股関節・体幹）は休養日、C（減量サーキット）はロング走の翌日などの休養日に入れています。きつい練習・試合の前日には脚の筋トレを入れません。C は上半身・体幹が中心のサーキットで、筋肉を落とさずに脂肪を減らすためのものです。</div>
     </div>

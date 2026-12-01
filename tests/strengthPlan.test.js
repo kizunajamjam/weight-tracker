@@ -48,3 +48,12 @@ test('A と B は2日以上あける', () => {
     assert.equal(new Set(w.map((x) => x.date)).size, w.length, `${ws} 同じ日に2つ入れない`);
   }
 });
+
+test('メニューの順番: 難しい種目を先に、体幹は最後。進め方が決まっている', async () => {
+  const { STRENGTH_MENUS, FORMATS } = await import('../js/core/strengthPlan.js');
+  for (const m of Object.values(STRENGTH_MENUS)) assert.ok(FORMATS[m.format], `${m.key} の進め方`);
+  const ids = (k) => STRENGTH_MENUS[k].items.map((i) => i.exerciseId);
+  assert.ok(ids('buildA').indexOf('nordic') < ids('buildA').indexOf('slrdl'), '太もも裏が疲れる前にノルディック');
+  assert.equal(ids('baseA').at(-1), 'plank', '体幹は最後');
+  assert.equal(STRENGTH_MENUS.circuitC.format, 'circuit');
+});
