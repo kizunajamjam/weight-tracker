@@ -92,6 +92,22 @@ await page.waitForSelector('.wplayer >> text=お疲れさまでした');
 await page.click('.wplayer .btn[data-wp="close"]');
 await page.waitForSelector('.wplayer', { state: 'detached' });
 
+// 筋トレのインターバル形式（40秒運動・20秒休憩）
+await page.click('#ct-home [data-act="strength-guide"]');
+await page.click('.wplayer [data-wp-mode="40-20"]');
+await page.waitForSelector('.wplayer [data-wp-mode="40-20"].on');
+await page.click('.wplayer [data-wp="start"]');
+await page.click('.wplayer [data-wp="skip"]'); // 準備を飛ばす
+await page.waitForSelector('.wplayer [data-wp-phase]:has-text("運動")');
+await page.waitForSelector('.wplayer [data-wp-big]:has-text("0:40"), .wplayer [data-wp-big]:has-text("0:39")');
+await page.waitForTimeout(300);
+await shot('01e-strength-interval');
+await page.click('.wplayer [data-wp="skip"]');
+await page.waitForSelector('.wplayer [data-wp-title]:has-text("休憩")');
+for (let i = 0; i < 80 && !(await page.$('.wplayer [data-wp="record"]')); i++) await page.click('.wplayer [data-wp="skip"]');
+await page.click('.wplayer .btn[data-wp="close"]');
+await page.waitForSelector('.wplayer', { state: 'detached' });
+
 // ランの音声ガイド（今日のジョグ＋流し: ジョグ → 流し5本）
 await page.click('#ct-home [data-act="run-guide"]');
 await page.click('.wplayer [data-rg="start"]');

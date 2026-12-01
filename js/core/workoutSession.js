@@ -45,9 +45,10 @@ const unit = (it) => (it.unit === 'sec' ? '秒' : '回');
  * @param {number|null} [opt.maxSets] セット数（周回数）の上限。初めての週に減らすとき
  * @returns {Array<object>}
  */
-export function buildTimeline(menu, { maxSets = null } = {}) {
+export function buildTimeline(menu, { maxSets = null, interval = null } = {}) {
   const steps = [];
   const items = menu.items.map((it) => ({ ...it, sets: maxSets ? Math.min(it.sets, maxSets) : it.sets }));
+  if (interval) return intervalTimeline(menu, items, interval);
   const sideLabel = (it, side) => (side ? `${side}${['sideplank', 'copenhagen', 'clamshell'].includes(it.exerciseId) ? '側' : '脚'}` : null);
   const work = (it, setLabel, side) => {
     const name = EXERCISE_BY_ID[it.exerciseId]?.name ?? it.name;
@@ -93,6 +94,45 @@ export function buildTimeline(menu, { maxSets = null } = {}) {
       const nextName = EXERCISE_BY_ID[next.exerciseId]?.name ?? next.name;
       steps.push({ kind: 'rest', sec, title: '休憩', sub: last ? `次は ${nextName}` : `次は ${s + 1}セット目`, say: last ? `休憩${sec}秒。次は${nextName}。` : `休憩${sec}秒。` });
     }
+  });
+  return steps;
+}
+
+/** インターバルのプリセット（運動秒 / 休憩秒） */
+export const INTERVAL_PRESETS = Object.freeze([
+  { key: '40-20', work: 40, rest: 20, label: '40秒運動・20秒休憩（おすすめ）' },
+  { key: '30-30', work: 30, rest: 30, label: '30秒運動・30秒休憩（やさしめ）' },
+  { key: '45-15', work: 45, rest: 15, label: '45秒運動・15秒休憩（きつめ）' },
+]);
+
+/**
+ * インターバル形式: 回数ではなく「運動 work 秒 → 休憩 rest 秒」をくり返す。
+ * 片脚の種目は右・左を別の運動として行う。サーキットは1周ごとに60秒の休憩を足す。
+ */
+function intervalTimeline(menu, items, { work, rest }) {
+  const blocks = []; // { it, label, side }
+  const sidesOf = (it) => (UNILATERAL.has(it.exerciseId) ? SIDES : [null]);
+  const sideLabel = (it, side) => (side ? `${side}${['sideplank', 'copenhagen', 'clamshell'].includes(it.exerciseId) ? '側' : '脚'}` : null);
+  if (menu.format === 'circuit') {
+    const rounds = Math.max(...items.map((it) => it.sets));
+    for (let r = 1; r <= rounds; r++) {
+      for (const it of items.filter((x) => x.sets >= r)) for (const side of sidesOf(it)) blocks.push({ it, label: `${r}周目`, side, round: r });
+    }
+  } else {
+    for (const it of items) for (let s = 1; s <= it.sets; s++) for (const side of sidesOf(it)) blocks.push({ it, label: `${s}/${it.sets}セット`, side });
+  }
+  const steps = [];
+  const nameOf = (it) => EXERCISE_BY_ID[it.exerciseId]?.name ?? it.name;
+  const subOf = (b) => [b.label, sideLabel(b.it, b.side)].filter(Boolean).join('・');
+  blocks.forEach((b, i) => {
+    if (i === 0) steps.push({ kind: 'prep', sec: 8, title: nameOf(b.it), sub: subOf(b), say: `インターバル、${work}秒運動、${rest}秒休憩。最初は${nameOf(b.it)}${b.side ? `、${sideLabel(b.it, b.side)}` : ''}`, exerciseId: b.it.exerciseId });
+    steps.push({ kind: 'hold', label: '運動', sec: work, title: nameOf(b.it), sub: subOf(b), exerciseId: b.it.exerciseId, interval: true });
+    const next = blocks[i + 1];
+    if (!next) return;
+    const roundBreak = next.round && next.round !== b.round;
+    const sec = roundBreak ? 60 : rest;
+    const nextText = `${nameOf(next.it)}${next.side ? `、${sideLabel(next.it, next.side)}` : ''}`;
+    steps.push({ kind: 'rest', sec, title: '休憩', sub: `次は ${nextText}`, say: roundBreak ? `${b.round}周目終了。1分休憩。次は${nextText}` : `休憩。次は${nextText}` });
   });
   return steps;
 }

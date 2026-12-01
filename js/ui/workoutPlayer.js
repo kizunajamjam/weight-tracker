@@ -5,7 +5,7 @@
 // - 時間は performance.now() の差で計算する（タイマーの遅れで狂わない）
 
 import { esc, toast } from './dom.js';
-import { buildTimeline, timelineSec, repPosition } from '../core/workoutSession.js';
+import { buildTimeline, timelineSec, repPosition, INTERVAL_PRESETS } from '../core/workoutSession.js';
 import { STRENGTH_MENUS } from '../core/strengthPlan.js';
 
 let audio = null;
@@ -56,7 +56,9 @@ export function openWorkoutPlayer(menu, { onFinish } = {}) {
   const ov = document.createElement('div');
   ov.className = 'sheet-overlay ct wplayer-overlay';
   const maxSetsOf = Math.max(...menu.items.map((it) => it.sets));
-  const opts = { voice: true, maxSets: null };
+  // サーキットは最初からインターバル形式（40秒運動・20秒休憩）
+  const opts = { voice: true, maxSets: null, interval: menu.format === 'circuit' ? '40-20' : null };
+  const tl = () => buildTimeline(menu, { maxSets: opts.maxSets, interval: INTERVAL_PRESETS.find((p) => p.key === opts.interval) ?? null });
   ov.innerHTML = `<div class="sheet wplayer" role="dialog" aria-modal="true" aria-label="${esc(menu.title)}">
     <div class="sheet-head"><h2>${esc(menu.title)}</h2><button class="icon-btn" data-wp="close" aria-label="閉じる">✕</button></div>
     <div data-wp-body></div></div>`;
@@ -85,7 +87,7 @@ export function openWorkoutPlayer(menu, { onFinish } = {}) {
 
   // ---------- 開始前 ----------
   const renderStart = () => {
-    const total = Math.round(timelineSec(buildTimeline(menu, { maxSets: opts.maxSets })) / 60);
+    const total = Math.round(timelineSec(tl()) / 60);
     body.innerHTML = `
       <div class="small">声とビープ音で、カウントダウン・動きのテンポ・休憩を案内します。</div>
       <ul class="how-steps xsmall mt8">
@@ -95,6 +97,12 @@ export function openWorkoutPlayer(menu, { onFinish } = {}) {
       </ul>
       <label class="row small mt8"><input type="checkbox" data-wp-opt="voice" ${opts.voice ? 'checked' : ''} style="width:auto"> 声で案内する（オフならビープ音だけ）</label>
       ${maxSetsOf > 2 ? `<label class="row small mt4"><input type="checkbox" data-wp-opt="less" ${opts.maxSets ? 'checked' : ''} style="width:auto"> 今日は2セット（2周）にする</label>` : ''}
+      <div class="field mt8"><span class="lbl">進め方</span>
+        <div class="seg seg-col">
+          <button type="button" data-wp-mode="" class="${opts.interval ? '' : 'on'}">回数とテンポ（メニューの回数・休憩）</button>
+          ${INTERVAL_PRESETS.map((p) => `<button type="button" data-wp-mode="${p.key}" class="${opts.interval === p.key ? 'on' : ''}">⏱ インターバル: ${esc(p.label)}</button>`).join('')}
+        </div>
+        <div class="xsmall muted mt4">インターバルは回数を数えず、時間いっぱい正しいフォームでくり返します。${menu.format === 'circuit' ? 'サーキットは1周ごとに1分休憩。' : ''}片脚の種目は右・左で1回ずつ。</div></div>
       <div class="xsmall muted mt8">所要 約${total}分</div>
       <button class="btn btn-primary btn-block mt12" data-wp="start">▶ スタート</button>`;
   };
@@ -154,7 +162,7 @@ export function openWorkoutPlayer(menu, { onFinish } = {}) {
       }
       last = { ...last, rep: pos.rep, phase: pos.phase };
     } else {
-      el('phase').textContent = st.kind === 'prep' ? '準備' : st.kind === 'rest' ? '' : 'キープ';
+      el('phase').textContent = st.kind === 'prep' ? '準備' : st.kind === 'rest' ? '' : st.label ?? 'キープ';
       el('phase').dataset.tone = st.kind === 'hold' ? 'hold' : '';
       el('big').textContent = st.kind === 'rest' || st.kind === 'hold' ? fmt(secLeft) : String(secLeft);
       if (secLeft !== last.sec) {
@@ -197,6 +205,8 @@ export function openWorkoutPlayer(menu, { onFinish } = {}) {
       if (optEl.dataset.wpOpt === 'less') { opts.maxSets = optEl.checked ? 2 : null; renderStart(); }
       return;
     }
+    const modeEl = e.target.closest('[data-wp-mode]');
+    if (modeEl) { opts.interval = modeEl.dataset.wpMode || null; renderStart(); return; }
     const act = e.target.closest('[data-wp]')?.dataset.wp;
     if (!act) return;
     if (act === 'close') {
@@ -205,7 +215,7 @@ export function openWorkoutPlayer(menu, { onFinish } = {}) {
     } else if (act === 'start') {
       unlockAudio();
       say('はじめます', opts); // タップの中で一度鳴らして、読み上げを有効にする
-      steps = buildTimeline(menu, { maxSets: opts.maxSets });
+      steps = tl();
       renderPlaying();
       requestLock();
       startStep(0);

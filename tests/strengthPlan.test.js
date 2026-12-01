@@ -76,3 +76,20 @@ test('音声ガイドのタイムライン: 準備 → 回数（テンポ）→ 
   assert.equal(c.filter((s) => s.kind === 'rest').length, 2, '3周で休憩は2回');
   assert.ok(c.filter((s) => s.kind === 'rest').every((s) => s.sec === 60));
 });
+
+test('筋トレのインターバル形式: 運動40秒 → 休憩20秒。片脚は左右、サーキットは1周ごとに1分休憩', async () => {
+  const { STRENGTH_MENUS } = await import('../js/core/strengthPlan.js');
+  const { buildTimeline, INTERVAL_PRESETS } = await import('../js/core/workoutSession.js');
+  const p = INTERVAL_PRESETS[0];
+  const c = buildTimeline(STRENGTH_MENUS.circuitC, { interval: p });
+  assert.equal(c[0].kind, 'prep');
+  assert.deepEqual([c[1].kind, c[1].sec, c[1].label], ['hold', 40, '運動']);
+  assert.deepEqual([c[2].kind, c[2].sec], ['rest', 20]);
+  const works = c.filter((s) => s.kind === 'hold');
+  assert.equal(works.length, (6 + 1) * 3, '6種目（ランジは左右）× 3周');
+  assert.equal(c.filter((s) => s.kind === 'rest' && s.sec === 60).length, 2, '周の間は1分');
+  assert.equal(c.at(-1).kind, 'hold', '最後は運動で終わる');
+  const a = buildTimeline(STRENGTH_MENUS.baseA, { interval: p, maxSets: 2 });
+  assert.equal(a[1].sub, '1/2セット・右脚');
+  assert.equal(a[3].sub, '1/2セット・左脚');
+});
