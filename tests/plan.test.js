@@ -96,7 +96,8 @@ test('1週目は慣らし（ジョグ＋流し）、2週目に 5km タイムト�
   assert.equal(w1.title, 'ジョグ＋流し');
   const tt = plan.find((s) => s.date === '2026-12-08');
   assert.equal(tt.type, 'race');
-  assert.equal(tt.distanceKm, 5);
+  assert.equal(tt.distanceKm, 9, 'アップ2km＋5km＋ダウン2km');
+  assert.equal(tt.tt, true);
   assert.equal(tt.title, '5kmタイムトライアル');
 });
 
@@ -122,7 +123,7 @@ test('上限に合わせて縮める（下限を守り、TT・サッカー・記
   // 上限より少なければ変えない
   assert.equal(fitWeekToCap(plan, '2026-11-30', 40).changed, 0);
   const tt = fitWeekToCap(plan, '2026-12-07', 10).sessions.find((s) => s.date === '2026-12-08');
-  assert.equal(tt.distanceKm, 5, 'タイムトライアルは縮めない');
+  assert.equal(tt.distanceKm, 9, 'タイムトライアルは縮めない');
 });
 
 test('Repo: 週の距離の調整は週に1回・自動の調整では updatedAt を進めない', () => {
@@ -158,4 +159,14 @@ test('回復週・調整期は前週の実績の8割まで／サッカーで移�
   const plan = gen().map((s) => (s.date === '2026-12-12' ? { ...s, date: '2026-12-10', edited: true, moved: { from: '2026-12-12', reason: 'サッカー' } } : s));
   const { sessions } = fitWeekToCap(plan, '2026-12-07', 22);
   assert.ok(sessions.find((s) => s.date === '2026-12-10').distanceKm < 14, '移動したロング走も縮める');
+});
+
+test('週の途中で上限をかけても、今日より前の予定は変えない', () => {
+  const plan = gen();
+  const { sessions } = fitWeekToCap(plan, '2026-11-30', 18, '2026-12-03');
+  const tue = sessions.find((s) => s.date === '2026-12-01');
+  assert.equal(tue.distanceKm, plan.find((s) => s.date === '2026-12-01').distanceKm, '火曜（過去）はそのまま');
+  assert.equal(tue.scaledFrom, undefined);
+  const week = sessions.filter((s) => s.date >= '2026-11-30' && s.date <= '2026-12-06' && !s.optional);
+  assert.ok(week.reduce((a, s) => a + s.distanceKm, 0) <= 18 + 3, '残りの日で上限に合わせる');
 });

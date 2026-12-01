@@ -12,7 +12,7 @@ import { scaleNutrients, amountLabel } from '../core/meals.js';
 import { progressionFor } from '../core/progression.js';
 import { generatePlan, mergeRegeneratedPlan, PLAN_TEMPLATE_VERSION, weeklyVolumeCap, fitWeekToCap, phaseFor } from '../core/plan.js';
 import { parseSoccerSchedule, arrangeAroundSoccer } from '../core/soccer.js';
-import { weekStart } from '../core/date.js';
+import { weekStart, addDays } from '../core/date.js';
 import { isRunType, activityToRunInput, inferRunType } from '../core/garmin.js';
 
 const GARMIN_CACHE_KEY = 'wt-garmin';
@@ -103,7 +103,7 @@ export class Repo {
     const ws = weekStart(this.today());
     if (this.state.meta.volumeWeek === ws || !this.state.planSessions.length) return 0;
     const { cap, prev, mode, reason } = this.volumeCapFor(ws);
-    const { sessions, changed } = fitWeekToCap(this.state.planSessions, ws, cap);
+    const { sessions, changed } = fitWeekToCap(this.state.planSessions, ws, cap, this.today());
     this.state.planSessions = sessions;
     this.state.meta.volumeWeek = ws;
     this.state.meta.volumeCap = { week: ws, cap, prev, applied: changed > 0, mode, reason };
@@ -214,11 +214,27 @@ export class Repo {
     this.garmin = { data: data ?? this.garmin.data, syncedAt: syncedAt || this.garmin.syncedAt, error: error ?? null };
     this.attachExternal();
     try { this.storage.setItem(GARMIN_CACHE_KEY, JSON.stringify(this.garmin)); } catch { /* 容量不足でも続行 */ }
+    const beforeIds = new Set(this.state.runs.map((r) => r.id));
     const before = this.state.runs.filter((r) => r.externalId?.startsWith('garmin:')).length;
     const changed = this.importGarminRuns();
     const added = this.state.runs.filter((r) => r.externalId?.startsWith('garmin:')).length - before;
     if (changed) this.persist(); else this.notify();
+    // 今週の上限を決めたあとに、先週以前（上限の計算に使う3週間）のランが届いたら、上限を計算し直す
+    const ws = weekStart(this.today());
+    const late = this.state.runs.some((r) => !beforeIds.has(r.id) && r.date < ws && r.date >= addDays(ws, -21));
+    if (late && this.state.meta.volumeWeek === ws) this.refreshWeeklyVolume();
     return added;
+  }
+
+  /** 今週の上限を計算し直す（変わったときだけ、今日以降の未着手の予定を作り直して上限をかけ直す） */
+  refreshWeeklyVolume() {
+    const ws = weekStart(this.today());
+    if (!this.state.planSessions.length) return false;
+    const { cap } = this.volumeCapFor(ws);
+    if (cap === this.state.meta.volumeCap?.cap) return false;
+    this.rebuildPlan();
+    this.saveQuietly();
+    return true;
   }
 
   /** Garmin のランをラン記録に取り込む（保存は呼び出し側）。同じ日の手入力の記録があれば重複させず紐付ける */
@@ -344,7 +360,7 @@ export class Repo {
     // 作り直した今週の分にも、距離の上限をかけ直す
     const ws = weekStart(today);
     const { cap, prev, mode, reason } = this.volumeCapFor(ws);
-    const fit = fitWeekToCap(this.state.planSessions, ws, cap);
+    const fit = fitWeekToCap(this.state.planSessions, ws, cap, this.today());
     this.state.planSessions = fit.sessions;
     this.state.meta.volumeWeek = ws;
     this.state.meta.volumeCap = { week: ws, cap, prev, applied: fit.changed > 0, mode, reason };

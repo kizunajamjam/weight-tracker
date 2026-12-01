@@ -158,6 +158,7 @@ export function openRunGuide(session, raceDate, zones, { onRecord } = {}) {
 
   const finish = () => {
     clearInterval(timer); timer = null;
+    locked = false; // ロック中に終わっても、終了画面のボタンを押せるように
     clearProgress(progressKey);
     try { lock?.release(); } catch { /* なし */ }
     beep('end', 300); setTimeout(() => beep('go', 400), 320);
@@ -205,6 +206,8 @@ export function openRunGuide(session, raceDate, zones, { onRecord } = {}) {
       if (pausedAt != null) { const d = performance.now() - pausedAt; runStart += d; pausedAt = null; body.querySelector('[data-rg="pause"]').textContent = '⏸ 停止'; }
       startSeg(idx + 1);
     } else if (act === 'prev') {
+      // 一時停止中なら解除してから（止めていた時間を区間に足さない）
+      if (pausedAt != null) { const d = performance.now() - pausedAt; runStart += d; pausedAt = null; body.querySelector('[data-rg="pause"]').textContent = '⏸ 停止'; }
       startSeg((performance.now() - segStart) / 1000 < 3 ? Math.max(0, idx - 1) : idx);
     } else if (act === 'lock') {
       setLocked(true);

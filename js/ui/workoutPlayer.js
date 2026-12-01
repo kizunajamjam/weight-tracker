@@ -220,6 +220,8 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
     idx = i;
     stepStart = performance.now();
     pausedAt = null;
+    const pb = body.querySelector('[data-wp="pause"]');
+    if (pb) pb.textContent = '⏸ 一時停止'; // 一時停止中に⏭⏮したときも再生中に戻る
     last = { idx: -1, rep: 0, phase: -1, sec: -1 };
     if (idx >= steps.length) return finish();
     const st = steps[idx];

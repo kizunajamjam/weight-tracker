@@ -125,7 +125,9 @@ export function validateSettings({ raceDate, targetTimeSec, deficitKcal, deficit
   if (!isNum(t) || t < 50 * 60 || t > 4 * 3600) errors.targetTimeSec = '50分〜4時間の範囲で入力してください';
   const d = num(deficitKcal);
   if (!deficitAuto && (!isNum(d) || d < 0 || d > 1000)) errors.deficitKcal = '0〜1000kcal の範囲で入力してください';
-  return result(errors, { raceDate, targetTimeSec: t, deficitKcal: isNum(d) ? d : 500, deficitAuto: !!deficitAuto });
+  // 自動のときは手入力欄は隠れているので、範囲外の値は保存しない（null＝今の値のまま）
+  const okD = isNum(d) && d >= 0 && d <= 1000;
+  return result(errors, { raceDate, targetTimeSec: t, deficitKcal: okD ? d : null, deficitAuto: !!deficitAuto });
 }
 
 // ---------------- 第2段階: 食事・コンディション・筋トレ ----------------

@@ -201,3 +201,11 @@ test('Repo: コンディションと筋トレ', () => {
   repo.deleteStrength(s.id);
   assert.equal(repo.state.strength.length, 0);
 });
+
+test('設定: 自動のときは範囲外の手入力の赤字を保存しない', async () => {
+  const { validateSettings } = await import('../js/core/validation.js');
+  const r = validateSettings({ raceDate: '2027-01-31', targetTimeSec: 5700, deficitKcal: 5000, deficitAuto: true });
+  assert.ok(r.ok);
+  assert.equal(r.value.deficitKcal, null);
+  assert.equal(validateSettings({ raceDate: '2027-01-31', targetTimeSec: 5700, deficitKcal: 5000, deficitAuto: false }).ok, false);
+});

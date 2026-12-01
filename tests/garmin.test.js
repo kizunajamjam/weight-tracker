@@ -164,3 +164,13 @@ test('種類の推定ルール変更前に取り込んだランを1回だけ推�
   repo.receiveGarmin(garminJson([]), 's2', null);
   assert.equal(repo.state.runs.find((r) => r.id === 'a').type, 'interval', '2回目以降は推定し直さない');
 });
+
+test('今週の上限を決めたあとに先週のランが届いたら、上限を計算し直して予定を戻す', () => {
+  const repo = new Repo(new MemStorage(), () => '2026-12-07'); // 月曜。先週のランはまだない
+  assert.equal(repo.state.meta.volumeWeek, '2026-12-07');
+  const capBefore = repo.state.meta.volumeCap.cap;
+  const a = mapActivity(ACT);
+  const lastWeek = ['2026-12-01', '2026-12-03', '2026-12-05', '2026-12-06'].map((d, i) => ({ ...a, id: `lw${i}`, date: d, startTimeLocal: `${d} 06:00:00`, distanceKm: 8, durationSec: 8 * 330 }));
+  repo.receiveGarmin(garminJson(lastWeek), 'z', null);
+  assert.ok(repo.state.meta.volumeCap.cap > capBefore, `${capBefore} → ${repo.state.meta.volumeCap.cap}`);
+});

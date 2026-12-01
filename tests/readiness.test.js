@@ -137,3 +137,14 @@ test('練習・試合の翌朝やカーボローディング中の体重増は�
   assert.equal(weightBlip({ ...base, planSessions: [] }, '2026-12-09'), null, 'きつい練習の翌日でなければ出さない');
   assert.match(weightBlip({ ...base, planSessions: [], settings: { race: { date: '2026-12-10' } } }, '2026-12-09'), /カーボローディング/);
 });
+
+test('タイムトライアルの日は大会扱いにしない（栄養はポイント練習の日・体調で調整できる）', async () => {
+  const s = (await import('../js/core/config.js')).DEFAULT_SETTINGS.nutrition;
+  const tt = { type: 'race', tt: true, distanceKm: 9, title: '5kmタイムトライアル' };
+  assert.equal(dayTypeFor(tt, 54), 'quality');
+  assert.equal(dayTypeFor({ type: 'race', distanceKm: 21.1 }, 0), 'race');
+  assert.ok(suggestAdjustment(tt, { level: 'caution', reasons: [] }));
+  assert.equal(suggestAdjustment({ type: 'race', distanceKm: 21.1 }, { level: 'caution', reasons: [] }), null);
+  const rest = dailyTargets({ weightKg: 70, session: null, settings: { ...s, deficitKcal: 700, maxDeficitKcal: 700 } });
+  assert.ok(rest.estimatedDeficit <= 700, `休養日も上限 700kcal まで（${rest.estimatedDeficit}）`);
+});

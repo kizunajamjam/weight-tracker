@@ -123,14 +123,14 @@ export function assessReadiness({ runs, today, weightLossPctPerWeek = null, plan
 export function suggestAdjustment(session, readiness) {
   if (!session || !readiness || readiness.level === 'good') return null;
   const { type, distanceKm } = session;
-  if (type === 'rest' || type === 'race') return null;
+  if (type === 'rest' || (type === 'race' && !session.tt)) return null; // 大会は調整しない（タイムトライアルはする）
   if (readiness.level === 'rest') {
     return {
       to: { type: 'rest', distanceKm: 0, title: '休養日', detail: 'ストレッチ・散歩程度。痛みが続く場合は無理をしない' },
       reason: '疲労・痛みのため休養を推奨',
     };
   }
-  const hard = ['interval', 'threshold', 'long'].includes(type);
+  const hard = ['interval', 'threshold', 'long'].includes(type) || (type === 'race' && session.tt);
   if (hard) {
     const km = Math.max(4, Math.round(distanceKm * 0.7));
     return {

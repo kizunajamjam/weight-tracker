@@ -29,7 +29,7 @@ export function paceZones(racePaceSec) {
 export const WEEK_BLOCKS = Object.freeze({
   // 最初の週は慣らし（ジョグ＋流し）、2週目に 5km タイムトライアルで今の実力を測る
   8: { phase: '基礎期', quality: { type: 'easy', km: 6, title: 'ジョグ＋流し', detail: 'ゆっくりジョグのあと、100m の流し × 5（8割の力で）' }, easy1: 6, easy2: 6, long: { km: 13, detail: '会話できるペースで' }, optional: 4 },
-  7: { phase: '基礎期', quality: { type: 'race', km: 5, title: '5kmタイムトライアル', detail: 'ジョグ2kmで温めてから 5km を全力 → ジョグ2km。Garmin は 5km の部分を別のアクティビティにすると、自動で「レース」として取り込まれ、今の実力に合わせて練習ペースが決まります' }, easy1: 7, easy2: 6, long: { km: 14, detail: '会話できるペースで' }, optional: 4 },
+  7: { phase: '基礎期', quality: { type: 'race', km: 9, tt: true, title: '5kmタイムトライアル', detail: 'ジョグ2kmで温めてから 5km を全力 → ジョグ2km。Garmin は 5km の部分を別のアクティビティにすると、自動で「レース」として取り込まれ、今の実力に合わせて練習ペースが決まります' }, easy1: 7, easy2: 6, long: { km: 14, detail: '会話できるペースで' }, optional: 4 },
   6: { phase: '強化期', quality: { type: 'threshold', km: 10, detail: '閾値走 12分 × 2（つなぎ 3分ジョグ）' }, easy1: 7, easy2: 7, long: { km: 16, detail: '後半やや上げてもOK' }, optional: 5 },
   5: { phase: '回復週', quality: { type: 'threshold', km: 8, detail: 'テンポ走 15分 ＋ 流し4本' }, easy1: 6, easy2: 5, long: { km: 12, detail: '疲労を抜く週。ゆっくり' }, optional: 0 },
   4: { phase: '強化期', quality: { type: 'interval', km: 10, detail: '1000m × 5（つなぎ 400m ジョグ）' }, easy1: 7, easy2: 7, long: { km: 17, detail: '会話できるペースで' }, optional: 5 },
@@ -46,7 +46,7 @@ const RACE_WEEK = Object.freeze({
 });
 
 /** 計画のひな形を変えたら上げる（既存の計画を、未着手の分だけ作り直す） */
-export const PLAN_TEMPLATE_VERSION = 3;
+export const PLAN_TEMPLATE_VERSION = 4;
 
 const TITLE = { easy: 'イージージョグ', recovery: 'リカバリーラン', long: 'ロング走', threshold: '閾値走', interval: 'インターバル', race: '大会', rest: '休養日' };
 
@@ -102,7 +102,10 @@ export function generatePlan({ startDate, raceDate, racePaceSec, weekdays }) {
     }
     const b = blockFor(wb);
     const dow = dayOfWeek(d);
-    if (dow === weekdays.quality) push(d, b.quality.type, b.quality.km, b.quality.title ?? TITLE[b.quality.type], b.quality.detail);
+    if (dow === weekdays.quality) {
+      push(d, b.quality.type, b.quality.km, b.quality.title ?? TITLE[b.quality.type], b.quality.detail);
+      if (b.quality.tt) sessions.at(-1).tt = true; // タイムトライアル（大会ではない）
+    }
     else if (dow === weekdays.easy1) push(d, 'easy', b.easy1, TITLE.easy, 'ゆっくり会話できるペース');
     else if (dow === weekdays.easy2) push(d, 'easy', b.easy2, TITLE.easy, 'ゆっくり。ラスト流し3本');
     else if (dow === weekdays.long) push(d, 'long', b.long.km, TITLE.long, b.long.detail);
@@ -209,21 +212,23 @@ export function weeklyVolumeCap(runs, ws, { lighter = false, factor = 1.2, maxSt
  * 全体を同じ割合で縮め、短くなりすぎないよう種類ごとの下限を守る。上限を下回るときは何もしない。
  * タイムトライアル・大会・サッカーは変えない。距離を減らす週は任意のランを外す。
  */
-export function fitWeekToCap(sessions, ws, cap) {
+export function fitWeekToCap(sessions, ws, cap, today = null) {
   const we = addDays(ws, 6);
+  // 今日より前の予定は、もう走った（または過ぎた）ので変えない
+  const past = (s) => today != null && s.date < today;
   const inWeek = sessions.filter((s) => s.date >= ws && s.date <= we);
   const core = inWeek.filter((s) => !s.optional && !['rest', 'soccer'].includes(s.type)).reduce((a, s) => a + (s.distanceKm || 0), 0);
   if (core <= cap) return { sessions, changed: 0, core, cap };
   // サッカーのために自動で移した予定（moved）は、ユーザーの編集ではないので縮めてよい
   const userEdited = (s) => s.edited && !s.moved;
-  const fixed = inWeek.filter((s) => !s.optional && (['race', 'rest', 'soccer'].includes(s.type) || s.status || userEdited(s) || !s.generated)).reduce((a, s) => a + (s.distanceKm || 0), 0);
+  const fixed = inWeek.filter((s) => !s.optional && (['race', 'rest', 'soccer'].includes(s.type) || s.status || userEdited(s) || !s.generated || past(s))).reduce((a, s) => a + (s.distanceKm || 0), 0);
   const scalable = core - fixed;
   const factor = scalable > 0 ? Math.max(0.3, (cap - fixed) / scalable) : 1;
   let changed = 0;
   const out = [];
   for (const s of sessions) {
     if (s.date < ws || s.date > we) { out.push(s); continue; }
-    const editable = s.generated && !userEdited(s) && !s.status && !['race', 'rest', 'soccer'].includes(s.type);
+    const editable = s.generated && !userEdited(s) && !s.status && !past(s) && !['race', 'rest', 'soccer'].includes(s.type);
     if (!editable) { out.push(s); continue; }
     if (s.optional) { changed++; continue; } // 増やしている途中の週は任意のランなし
     const km = Math.max(MIN_KM[s.type] ?? 3, half(s.distanceKm * factor));

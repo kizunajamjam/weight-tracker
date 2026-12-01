@@ -133,7 +133,7 @@ function bind(root, ctx) {
     showErrors(form, res.errors);
     if (!res.ok) { toast(Object.values(res.errors)[0]); return; }
     const v = res.value;
-    const { raceChanged } = ctx.repo.updateSettings({ race: { date: v.raceDate, targetTimeSec: v.targetTimeSec }, nutrition: { deficitKcal: v.deficitKcal, deficitAuto: v.deficitAuto } });
+    const { raceChanged } = ctx.repo.updateSettings({ race: { date: v.raceDate, targetTimeSec: v.targetTimeSec }, nutrition: { deficitAuto: v.deficitAuto, ...(v.deficitKcal != null ? { deficitKcal: v.deficitKcal } : {}) } });
     toast('設定を保存しました');
     if (raceChanged && confirm('大会日または目標タイムが変わりました。練習計画（未着手分）を作り直しますか？')) ctx.repo.regeneratePlan();
   });

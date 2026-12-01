@@ -43,7 +43,7 @@ export function dayTypeFor(session, daysToRace = Infinity) {
   if (t === 'easy' || t === 'recovery' || t === 'other') return 'easy';
   if (t === 'soccer') return 'quality'; // 試合は糖質をポイント練習並みに
   if (t === 'long') return 'long';
-  if (t === 'race') return 'race';
+  if (t === 'race') return session.tt ? 'quality' : 'race'; // タイムトライアルはポイント練習の日
   return 'quality';
 }
 
@@ -59,7 +59,8 @@ export function dailyTargets({ weightKg, session, daysToRace = Infinity, setting
   const km = session && session.type !== 'rest' ? session.distanceKm || 0 : 0;
   const maintenance = weightKg * settings.maintenanceKcalPerKg;
   const runKcal = weightKg * km * 1.0; // ランニングの消費 ≒ 体重 × 距離
-  const deficit = Math.round(settings.deficitKcal * DEFICIT_FACTOR[dayType]);
+  // 休養日は多めに配分するが、上限（自動のときの 700kcal、または自分で決めた値）は超えない
+  const deficit = Math.min(Math.round(settings.deficitKcal * DEFICIT_FACTOR[dayType]), Math.max(settings.deficitKcal, settings.maxDeficitKcal ?? 0));
 
   const protein = Math.round(weightKg * settings.proteinGPerKg);
   const fat = Math.round(weightKg * settings.fatGPerKg);
