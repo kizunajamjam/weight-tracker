@@ -91,7 +91,7 @@ export function reviewHomeCard(ctx) {
   if (!rv.plan.actualRuns && rv.weight.avg == null) return '';
   return `<div class="card">
     <div class="card-title">先週の振り返り <button class="link" data-act="goto-review">くわしく ›</button></div>
-    <div class="row wrap small"><span>体重 ${rv.weight.change != null ? `${signed(rv.weight.change)}kg` : '--'}</span><span>ラン ${rv.plan.actualKm}/${rv.plan.targetKm}km</span>${rv.recovery.sleep != null ? `<span>睡眠 ${rv.recovery.sleep}h</span>` : ''}</div>
+    <div class="row wrap small"><span>体重 ${rv.weight.change != null ? `${signed(rv.weight.change)}kg` : '--'}</span><span>ラン ${rv.plan.targetKm ? `${rv.plan.actualKm}/${rv.plan.targetKm}km` : `${rv.plan.actualKm}km`}</span>${rv.recovery.sleep != null ? `<span>睡眠 ${rv.recovery.sleep}h</span>` : ''}</div>
     ${rv.points[0] ? `<div class="notice tone-${rv.points[0].tone}">${esc(rv.points[0].text)}</div>` : ''}
   </div>`;
 }

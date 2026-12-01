@@ -29,7 +29,7 @@ test('最大心拍: 設定を優先、記録が3本未満なら推定しない',
   assert.equal(maxHeartRate([180, 185, 176].map((m) => run('d', 5, 1800, 140, m))).value, 185);
 });
 
-test('走力の推定: Garmin の VO2max と心拍の推定を平均、asOf より後のデータは使わない', () => {
+test('走力の推定: Garmin の VO2max と心拍の推定の遅いほう（安全側）、asOf より後のデータは使わない', () => {
   const runs = [
     run('2026-11-20', 10, 3300, 150, 188), run('2026-11-24', 12, 4000, 148, 186), run('2026-11-27', 8, 2600, 152, 190),
     run('2026-12-02', 10, 2700, 175, 195, 'threshold'), // asOf より後（使われない）
@@ -42,27 +42,44 @@ test('走力の推定: Garmin の VO2max と心拍の推定を平均、asOf よ�
   assert.equal(f.hrMax, 190, '12/2 の 195 は含まない');
   assert.ok(f.halfTimeSec > 80 * 60 && f.halfTimeSec < 110 * 60, `${f.halfTimeSec}`);
   assert.equal(estimateFitness({ runs: [], garminDaily: {}, asOf: '2026-11-29' }), null);
-  assert.equal(estimateFitness({ runs: [], garminDaily: g, asOf: '2026-11-29' }).source, 'garmin');
+  assert.equal(f.vdot, Math.round(Math.min(52, f.hrVo2) * 10) / 10);
+  assert.equal(f.confidence, 'actual');
+  const gOnly = estimateFitness({ runs: [], garminDaily: g, asOf: '2026-11-29' });
+  assert.equal(gOnly.source, 'garmin');
+  assert.equal(gOnly.confidence, 'theory', 'Garmin の VO2max だけなら理論値（参考）');
 });
 
-test('今週の練習ペース: 実力に合わせ、大会ペースは目標のまま。週の途中では変わらない', () => {
-  const state = { settings: clone(DEFAULT_SETTINGS), runs: [], garmin: { data: { daily: { '2026-11-29': { vo2max: 46 } } } } };
+test('今週の練習ペース: 実際のランからの推定だけを使い、目標ペースより速くしない', () => {
   const goal = 5400 / 21.0975;
-  const tz = trainingZones(state, '2026-12-02'); // 週の開始 11/30、基準は 11/29 まで
+  // 遅めの実力（心拍が高い）のラン3本 → 練習ペースは目標より遅くなる
+  const slowRuns = [run('2026-11-20', 8, 2880, 160, 185), run('2026-11-24', 8, 2850, 158, 184), run('2026-11-27', 10, 3600, 162, 186)];
+  const state = { settings: clone(DEFAULT_SETTINGS), runs: slowRuns, garmin: { data: { daily: { '2026-11-29': { vo2max: 53 } } } } };
+  const tz = trainingZones(state, '2026-12-02');
+  assert.equal(tz.fitness.confidence, 'actual');
   assert.equal(tz.adaptive, true);
-  assert.ok(tz.basisPace > goal + 10, '実力が目標より遅いので、練習ペースも遅くなる');
-  assert.ok(tz.zones.threshold[0] > goal, '閾値走が目標の大会ペースより速すぎない');
-  assert.deepEqual(tz.zones.race.map(Math.round), [Math.round(goal - 2), Math.round(goal + 2)]);
-  assert.ok(tz.gapSec > 0);
-  // 12/1 に VO2max が上がっても、今週（〜12/6）のペースは変わらない
-  state.garmin.data.daily['2026-12-01'] = { vo2max: 55 };
-  assert.equal(trainingZones(state, '2026-12-06').basisPace, tz.basisPace);
-  assert.ok(trainingZones(state, '2026-12-07').basisPace < tz.basisPace, '翌週に反映');
-  // 先週までのデータがなければ（最初の週）、今日までのデータで推定する
+  assert.ok(tz.basisPace > goal + 10, '実力が目標より遅いので練習ペースも遅く');
+  assert.ok(tz.zones.threshold[0] > goal, '閾値走が大会ペースより速すぎない');
+  assert.deepEqual(tz.zones.race.map(Math.round), [Math.round(goal - 2), Math.round(goal + 2)], '大会ペースは目標のまま');
+  assert.ok(tz.fitness.vdot < 53, 'Garmin の 53 より遅い実際の推定を採用');
+  // Garmin の VO2max だけ（理論値）なら、練習ペースは目標から
+  const theory = { settings: clone(DEFAULT_SETTINGS), runs: [], garmin: { data: { daily: { '2026-11-29': { vo2max: 53 } } } } };
+  const tzT = trainingZones(theory, '2026-12-02');
+  assert.equal(tzT.fitness.confidence, 'theory');
+  assert.equal(tzT.adaptive, false);
+  assert.equal(tzT.basisPace, goal);
+  // 実力が目標より速くても、目標ペースより速い練習にはしない
+  const fastRuns = [run('2026-11-20', 10, 2400, 140, 190), run('2026-11-24', 10, 2400, 140, 190), run('2026-11-27', 10, 2400, 140, 190)];
+  const tzF = trainingZones({ settings: clone(DEFAULT_SETTINGS), runs: fastRuns, garmin: null }, '2026-12-02');
+  assert.ok(tzF.fitness.racePaceSec < goal);
+  assert.equal(tzF.basisPace, goal);
+  // 週の途中では変わらない・翌週に反映
+  const before = tz.basisPace;
+  state.runs.push(run('2026-12-01', 10, 2500, 140, 186), run('2026-12-02', 10, 2500, 140, 186), run('2026-12-03', 10, 2500, 140, 186));
+  assert.equal(trainingZones(state, '2026-12-06').basisPace, before);
+  assert.ok(trainingZones(state, '2026-12-07').basisPace < before, '翌週に反映');
+  // 最初の週（先週までのデータがない）は今日までのデータで推定
   const first = { settings: clone(DEFAULT_SETTINGS), runs: [], garmin: { data: { daily: { '2026-12-01': { vo2max: 50 } } } } };
-  const tzFirst = trainingZones(first, '2026-12-02');
-  assert.equal(tzFirst.asOf, '2026-12-02');
-  assert.equal(tzFirst.fitness.garminVo2, 50);
+  assert.equal(trainingZones(first, '2026-12-02').asOf, '2026-12-02');
   // オフにすると目標ペース
   state.settings.training.adaptivePace = false;
   assert.equal(trainingZones(state, '2026-12-02').basisPace, goal);

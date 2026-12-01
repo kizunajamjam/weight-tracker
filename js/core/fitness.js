@@ -85,7 +85,9 @@ export function estimateFitness({ runs, garminDaily = {}, asOf, maxHrOverride = 
   const ests = hrMax ? recent.map((r) => vo2maxFromRun(r, hrMax.value)).filter((v) => v != null) : [];
   const hrVo2 = ests.length >= 3 ? median(ests) : null;
   if (garminVo2 == null && hrVo2 == null) return null;
-  const vdot = garminVo2 != null && hrVo2 != null ? (garminVo2 + hrVo2) / 2 : (garminVo2 ?? hrVo2);
+  // Garmin の VO2max から出すタイムは「よく走り込んだランナーなら出せる」理論値で、走り込みの少ない時期は速く出やすい。
+  // 実際のランからの推定があればそちらを使い、両方あるときは遅いほう（安全側）にする。
+  const vdot = garminVo2 != null && hrVo2 != null ? Math.min(garminVo2, hrVo2) : (hrVo2 ?? garminVo2);
   const halfTimeSec = Math.min(165 * 60, Math.max(70 * 60, raceTimeFromVdot(vdot, HM_M)));
   return {
     vdot: r1(vdot),
@@ -96,6 +98,8 @@ export function estimateFitness({ runs, garminDaily = {}, asOf, maxHrOverride = 
     hrRuns: ests.length,
     hrMax: hrMax?.value ?? null,
     source: garminVo2 != null && hrVo2 != null ? 'both' : garminVo2 != null ? 'garmin' : 'hr',
+    // 'actual' = 実際のランに基づく推定 / 'theory' = Garmin の VO2max だけの理論値（参考）
+    confidence: hrVo2 != null ? 'actual' : 'theory',
   };
 }
 
@@ -114,8 +118,10 @@ export function trainingZones(state, today) {
   let asOf = lastSunday;
   let fitness = estimateFitness({ ...opts, asOf });
   if (!fitness) { fitness = estimateFitness({ ...opts, asOf: today }); if (fitness) asOf = today; }
-  const adaptive = s.training?.adaptivePace !== false && !!fitness;
-  const basisPace = adaptive ? fitness.racePaceSec : goalPace;
+  // 練習ペースに使うのは「実際のランに基づく推定」があるときだけ。
+  // また、目標タイムから計算したペースより速くはしない（今の実力が目標より遅いときだけペースを落とす）。
+  const adaptive = s.training?.adaptivePace !== false && fitness?.confidence === 'actual';
+  const basisPace = adaptive ? Math.max(fitness.racePaceSec, goalPace) : goalPace;
   const zones = paceZones(basisPace);
   zones.race = paceZones(goalPace).race;
   return {

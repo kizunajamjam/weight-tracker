@@ -59,14 +59,15 @@ function paceCard(ctx) {
   const row = (label, z) => (z ? `<tr><td>${label}</td><td>${fmtPace(z[0])}〜${fmtPace(z[1])}/km</td></tr>` : '');
   return `<div class="card" data-form="pace">
     <div class="card-title">練習ペースの基準</div>
-    ${f ? `<div class="small">今の実力（推定）: ハーフ <strong>${fmtDuration(f.halfTimeSec)}</strong>（${fmtPace(f.racePaceSec)}/km・VDOT ${f.vdot}）</div>
+    ${f ? `<div class="small">${f.confidence === 'theory' ? '参考（Garmin の VO2max からの理論値）' : '今の実力（推定）'}: ハーフ <strong>${fmtDuration(f.halfTimeSec)}</strong>（${fmtPace(f.racePaceSec)}/km・VDOT ${f.vdot}）</div>
+      ${f.confidence === 'theory' ? '<div class="xsmall muted">理論値は実際より速く出やすいため、練習ペースには使いません。心拍つきのラン（20分以上）が3回たまると、実際の走りから推定します。</div>' : ''}
       <div class="xsmall muted">${[f.garminVo2 != null ? `Garmin の VO2max ${f.garminVo2}` : '', f.hrVo2 != null ? `心拍とペースから ${f.hrVo2}（${f.hrRuns}回分）` : ''].filter(Boolean).join(' · ')}${f.hrMax ? ` · 最大心拍 ${f.hrMax}` : ''} · ${esc(formatShort(tz.asOf))} までのデータ</div>`
       : '<div class="small muted">まだ推定できません。Garmin の VO2max か、心拍つきのラン（20分以上）が3回以上あると推定します。それまでは目標タイムからペースを計算します。</div>'}
     <table class="tbl mt8"><tbody>
       ${row('ジョグ', tz.zones.easy)}${row('ロング走', tz.zones.long)}${row('閾値走', tz.zones.threshold)}${row('インターバル', tz.zones.interval)}${row('大会ペース', tz.zones.race)}
     </tbody></table>
     <label class="row small mt8"><input type="checkbox" name="adaptivePace" ${t.adaptivePace !== false ? 'checked' : ''}> 練習ペースを今の実力に合わせる（おすすめ）</label>
-    <div class="xsmall muted">オフにすると、目標タイム（${fmtDuration(ctx.repo.state.settings.race.targetTimeSec)}）から計算したペースになります。大会ペース走は常に目標ペースです。</div>
+    <div class="xsmall muted">今の実力が目標より遅いときだけ、練習ペースを遅めにします（目標タイム ${fmtDuration(ctx.repo.state.settings.race.targetTimeSec)} のペースより速くはしません）。大会ペース走は常に目標ペースです。</div>
     <div class="field mt8"><label>最大心拍（任意。分かる場合のみ）</label>
       <div class="row"><input type="number" name="maxHr" inputmode="numeric" min="120" max="230" value="${esc(t.maxHr ?? '')}" placeholder="${f?.hrMax ?? '例: 190'}" style="max-width:140px"><button class="btn btn-ghost btn-sm" data-act="save-pace">保存</button></div>
       <div class="err" data-err="maxHr"></div></div>
