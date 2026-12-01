@@ -37,3 +37,15 @@ jobs:
           TZ: Asia/Tokyo
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_UID: ${{ secrets.FIREBASE_UID }}
+      # ショートカットが動いたついでに Garmin も取り込む（GitHub の定期実行は遅れたり飛ばされたりするため）
+      - name: Garmin sync
+        if: always()
+        continue-on-error: true
+        run: node scripts/garmin-sync.mjs
+        env:
+          TZ: Asia/Tokyo
+          GARMIN_API_KEY: ${{ secrets.GARMIN_API_KEY }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_UID: ${{ secrets.FIREBASE_UID }}
+          SYNC_DAYS: '3'
+          DAILY_DAYS: '2'

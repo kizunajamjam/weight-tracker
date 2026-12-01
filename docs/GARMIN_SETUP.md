@@ -77,3 +77,18 @@ Garmin Connect のデータ（ラン・睡眠・HRV・安静時心拍・Body Bat
 
 - 公開リポジトリの定期実行は、リポジトリに60日間更新がないと GitHub により自動で停止されます。停止した場合は Actions の画面で「Enable workflow」を押してください。
 - Garmin の Personal API は個人利用向けです（自分のデータのみ）。
+
+
+## 取り込みのタイミングと、すぐに取り込む方法
+
+- 自動の取り込み（GitHub Actions の定期実行）: 日本時間 5:00〜8:30 は30分おき、9:00〜23:00 は2時間おき。
+  ただし GitHub の定期実行は**混んでいると数十分遅れたり、飛ばされたりする**ことがあります（無料の仕組みのため）。
+- iPhone の歩数のショートカットが動いたときも、ついでに Garmin を取り込みます。
+- **すぐに取り込みたいとき（おすすめ）**: iPhone の「ショートカット」で、Garmin Connect アプリを閉じたときに取り込みを動かします。
+  時計 → Garmin Connect アプリ（同期）→ アプリを閉じる → 1〜2分でこのアプリに反映、という流れになります。
+  1. ショートカット →「オートメーション」→「＋」→「App」→ Garmin Connect を選び、「閉じている」にチェック、「すぐに実行」
+  2. アクション「URL の内容を取得」を追加し、歩数のショートカットと同じように設定する
+     - URL: `https://api.github.com/repos/kizunajamjam/weight-tracker/actions/workflows/garmin-sync.yml/dispatches`
+     - 方法: POST、ヘッダ: `Authorization: Bearer （歩数のショートカットと同じトークン）`、`Accept: application/vnd.github+json`
+     - 本文（JSON）: `ref` = `master`
+  トークンは歩数のショートカットと同じもの（このリポジトリの Actions の実行だけの権限）を使えます。
