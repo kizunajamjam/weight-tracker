@@ -65,10 +65,44 @@ export function workoutSteps(session, raceDate, zones) {
   const fmtSec = (s) => (s < 60 ? `${s}秒` : s % 60 ? `${Math.floor(s / 60)}分${s % 60}秒` : `${s / 60}分`);
   const fmtDist = (d) => (d < 1 ? `${Math.round(d * 1000)}m` : `${Math.round(d * 10) / 10}km`);
   const one = (st) => {
-    const len = st.lap ? 'ラップボタンで終了' : st.dist != null ? fmtDist(st.dist) : fmtSec(st.time);
+    const len = st.lap ? '（予定の距離まで、ゆっくり）' : st.dist != null ? fmtDist(st.dist) : fmtSec(st.time);
     return { text: `${st.label} ${len}${st.note ? `（${st.note}）` : ''}`, pace: st.zone ? zones?.[st.zone] ?? null : null };
   };
   return BUILDERS[key](km).map((st) => (st.repeat
     ? { text: `${st.repeat}回くり返し: ${st.steps.map((x) => one(x).text).join(' → ')}`, pace: st.steps[0].zone ? zones?.[st.steps[0].zone] ?? null : null }
     : one(st)));
+}
+
+// ---------------- 音声ガイド用のタイムライン ----------------
+
+const mid = (r) => (r ? (r[0] + r[1]) / 2 : null);
+
+/**
+ * 練習の流れを、音声ガイドで再生する区間の並びにする（GPS は使わず、距離は目安ペースで時間に換算）。
+ * - 距離の区間: その区間のペース帯の真ん中で走ったときの時間（ペース帯がないジョグはリカバリーペース）
+ * - 時間の区間: そのまま
+ * - 終わりが決まっていない区間（クールダウン・タイムトライアルの全力区間）: open（経過時間を数え、「次へ」で終了）
+ * @returns {null | Array<{ kind: 'run'|'open', sec: number|null, title: string, sub: string, pace: [number,number]|null, distKm: number|null, hard: boolean }>}
+ */
+export function runTimeline(session, raceDate, zones) {
+  const key = workoutKeyFor(session, raceDate);
+  if (!key) return null;
+  const km = effectiveSession(session).distanceKm || 0;
+  const out = [];
+  const add = (st, sub) => {
+    const pace = st.zone ? zones?.[st.zone] ?? null : null;
+    const jogPace = zones?.recovery ?? zones?.easy ?? null;
+    if (st.lap || (st.dist != null && !st.zone && /全力/.test(st.label))) {
+      out.push({ kind: 'open', sec: null, title: st.label, sub, pace, distKm: st.dist ?? null, hard: /全力/.test(st.label), note: st.note ?? '' });
+      return;
+    }
+    const sec = st.time ?? Math.round(st.dist * (mid(pace) ?? mid(jogPace) ?? 420));
+    out.push({ kind: 'run', sec, title: st.label, sub, pace, distKm: st.dist ?? null, hard: ['interval', 'threshold', 'race'].includes(st.zone) || /流し|速く/.test(st.label), note: st.note ?? '' });
+  };
+  for (const st of BUILDERS[key](km)) {
+    if (st.repeat) {
+      for (let r = 1; r <= st.repeat; r++) for (const x of st.steps) add(x, `${r}/${st.repeat}本目`);
+    } else add(st, '');
+  }
+  return out;
 }

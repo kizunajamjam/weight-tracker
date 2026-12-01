@@ -14,6 +14,7 @@ import { STRENGTH_MENUS } from '../core/strengthPlan.js';
 import { stepsHtml, strengthPlanHtml } from './planExtras.js';
 import { openExerciseGuide } from './exerciseGuide.js';
 import { startStrengthGuide } from './workoutPlayer.js';
+import { openRunGuide } from './runGuide.js';
 import { paceRangeFor } from '../core/fitness.js';
 import { openCheckinForm, recoverySummary, garminDailyLine, openStrengthForm, strengthLine, openQuickAdd, guessSlot } from './careForms.js';
 import { setTrainingTab } from './training.js';
@@ -124,6 +125,7 @@ function trainingCard(vm) {
         ${paceRangeFor(e, vm.tz) ? `<span class="small muted" style="margin-left:8px">${paceText(paceRangeFor(e, vm.tz))}</span>` : ''}</div>
       ${e.detail ? `<div class="small mt4">${esc(e.detail)}</div>` : ''}
       ${stepsHtml(vm.workout)}
+      ${vm.workout && training.status === 'planned' ? '<button class="btn btn-sm btn-ghost btn-block mt8" data-act="run-guide">🔊 音声ガイドで走る</button>' : ''}
       ${s.optional ? '<div class="xsmall muted mt4">任意の練習です。疲れていれば休みましょう。</div>' : ''}`;
   }
   let adj = '';
@@ -183,6 +185,7 @@ function bind(root, ctx, vm) {
     else if (act === 'open-stretch') openStretchSheet(ctx, vm.today);
     else if (act === 'record-strength') openStrengthForm(ctx, {});
     else if (act === 'exercise-how') openExerciseGuide(e.target.closest('[data-act]').dataset.ex);
+    else if (act === 'run-guide') openRunGuide(s, vm.race.date, vm.tz.zones, { onRecord: () => openRunForm(ctx, { session: s }) });
     else if (act === 'strength-guide') startStrengthGuide(ctx, e.target.closest('[data-act]').dataset.menu, vm.today);
     else if (act === 'strength-done' || act === 'strength-edit') {
       const menu = STRENGTH_MENUS[e.target.closest('[data-act]').dataset.menu];

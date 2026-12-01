@@ -12,6 +12,7 @@ import { weekStrengthPlan, STRENGTH_MENUS } from '../core/strengthPlan.js';
 import { stepsHtml, strengthPlanHtml } from './planExtras.js';
 import { openExerciseGuide } from './exerciseGuide.js';
 import { startStrengthGuide } from './workoutPlayer.js';
+import { openRunGuide } from './runGuide.js';
 import { addDays, diffDays, weekStart, formatShort, formatMD, dowJa, dayOfWeek, monthStart, daysInMonth, addMonths } from '../core/date.js';
 
 const ui = { view: 'week', anchor: null, month: null, tz: null, soccerMsg: null, raceDate: null };
@@ -123,6 +124,7 @@ function sessionAction(ctx, act, session, date) {
   else if (act === 'edit') openSessionForm(ctx, { session });
   else if (act === 'add') openSessionForm(ctx, { date });
   else if (act === 'done') { ctx.repo.markSessionDone(session.id); toast('完了にしました'); }
+  else if (act === 'run-guide') openRunGuide(session, ui.raceDate, ui.tz?.zones, { onRecord: () => openRunForm(ctx, { session }) });
   else if (act === 'clear') ctx.repo.clearSessionStatus(session.id);
   else if (act === 'revert') ctx.repo.revertAdjustment(session.id);
 }
@@ -195,6 +197,7 @@ function sessionBlock(s, dayRuns, date, today) {
     ${(() => { const pr = paceRangeFor(e, ui.tz); return pr ? `<div class="xsmall muted">${fmtPace(pr[0])}〜${fmtPace(pr[1])}/km</div>` : ''; })()}
     ${e.detail ? `<div class="xsmall">${esc(e.detail)}</div>` : ''}
     ${st === 'planned' || st === 'missed' ? stepsHtml(workoutSteps(s, ui.raceDate, ui.tz?.zones), { open: date === today }) : ''}
+    ${date === today && st === 'planned' && workoutSteps(s, ui.raceDate, ui.tz?.zones) ? `<button class="btn btn-sm btn-ghost mt4" data-act="run-guide" data-id="${s.id}">🔊 音声ガイドで走る</button>` : ''}
     ${s.scaledFrom ? `<div class="xsmall muted">今週の実績に合わせて ${s.scaledFrom}km → ${e.distanceKm}km</div>` : ''}
     ${s.moved ? `<div class="xsmall muted">⚽ サッカーのため ${esc(formatMD(s.moved.from))} から${s.moved.eased ? '変更' : '移動'}</div>` : ''}
     ${s.adjustment?.applied ? `<div class="xsmall muted">体調に合わせて調整（元: ${esc(s.title)} ${s.distanceKm}km） <button class="link" data-act="revert" data-id="${s.id}">戻す</button></div>` : ''}

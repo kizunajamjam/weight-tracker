@@ -92,6 +92,24 @@ await page.waitForSelector('.wplayer >> text=お疲れさまでした');
 await page.click('.wplayer .btn[data-wp="close"]');
 await page.waitForSelector('.wplayer', { state: 'detached' });
 
+// ランの音声ガイド（今日のジョグ＋流し: ジョグ → 流し5本）
+await page.click('#ct-home [data-act="run-guide"]');
+await page.click('.wplayer [data-rg="start"]');
+await page.waitForSelector('.wplayer [data-rg-title]:has-text("ジョグ")');
+await page.click('.wplayer [data-rg="skip"]');
+await page.waitForSelector('.wplayer [data-rg-sub]:has-text("1/5本目")');
+await page.click('.wplayer [data-rg="lock"]');
+await page.waitForSelector('.wplayer [data-rg="skip"]', { state: 'hidden' }); // ロック中はボタンが消える
+await page.click('.wplayer [data-rg="unlock"]', { delay: 1000 }); // 長押しで解除
+await page.waitForSelector('.wplayer [data-rg="skip"]:visible');
+await page.waitForSelector('.wplayer [data-rg="unlock"]', { state: 'hidden' });
+await page.waitForTimeout(300);
+await shot('01d-run-guide');
+for (let i = 0; i < 20 && !(await page.$('.wplayer [data-rg="record"]')); i++) await page.click('.wplayer [data-rg="skip"]');
+await page.waitForSelector('.wplayer >> text=お疲れさまでした');
+await page.click('.wplayer .btn[data-rg="close"]');
+await page.waitForSelector('.wplayer', { state: 'detached' });
+
 // 2) 朝のチェックイン（体重 + 体調）→ 体重は既存の records と「入力」タブの一覧に反映
 await page.fill('[data-form="quick-weight"] [name="weight"]', '999');
 await page.click('[data-form="quick-weight"] button[type="submit"]');

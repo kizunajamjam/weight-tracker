@@ -9,9 +9,14 @@ import { buildTimeline, timelineSec, repPosition } from '../core/workoutSession.
 import { STRENGTH_MENUS } from '../core/strengthPlan.js';
 
 let audio = null;
+
+/** タップの中で呼んで、音を出せるようにする（iPhone はユーザー操作が必要） */
+export function unlockAudio() {
+  try { audio ??= new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); } catch { audio = null; }
+}
 const FREQ = { down: 440, up: 880, hold: 660, tick: 1000, go: 1320, end: 523 };
 
-function beep(kind = 'tick', ms = 120) {
+export function beep(kind = 'tick', ms = 120) {
   if (!audio) return;
   try {
     const o = audio.createOscillator();
@@ -27,7 +32,7 @@ function beep(kind = 'tick', ms = 120) {
   } catch { /* 音が出せなくても続行 */ }
 }
 
-function say(text, opts) {
+export function say(text, opts) {
   if (!opts.voice || !('speechSynthesis' in window)) return;
   try {
     speechSynthesis.cancel();
@@ -198,7 +203,7 @@ export function openWorkoutPlayer(menu, { onFinish } = {}) {
       if (timer && !confirm('ガイドを終了しますか？')) return;
       close();
     } else if (act === 'start') {
-      try { audio ??= new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); } catch { audio = null; }
+      unlockAudio();
       say('はじめます', opts); // タップの中で一度鳴らして、読み上げを有効にする
       steps = buildTimeline(menu, { maxSets: opts.maxSets });
       renderPlaying();

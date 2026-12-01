@@ -35,3 +35,17 @@ test('大会当日のペース配分', () => {
   assert.match(d, /10km 42:40/);
   assert.match(d, /ゴール 1:30:00/);
 });
+
+test('ランの音声ガイド: 距離は目安ペースの時間に。全力・クールダウンは終わり自由。くり返しは本数つき', async () => {
+  const { runTimeline } = await import('../js/core/workout.js');
+  const int = runTimeline(on('2026-12-29'), RACE, z);
+  assert.equal(int[0].title, 'ウォームアップ');
+  assert.equal(int[1].sub, '1/5本目');
+  assert.equal(int[1].sec, Math.round((z.interval[0] + z.interval[1]) / 2), '1km をインターバルペースの真ん中で');
+  assert.ok(int[1].hard);
+  assert.equal(int.at(-1).kind, 'open', 'クールダウンは終わり自由');
+  const tt = runTimeline(on('2026-12-08'), RACE, z);
+  assert.equal(tt[1].kind, 'open');
+  assert.ok(tt[1].hard);
+  assert.equal(runTimeline(on('2026-12-09'), RACE, z), null, '普通のジョグはなし');
+});
