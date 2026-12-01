@@ -24,7 +24,7 @@ export function beep(kind = 'tick', ms = 120) {
     o.frequency.value = FREQ[kind] ?? 880;
     o.type = 'sine';
     g.gain.setValueAtTime(0.0001, audio.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.4, audio.currentTime + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.25, audio.currentTime + 0.01); // 声より少し小さく
     g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + ms / 1000);
     o.connect(g).connect(audio.destination);
     o.start();
@@ -32,17 +32,89 @@ export function beep(kind = 'tick', ms = 120) {
   } catch { /* 音が出せなくても続行 */ }
 }
 
-export function say(text, opts) {
-  if (!opts.voice || !('speechSynthesis' in window)) return;
+// ---------- 読み上げ ----------
+// 聞き取りやすさのため: 高品質の日本語の声を選ぶ / 速さを選べる / 括弧書きや記号は読まない /
+// 回数のカウントは前の案内を途中で切らない（話している最中なら読まない）
+
+export const VOICE_RATES = Object.freeze([
+  { key: 'slow', rate: 0.85, label: 'ゆっくり' },
+  { key: 'normal', rate: 1.0, label: 'ふつう' },
+  { key: 'fast', rate: 1.15, label: 'はやめ' },
+]);
+const PREF_KEY = 'wt-voice';
+
+/** 端末ごとの声の設定（速さ・声のオン/オフ） */
+export function voicePrefs() {
+  try { return { voice: true, rate: 'normal', ...JSON.parse(localStorage.getItem(PREF_KEY) || '{}') }; } catch { return { voice: true, rate: 'normal' }; }
+}
+export function saveVoicePrefs(p) {
+  try { localStorage.setItem(PREF_KEY, JSON.stringify({ voice: p.voice, rate: p.rate })); } catch { /* 保存できなくても続行 */ }
+}
+
+let jaVoice = null;
+function pickVoice() {
   try {
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ja-JP';
-    u.rate = 1.1;
-    const v = speechSynthesis.getVoices().find((x) => x.lang?.startsWith('ja'));
-    if (v) u.voice = v;
-    speechSynthesis.speak(u);
-  } catch { /* 読み上げできなくても続行 */ }
+    const vs = speechSynthesis.getVoices().filter((v) => v.lang?.replace('_', '-').startsWith('ja'));
+    const score = (v) => (/premium|enhanced|拡張|高品質/i.test(v.name) ? 4 : 0) + (/o-ren|kyoko|otoya|hattori|nanami|haruka/i.test(v.name) ? 2 : 0) + (v.localService ? 1 : 0);
+    jaVoice = vs.sort((a, b) => score(b) - score(a))[0] ?? null;
+  } catch { jaVoice = null; }
+}
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  pickVoice();
+  try { speechSynthesis.addEventListener('voiceschanged', pickVoice); } catch { /* 古いブラウザ */ }
+}
+
+/** 読み上げ用に整える（括弧の中・記号を読まない。「1/5本目」→「1本目」） */
+export function speechText(text) {
+  return String(text)
+    .replace(/[（(][^）)]*[）)]/g, '')
+    .replace(/(\d+)\/\d+本目/g, '$1本目')
+    .replace(/(\d+)\/\d+セット/g, '$1セット目')
+    .replace(/(\d+(?:\.\d+)?)km/g, '$1キロ')
+    .replace(/(\d+)m(?![a-z])/g, '$1メートル')
+    .replace(/[・/]/g, '、')
+    .trim();
+}
+
+/**
+ * 読み上げる
+ * @param {string} text
+ * @param {{ voice: boolean, rate?: string }} opts
+ * @param {{ low?: boolean, delayMs?: number }} [o] low: 話している最中なら読まない（回数のカウントなど）
+ */
+export function say(text, opts, { low = false, delayMs = 0 } = {}) {
+  if (!opts.voice || !('speechSynthesis' in window)) return;
+  const run = () => {
+    try {
+      if (low && (speechSynthesis.speaking || speechSynthesis.pending)) return;
+      if (!low) speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(speechText(text));
+      u.lang = 'ja-JP';
+      u.rate = VOICE_RATES.find((r) => r.key === opts.rate)?.rate ?? 1.0;
+      u.volume = 1;
+      if (!jaVoice) pickVoice();
+      if (jaVoice) u.voice = jaVoice;
+      speechSynthesis.speak(u);
+    } catch { /* 読み上げできなくても続行 */ }
+  };
+  if (delayMs) setTimeout(run, delayMs); else run();
+}
+
+/** 声の設定（開始画面に出す） */
+export function voiceOptionsHtml(opts) {
+  return `<label class="row small mt8"><input type="checkbox" data-voice-opt="voice" ${opts.voice ? 'checked' : ''} style="width:auto"> 声で案内する（オフならビープ音だけ）</label>
+    <div class="row wrap small mt4"><span>話す速さ</span>${VOICE_RATES.map((r) => `<button type="button" class="chip-btn ${opts.rate === r.key ? 'on' : ''}" data-voice-rate="${r.key}">${r.label}</button>`).join('')}
+      <button type="button" class="chip-btn" data-voice-test>🔈 声のテスト</button></div>`;
+}
+
+/** 声の設定の操作。扱ったら true */
+export function handleVoiceOption(e, opts, rerender) {
+  const v = e.target.closest('[data-voice-opt]');
+  if (v) { opts.voice = v.checked; saveVoicePrefs(opts); return true; }
+  const r = e.target.closest('[data-voice-rate]');
+  if (r) { opts.rate = r.dataset.voiceRate; saveVoicePrefs(opts); unlockAudio(); say('ブルガリアンスクワット、右脚、8回', opts); rerender(); return true; }
+  if (e.target.closest('[data-voice-test]')) { unlockAudio(); beep('down', 150); say('ブルガリアンスクワット、右脚、8回。下ろす2秒、上げる1秒', { ...opts, voice: true }, { delayMs: 200 }); return true; }
+  return false;
 }
 
 const fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
@@ -57,7 +129,7 @@ export function openWorkoutPlayer(menu, { onFinish } = {}) {
   ov.className = 'sheet-overlay ct wplayer-overlay';
   const maxSetsOf = Math.max(...menu.items.map((it) => it.sets));
   // サーキットは最初からインターバル形式（40秒運動・20秒休憩）
-  const opts = { voice: true, maxSets: null, interval: menu.format === 'circuit' ? '40-20' : null };
+  const opts = { ...voicePrefs(), maxSets: null, interval: menu.format === 'circuit' ? '40-20' : null };
   const tl = () => buildTimeline(menu, { maxSets: opts.maxSets, interval: INTERVAL_PRESETS.find((p) => p.key === opts.interval) ?? null });
   ov.innerHTML = `<div class="sheet wplayer" role="dialog" aria-modal="true" aria-label="${esc(menu.title)}">
     <div class="sheet-head"><h2>${esc(menu.title)}</h2><button class="icon-btn" data-wp="close" aria-label="閉じる">✕</button></div>
@@ -95,7 +167,7 @@ export function openWorkoutPlayer(menu, { onFinish } = {}) {
         <li>回数は声で数えます。休憩の残り3秒でピッ・ピッ・ピッ</li>
         <li>マナーモードだと音が出ないことがあります。音量も確認してください</li>
       </ul>
-      <label class="row small mt8"><input type="checkbox" data-wp-opt="voice" ${opts.voice ? 'checked' : ''} style="width:auto"> 声で案内する（オフならビープ音だけ）</label>
+      ${voiceOptionsHtml(opts)}
       ${maxSetsOf > 2 ? `<label class="row small mt4"><input type="checkbox" data-wp-opt="less" ${opts.maxSets ? 'checked' : ''} style="width:auto"> 今日は2セット（2周）にする</label>` : ''}
       <div class="field mt8"><span class="lbl">進め方</span>
         <div class="seg seg-col">
@@ -134,7 +206,7 @@ export function openWorkoutPlayer(menu, { onFinish } = {}) {
     const st = steps[idx];
     if (st.kind === 'prep') say(st.say, opts);
     else if (st.kind === 'rest') say(st.say, opts);
-    else if (st.kind === 'hold') { beep('go', 250); say('スタート', opts); }
+    else if (st.kind === 'hold') { beep('go', 250); say('スタート', opts, { delayMs: 150 }); }
   };
 
   const tick = () => {
@@ -157,8 +229,8 @@ export function openWorkoutPlayer(menu, { onFinish } = {}) {
       el('big').innerHTML = `${pos.rep}<span class="wp-of">/${st.reps}回</span>`;
       if (pos.rep !== last.rep || pos.phase !== last.phase) {
         beep(pos.tone, pos.phase === 0 ? 160 : 110);
-        if (pos.phase === 0) say(String(pos.rep), opts);
-        else if (pos.rep === 1) say(pos.label, opts); // 1回目だけ動きも声で
+        // 回数だけを読む（動きはビープ音の高さで。前の案内は途中で切らない）
+        if (pos.phase === 0) say(String(pos.rep), opts, { low: pos.rep > 1, delayMs: 120 });
       }
       last = { ...last, rep: pos.rep, phase: pos.phase };
     } else {
@@ -167,8 +239,8 @@ export function openWorkoutPlayer(menu, { onFinish } = {}) {
       el('big').textContent = st.kind === 'rest' || st.kind === 'hold' ? fmt(secLeft) : String(secLeft);
       if (secLeft !== last.sec) {
         if (secLeft <= 3) beep(secLeft === 1 && st.kind !== 'hold' ? 'go' : 'tick', secLeft === 1 ? 200 : 100);
-        if (st.kind === 'hold' && secLeft === 10 && st.sec > 15) say('あと10秒', opts);
-        if (st.kind === 'rest' && secLeft === 10) say('あと10秒', opts);
+        if (st.kind === 'hold' && secLeft === 10 && st.sec > 15) say('あと10秒', opts, { low: true });
+        if (st.kind === 'rest' && secLeft === 10 && st.sec > 15) say('あと10秒', opts, { low: true });
       }
       last.sec = secLeft;
     }
@@ -199,9 +271,9 @@ export function openWorkoutPlayer(menu, { onFinish } = {}) {
   };
 
   ov.addEventListener('click', (e) => {
+    if (handleVoiceOption(e, opts, renderStart)) return;
     const optEl = e.target.closest('[data-wp-opt]');
     if (optEl) {
-      if (optEl.dataset.wpOpt === 'voice') opts.voice = optEl.checked;
       if (optEl.dataset.wpOpt === 'less') { opts.maxSets = optEl.checked ? 2 : null; renderStart(); }
       return;
     }

@@ -49,3 +49,19 @@ test('ランの音声ガイド: 距離は目安ペースの時間に。全力・
   assert.ok(tt[1].hard);
   assert.equal(runTimeline(on('2026-12-09'), RACE, z), null, '普通のジョグはなし');
 });
+
+test('読み上げる文章: 括弧の中・記号を読まず、本数やセットは自然な言い方に', async () => {
+  const { speechText } = await import('../js/ui/workoutPlayer.js');
+  assert.equal(speechText('1/5本目、速く、1km'), '1本目、速く、1キロ');
+  assert.equal(speechText('斜め懸垂（インバーテッドロウ）、10回'), '斜め懸垂、10回');
+  assert.equal(speechText('2/3セット・左脚'), '2セット目、左脚');
+  assert.equal(speechText('ジョグ 400m'), 'ジョグ 400メートル');
+});
+
+test('筋トレの準備の案内: 最初のセットだけテンポも言う', async () => {
+  const { STRENGTH_MENUS } = await import('../js/core/strengthPlan.js');
+  const { buildTimeline } = await import('../js/core/workoutSession.js');
+  const t = buildTimeline(STRENGTH_MENUS.baseA);
+  assert.match(t[0].say, /下ろす2秒、上げる1秒/);
+  assert.doesNotMatch(t[2].say, /下ろす/, '左脚の準備では言わない');
+});

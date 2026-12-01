@@ -61,7 +61,9 @@ export function buildTimeline(menu, { maxSets = null, interval = null } = {}) {
   const prep = (it, setLabel, side, sec = 5) => {
     const name = EXERCISE_BY_ID[it.exerciseId]?.name ?? it.name;
     const sl = sideLabel(it, side);
-    return { kind: 'prep', sec, title: name, sub: [setLabel, sl].filter(Boolean).join('・'), say: `${name}${sl ? `、${sl}` : ''}、${it.reps}${unit(it)}`, exerciseId: it.exerciseId };
+    // 最初のセットだけ、動きのテンポも言う（例: 下ろす2秒、上げる1秒）
+    const tempo = sec >= 8 && it.unit !== 'sec' ? `。${(TEMPO[it.exerciseId] ?? DEFAULT_TEMPO).map(([l, s]) => `${l}${s}秒`).join('、')}` : '';
+    return { kind: 'prep', sec, title: name, sub: [setLabel, sl].filter(Boolean).join('・'), say: `${name}${sl ? `、${sl}` : ''}、${it.reps}${unit(it)}${tempo}`, exerciseId: it.exerciseId };
   };
   const sidesOf = (it) => (UNILATERAL.has(it.exerciseId) ? SIDES : [null]);
 
@@ -84,7 +86,7 @@ export function buildTimeline(menu, { maxSets = null, interval = null } = {}) {
     for (let s = 1; s <= it.sets; s++) {
       const setLabel = `${s}/${it.sets}セット`;
       sidesOf(it).forEach((side, k) => {
-        steps.push(prep(it, setLabel, side, s === 1 && k === 0 ? 8 : 5));
+        steps.push(prep(it, setLabel, side, s === 1 && k === 0 ? 10 : 5));
         steps.push(work(it, setLabel, side));
       });
       const last = s === it.sets;

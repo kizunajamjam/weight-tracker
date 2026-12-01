@@ -5,7 +5,7 @@
 // 画面は消さない（Wake Lock）。ポケットでの誤タップを防ぐロック付き。
 
 import { esc } from './dom.js';
-import { beep, say, unlockAudio } from './workoutPlayer.js';
+import { beep, say, unlockAudio, voicePrefs, voiceOptionsHtml, handleVoiceOption } from './workoutPlayer.js';
 import { runTimeline } from '../core/workout.js';
 import { fmtPace } from '../core/running.js';
 import { effectiveSession } from '../core/plan.js';
@@ -32,7 +32,7 @@ export function openRunGuide(session, raceDate, zones, { onRecord } = {}) {
   const steps = runTimeline(session, raceDate, zones);
   if (!steps?.length) return;
   const e = effectiveSession(session);
-  const opts = { voice: true };
+  const opts = voicePrefs();
   const ov = document.createElement('div');
   ov.className = 'sheet-overlay ct wplayer-overlay';
   ov.innerHTML = `<div class="sheet wplayer" role="dialog" aria-modal="true" aria-label="${esc(e.title)}">
@@ -71,7 +71,7 @@ export function openRunGuide(session, raceDate, zones, { onRecord } = {}) {
       <li>画面はつけたままにします（腕に付けるか手に持って）。「🔒」でボタンをロックできます</li>
       <li>マナーモードだと音が出ないことがあります。イヤホン推奨</li>
     </ul>
-    <label class="row small mt8"><input type="checkbox" data-rg-opt="voice" checked style="width:auto"> 声で案内する（オフならビープ音だけ）</label>
+    <div data-rg-voice>${voiceOptionsHtml(opts)}</div>
     <div class="xsmall muted mt8">決まった時間の区間の合計 約${Math.round(total / 60)}分${steps.some((s) => s.kind === 'open') ? '＋終わりが自由な区間' : ''}</div>
     <button class="btn btn-primary btn-block mt12" data-rg="start">▶ スタート</button>`;
 
@@ -142,9 +142,9 @@ export function openRunGuide(session, raceDate, zones, { onRecord } = {}) {
     el('bar').style.width = `${Math.min(100, (elapsed / st.sec) * 100)}%`;
     if (secLeft !== lastSec) {
       if (secLeft <= 3) beep(secLeft === 1 ? 'go' : 'tick', secLeft === 1 ? 220 : 100);
-      else if (secLeft === 10 && st.sec >= 30) say('あと10秒', opts);
-      else if (secLeft === 30 && st.sec >= 120) say('あと30秒', opts);
-      else if (st.sec >= 480 && secLeft % 300 === 0 && secLeft < st.sec - 5) say(`残り${secLeft / 60}分`, opts);
+      else if (secLeft === 10 && st.sec >= 30) say('あと10秒', opts, { low: true });
+      else if (secLeft === 30 && st.sec >= 120) say('あと30秒', opts, { low: true });
+      else if (st.sec >= 480 && secLeft % 300 === 0 && secLeft < st.sec - 5) say(`残り${secLeft / 60}分`, opts, { low: true });
     }
     lastSec = secLeft;
   };
@@ -175,8 +175,7 @@ export function openRunGuide(session, raceDate, zones, { onRecord } = {}) {
   ['pointerup', 'pointerleave', 'pointercancel'].forEach((t) => ov.addEventListener(t, () => clearTimeout(pressTimer)));
 
   ov.addEventListener('click', (ev) => {
-    const optEl = ev.target.closest('[data-rg-opt]');
-    if (optEl) { opts.voice = optEl.checked; return; }
+    if (handleVoiceOption(ev, opts, () => { const v = body.querySelector('[data-rg-voice]'); if (v) v.innerHTML = voiceOptionsHtml(opts); })) return;
     const act = ev.target.closest('[data-rg]')?.dataset.rg;
     if (!act || (locked && act !== 'unlock')) return;
     if (act === 'close') {

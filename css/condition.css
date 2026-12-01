@@ -259,3 +259,4 @@ details.guide-item .guide-text { margin-top: 8px; }
 .ct .wp-bar > div { height: 100%; background: var(--accent, #ff7a1a); width: 0; }
 .ct .seg.seg-col { flex-direction: column; }
 .ct .seg.seg-col button { text-align: left; width: 100%; }
+.ct .chip-btn.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
