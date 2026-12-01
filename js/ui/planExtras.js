@@ -5,14 +5,14 @@ import { exerciseLink } from './exerciseGuide.js';
 import { FORMATS } from '../core/strengthPlan.js';
 import { UNILATERAL } from '../core/strength.js';
 
-const pace = (p) => (p ? ` <span class="muted">${fmtPace(p[0])}〜${fmtPace(p[1])}/km</span>` : '');
+const pace = (p, hr) => (p ? ` <span class="muted">${fmtPace(p[0])}〜${fmtPace(p[1])}/km${hr ? ` · ❤️${hr[0]}〜${hr[1]}` : ''}</span>` : '');
 
 /** 練習の流れ（番号付き） */
 export function stepsHtml(steps, { open = true } = {}) {
   if (!steps?.length) return '';
   const nums = '①②③④⑤⑥';
   return `<details class="wsteps" ${open ? 'open' : ''}><summary class="xsmall">練習の流れ</summary>
-    ${steps.map((s, i) => `<div class="xsmall wstep">${nums[i] ?? `${i + 1}.`} ${esc(s.text)}${pace(s.pace)}</div>`).join('')}</details>`;
+    ${steps.map((s, i) => `<div class="xsmall wstep">${nums[i] ?? `${i + 1}.`} ${esc(s.text)}${pace(s.pace, s.hr)}</div>`).join('')}</details>`;
 }
 
 const amount = (it, circuit) => `${circuit ? '' : `${it.sets}セット × `}${it.reps}${it.unit === 'sec' ? '秒' : '回'}${UNILATERAL.has(it.exerciseId) ? '（左右それぞれ）' : ''}`;

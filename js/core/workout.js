@@ -58,7 +58,7 @@ export function workoutKeyFor(session, raceDate) {
  * 手順を作る。zones は練習ペース帯（fitness.trainingZones の zones）
  * @returns {null | Array<{ text: string, pace: [number, number] | null }>}
  */
-export function workoutSteps(session, raceDate, zones) {
+export function workoutSteps(session, raceDate, zones, hr = null) {
   const key = workoutKeyFor(session, raceDate);
   if (!key) return null;
   const km = effectiveSession(session).distanceKm || 0;
@@ -66,10 +66,10 @@ export function workoutSteps(session, raceDate, zones) {
   const fmtDist = (d) => (d < 1 ? `${Math.round(d * 1000)}m` : `${Math.round(d * 10) / 10}km`);
   const one = (st) => {
     const len = st.lap ? '（予定の距離まで、ゆっくり）' : st.dist != null ? fmtDist(st.dist) : fmtSec(st.time);
-    return { text: `${st.label} ${len}${st.note ? `（${st.note}）` : ''}`, pace: st.zone ? zones?.[st.zone] ?? null : null };
+    return { text: `${st.label} ${len}${st.note ? `（${st.note}）` : ''}`, pace: st.zone ? zones?.[st.zone] ?? null : null, hr: st.zone ? hr?.[st.zone] ?? null : null };
   };
   return BUILDERS[key](km).map((st) => (st.repeat
-    ? { text: `${st.repeat}回くり返し: ${st.steps.map((x) => one(x).text).join(' → ')}`, pace: st.steps[0].zone ? zones?.[st.steps[0].zone] ?? null : null }
+    ? { text: `${st.repeat}回くり返し: ${st.steps.map((x) => one(x).text).join(' → ')}`, pace: st.steps[0].zone ? zones?.[st.steps[0].zone] ?? null : null, hr: st.steps[0].zone ? hr?.[st.steps[0].zone] ?? null : null }
     : one(st)));
 }
 
@@ -84,20 +84,21 @@ const mid = (r) => (r ? (r[0] + r[1]) / 2 : null);
  * - 終わりが決まっていない区間（クールダウン・タイムトライアルの全力区間）: open（経過時間を数え、「次へ」で終了）
  * @returns {null | Array<{ kind: 'run'|'open', sec: number|null, title: string, sub: string, pace: [number,number]|null, distKm: number|null, hard: boolean }>}
  */
-export function runTimeline(session, raceDate, zones) {
+export function runTimeline(session, raceDate, zones, hr = null) {
   const key = workoutKeyFor(session, raceDate);
   if (!key) return null;
   const km = effectiveSession(session).distanceKm || 0;
   const out = [];
   const add = (st, sub) => {
     const pace = st.zone ? zones?.[st.zone] ?? null : null;
+    const hrRange = st.zone ? hr?.[st.zone] ?? null : null;
     const jogPace = zones?.recovery ?? zones?.easy ?? null;
     if (st.lap || (st.dist != null && !st.zone && /全力/.test(st.label))) {
-      out.push({ kind: 'open', sec: null, title: st.label, sub, pace, distKm: st.dist ?? null, hard: /全力/.test(st.label), note: st.note ?? '' });
+      out.push({ kind: 'open', sec: null, title: st.label, sub, pace, hr: hrRange, distKm: st.dist ?? null, hard: /全力/.test(st.label), note: st.note ?? '' });
       return;
     }
     const sec = st.time ?? Math.round(st.dist * (mid(pace) ?? mid(jogPace) ?? 420));
-    out.push({ kind: 'run', sec, title: st.label, sub, pace, distKm: st.dist ?? null, hard: ['interval', 'threshold', 'race'].includes(st.zone) || /流し|速く/.test(st.label), note: st.note ?? '' });
+    out.push({ kind: 'run', sec, title: st.label, sub, pace, hr: hrRange, distKm: st.dist ?? null, hard: ['interval', 'threshold', 'race'].includes(st.zone) || /流し|速く/.test(st.label), note: st.note ?? '' });
   };
   for (const st of BUILDERS[key](km)) {
     if (st.repeat) {

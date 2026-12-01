@@ -5,7 +5,7 @@ import { openStrengthForm, strengthLine } from './careForms.js';
 import { PLAN_TYPES, SKIP_REASONS } from '../core/config.js';
 import { weekPlanSummary, sessionStatus, effectiveSession, STATUS_LABELS, phaseFor, weeksBeforeRace } from '../core/plan.js';
 import { fmtPace } from '../core/running.js';
-import { trainingZones, paceRangeFor } from '../core/fitness.js';
+import { trainingZones, paceRangeFor, hrRangeFor } from '../core/fitness.js';
 import { describeChanges } from '../core/soccer.js';
 import { workoutSteps } from '../core/workout.js';
 import { weekStrengthPlan, STRENGTH_MENUS } from '../core/strengthPlan.js';
@@ -125,7 +125,7 @@ function sessionAction(ctx, act, session, date) {
   else if (act === 'edit') openSessionForm(ctx, { session });
   else if (act === 'add') openSessionForm(ctx, { date });
   else if (act === 'done') { ctx.repo.markSessionDone(session.id); toast('完了にしました'); }
-  else if (act === 'run-guide') openRunGuide(session, ui.raceDate, ui.tz?.zones, { onRecord: () => openRunForm(ctx, { session }) });
+  else if (act === 'run-guide') openRunGuide(session, ui.raceDate, ui.tz?.zones, { hr: ui.tz?.hr, onRecord: () => openRunForm(ctx, { session }) });
   else if (act === 'clear') ctx.repo.clearSessionStatus(session.id);
   else if (act === 'revert') ctx.repo.revertAdjustment(session.id);
 }
@@ -199,9 +199,9 @@ function sessionBlock(s, dayRuns, date, today) {
       <strong class="${st === 'skipped' ? 'strike' : ''}">${esc(e.title)}</strong>
       ${e.type !== 'rest' && e.type !== 'soccer' ? `<span class="small">${e.distanceKm}km</span>` : ''}
       ${tone ? toneChip(tone, `${lbl.icon} ${lbl.label}`) : ''}</div>
-    ${(() => { const pr = paceRangeFor(e, ui.tz); return pr ? `<div class="xsmall muted">${fmtPace(pr[0])}〜${fmtPace(pr[1])}/km</div>` : ''; })()}
+    ${(() => { const pr = paceRangeFor(e, ui.tz); const hr = hrRangeFor(e, ui.tz); return pr || hr ? `<div class="xsmall muted">${pr ? `${fmtPace(pr[0])}〜${fmtPace(pr[1])}/km` : ''}${pr && hr ? ' · ' : ''}${hr ? `❤️ ${hr[0]}〜${hr[1]}拍` : ''}</div>` : ''; })()}
     ${e.detail ? `<div class="xsmall">${esc(e.detail)}</div>` : ''}
-    ${st === 'planned' || st === 'missed' ? stepsHtml(workoutSteps(s, ui.raceDate, ui.tz?.zones), { open: date === today }) : ''}
+    ${st === 'planned' || st === 'missed' ? stepsHtml(workoutSteps(s, ui.raceDate, ui.tz?.zones, ui.tz?.hr), { open: date === today }) : ''}
     ${date === today && st === 'planned' && workoutSteps(s, ui.raceDate, ui.tz?.zones) ? `<button class="btn btn-sm btn-ghost mt4" data-act="run-guide" data-id="${s.id}">🔊 音声ガイドで走る</button>` : ''}
     ${s.scaledFrom ? `<div class="xsmall muted">今週の実績に合わせて ${s.scaledFrom}km → ${e.distanceKm}km</div>` : ''}
     ${s.moved ? `<div class="xsmall muted">⚽ サッカーのため ${esc(formatMD(s.moved.from))} から${s.moved.eased ? '変更' : '移動'}</div>` : ''}

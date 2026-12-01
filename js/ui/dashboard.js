@@ -15,7 +15,7 @@ import { stepsHtml, strengthPlanHtml } from './planExtras.js';
 import { openExerciseGuide } from './exerciseGuide.js';
 import { startStrengthGuide } from './workoutPlayer.js';
 import { openRunGuide } from './runGuide.js';
-import { paceRangeFor } from '../core/fitness.js';
+import { paceRangeFor, hrRangeFor } from '../core/fitness.js';
 import { openCheckinForm, recoverySummary, garminDailyLine, openStrengthForm, strengthLine, openQuickAdd, guessSlot } from './careForms.js';
 import { setTrainingTab } from './training.js';
 import { stretchLine, openStretchSheet } from './stretch.js';
@@ -124,6 +124,7 @@ function trainingCard(vm) {
         <span class="mid">${esc(e.title)}</span>${training.status !== 'planned' ? toneChip(training.status === 'done' ? 'good' : 'muted', `${st.icon} ${st.label}`) : ''}</div>
       <div class="row mt4"><span class="big">${e.distanceKm}</span><span class="unit">km</span>
         ${paceRangeFor(e, vm.tz) ? `<span class="small muted" style="margin-left:8px">${paceText(paceRangeFor(e, vm.tz))}</span>` : ''}</div>
+      ${hrRangeFor(e, vm.tz) ? `<div class="xsmall muted">❤️ 心拍 ${hrRangeFor(e, vm.tz)[0]}〜${hrRangeFor(e, vm.tz)[1]}拍${['interval', 'threshold'].includes(e.type) ? '（心拍は遅れて上がるので、本数・区間の後半で届けばOK）' : ['easy', 'recovery', 'long'].includes(e.type) ? '（これより上がるならペースを落とす）' : ''}</div>` : ''}
       ${e.detail ? `<div class="small mt4">${esc(e.detail)}</div>` : ''}
       ${stepsHtml(vm.workout)}
       ${vm.workout && training.status === 'planned' ? '<button class="btn btn-sm btn-ghost btn-block mt8" data-act="run-guide">🔊 音声ガイドで走る</button>' : ''}
@@ -189,7 +190,7 @@ function bind(root, ctx, vm) {
     else if (act === 'open-stretch') openStretchSheet(ctx, vm.today);
     else if (act === 'record-strength') openStrengthForm(ctx, {});
     else if (act === 'exercise-how') openExerciseGuide(e.target.closest('[data-act]').dataset.ex);
-    else if (act === 'run-guide') openRunGuide(s, vm.race.date, vm.tz.zones, { onRecord: () => openRunForm(ctx, { session: s }) });
+    else if (act === 'run-guide') openRunGuide(s, vm.race.date, vm.tz.zones, { hr: vm.tz.hr, onRecord: () => openRunForm(ctx, { session: s }) });
     else if (act === 'strength-guide') startStrengthGuide(ctx, e.target.closest('[data-act]').dataset.menu, vm.today);
     else if (act === 'strength-item') {
       const el = e.target.closest('[data-act]');

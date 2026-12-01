@@ -324,7 +324,8 @@ await page.evaluate(() => {
   const data = { version: 1, activities: [
     { id: '555', date: '2026-12-03', startTimeLocal: '2026-12-03 06:05:00', typeKey: 'running', name: '朝ラン', distanceKm: 7.02, durationSec: 2350, movingSec: 2340, avgHr: 148, maxHr: 165, aerobicTE: 2.8 },
     { id: '556', date: '2026-12-03', startTimeLocal: '2026-12-03 18:00:00', typeKey: 'cycling', name: 'サイクリング', distanceKm: 20, durationSec: 3600 },
-  ], daily: { '2026-12-03': { sleepHours: 6.8, sleepScore: 78, hrv: 61, restingHr: 47, bodyBatteryHigh: 82 } } };
+    { id: '557', date: '2026-11-29', startTimeLocal: '2026-11-29 09:30:00', typeKey: 'soccer', name: 'サッカー', durationSec: 5400, avgHr: 150, maxHr: 186 },
+  ], daily: { '2026-12-01': { restingHr: 49 }, '2026-12-02': { restingHr: 48 }, '2026-12-03': { sleepHours: 6.8, sleepScore: 78, hrv: 61, restingHr: 47, bodyBatteryHigh: 82 } } };
   window.__fakeEmitRemote({ garminData: JSON.stringify(data), garminSyncedAt: '2026-12-03T00:30:00.000Z', garminError: null });
 });
 await page.waitForFunction(() => window.__conditionRepo.state.runs.some((r) => r.externalId === 'garmin:555'));
@@ -334,6 +335,8 @@ await page.waitForSelector('#ct-runs .garmin-mark');
 await nav('settings');
 await page.waitForSelector('#ct-settings >> text=Garmin 連携');
 await page.waitForSelector('#ct-settings >> text=同期中');
+await page.waitForSelector('#ct-settings >> text=最大心拍 186'); // 心拍の目安（Garmin の最高心拍と安静時心拍から）
+await page.waitForSelector('#ct-settings th:has-text("心拍")');
 await page.waitForSelector('#ct-settings [data-uid]');
 assert.equal(await page.inputValue('#ct-settings [data-uid]'), 'u1');
 await page.locator('#ct-settings >> text=Garmin 連携').scrollIntoViewIfNeeded();

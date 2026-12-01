@@ -94,7 +94,7 @@ export function buildDashboard(state, today) {
     garminToday: state.garmin?.data?.daily?.[today] ?? null,
     steps: stepsSummary(state, today),
     tz,
-    workout: training.session ? workoutSteps(training.session, s.race.date, tz.zones) : null,
+    workout: training.session ? workoutSteps(training.session, s.race.date, tz.zones, tz.hr) : null,
     tooHard: recentTooHard(state.runs, { garminActivities: state.garmin?.data?.activities ?? [], tz, today }),
   };
 }

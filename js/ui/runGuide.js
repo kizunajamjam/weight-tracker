@@ -28,8 +28,8 @@ export function hasRunGuide(session, raceDate, zones) {
  * @param {object} zones 今週の練習ペース帯
  * @param {{ onRecord?: () => void }} [hooks]
  */
-export function openRunGuide(session, raceDate, zones, { onRecord } = {}) {
-  const steps = runTimeline(session, raceDate, zones);
+export function openRunGuide(session, raceDate, zones, { onRecord, hr = null } = {}) {
+  const steps = runTimeline(session, raceDate, zones, hr);
   if (!steps?.length) return;
   const e = effectiveSession(session);
   const opts = voicePrefs();
@@ -133,7 +133,7 @@ export function openRunGuide(session, raceDate, zones, { onRecord } = {}) {
     const elapsed = (now - segStart) / 1000;
     el('sub').textContent = `${st.sub || ''}　区間 ${idx + 1}/${steps.length}`;
     el('title').textContent = st.title;
-    el('pace').textContent = st.pace ? `${fmtPace(st.pace[0])}〜${fmtPace(st.pace[1])}/km` : st.kind === 'open' && st.hard ? '全力' : '';
+    el('pace').textContent = `${st.pace ? `${fmtPace(st.pace[0])}〜${fmtPace(st.pace[1])}/km` : st.kind === 'open' && st.hard ? '全力' : ''}${st.hr ? `　❤️${st.hr[0]}〜${st.hr[1]}` : ''}`;
     el('pace').dataset.tone = st.hard ? 'up' : 'down';
     el('total').textContent = `経過 ${mmss((now - runStart) / 1000)}`;
     const nxt = steps[idx + 1];

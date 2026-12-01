@@ -60,16 +60,19 @@ function paceCard(ctx) {
   const tz = trainingZones(ctx.repo.state, ctx.today());
   const t = ctx.repo.state.settings.training;
   const f = tz.fitness;
-  const row = (label, z) => (z ? `<tr><td>${label}</td><td>${fmtPace(z[0])}〜${fmtPace(z[1])}/km</td></tr>` : '');
+  const hr = tz.hr;
+  const row = (label, z, k) => (z ? `<tr><td>${label}</td><td>${fmtPace(z[0])}〜${fmtPace(z[1])}/km</td>${hr ? `<td>${hr[k] ? `${hr[k][0]}〜${hr[k][1]}` : ''}</td>` : ''}</tr>` : '');
   return `<div class="card" data-form="pace">
     <div class="card-title">練習ペースの基準</div>
     ${f ? `<div class="small">今の実力: ハーフ換算 <strong>${fmtDuration(f.halfTimeSec)}</strong>（${fmtPace(f.racePaceSec)}/km）</div>
       <div class="xsmall muted">${esc(formatShort(f.basedOn.date))} の ${f.basedOn.distanceKm}km ${fmtDuration(f.basedOn.durationSec)}（直近8週の全力の記録 ${f.count}回のうち最高）から換算 · ${esc(formatShort(tz.asOf))} までのデータ</div>
       ${(() => { const g = realisticGoal(f, ctx.repo.state.settings.race.targetTimeSec, Math.floor(tz.daysToRace / 7)); return g ? `<div class="notice tone-ok">目標まで km あたり約${g.gapSecPerKm}秒。大会までの練習で縮む分を見込むと、<strong>${fmtDuration(g.timeSec)} 前後</strong>が現実的な目安です。目標タイムは上の「大会・目標」で変えられます。</div>` : ''; })()}`
       : '<div class="small muted">まだ全力の記録がありません。レースや5kmのタイムトライアルを種類「レース」、またはきつさ8以上で記録すると、ハーフのタイムに換算します。それまでは目標タイムからペースを計算します。</div>'}
-    <table class="tbl mt8"><tbody>
-      ${row('ジョグ', tz.zones.easy)}${row('ロング走', tz.zones.long)}${row('閾値走', tz.zones.threshold)}${row('インターバル', tz.zones.interval)}${row('大会ペース', tz.zones.race)}
+    <table class="tbl mt8">${hr ? '<thead><tr><th></th><th>ペース</th><th>心拍（拍/分）</th></tr></thead>' : ''}<tbody>
+      ${row('ジョグ', tz.zones.easy, 'easy')}${row('ロング走', tz.zones.long, 'long')}${row('閾値走', tz.zones.threshold, 'threshold')}${row('インターバル', tz.zones.interval, 'interval')}${row('大会ペース', tz.zones.race, 'race')}
     </tbody></table>
+    ${tz.hrBasis ? `<div class="xsmall muted mt4">心拍の目安は、最大心拍 ${tz.hrBasis.maxHr}（${esc(formatShort(tz.hrBasis.maxDate))} に Garmin で記録した最高値）と安静時心拍 ${tz.hrBasis.restHr} から計算（予備心拍数の割合）。実際の最大心拍はもう少し高いこともあるので、全力で走った記録が増えると正確になります。心拍は遅れて上がるので、インターバルは区間の後半で届けば十分。ジョグ・ロング走は上限を超えたらペースを落としましょう。</div>`
+      : '<div class="xsmall muted mt4">Garmin で心拍の記録（最大心拍と安静時心拍）がそろうと、心拍の目安も表示します。</div>'}
     <label class="row small mt8"><input type="checkbox" name="aggressive" ${t.progression !== 'standard' ? 'checked' : ''}> 🔥 攻めモード（調子がいい週は距離を多めに増やす）</label>
     <div class="xsmall muted">前の週を予定どおりこなし、痛み・強い疲労・睡眠不足・HRV の低下・計画より速い減量がないときだけ、週の距離を前週比 +30%（最大 +8km）まで増やします。サインがあれば +20%、痛みがあれば +10% に抑えます。次の週から反映されます。</div>
     <label class="row small mt8"><input type="checkbox" name="adaptivePace" ${t.adaptivePace !== false ? 'checked' : ''}> 実力が目標より遅いときは練習ペースを遅めにする（おすすめ）</label>

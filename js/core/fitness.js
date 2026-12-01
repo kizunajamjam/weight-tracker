@@ -10,6 +10,7 @@
 import { addDays, weekStart, diffDays } from './date.js';
 import { paceZones } from './plan.js';
 import { HALF_MARATHON_KM } from './config.js';
+import { hrBasis, hrZones } from './heartRate.js';
 
 const HM_M = HALF_MARATHON_KM * 1000;
 
@@ -90,12 +91,19 @@ export function trainingZones(state, today) {
   const basisPace = adaptive ? Math.max(fitness.racePaceSec, goalPace) : goalPace;
   const zones = paceZones(basisPace);
   zones.race = paceZones(goalPace).race;
+  const hrB = hrBasis(state, today);
   return {
     zones, basisPace, goalPace, fitness, adaptive, asOf,
+    hr: hrZones(hrB), hrBasis: hrB, // 心拍の目安（Garmin の最大心拍・安静時心拍から。なければ null）
     weekFrom: weekStart(today),
     gapSec: fitness ? Math.round(fitness.racePaceSec - goalPace) : null, // 正なら目標より遅い（秒/km）
     daysToRace: diffDays(today, s.race.date),
   };
+}
+
+/** セッションの心拍の目安（拍/分） */
+export function hrRangeFor(session, tz) {
+  return session ? tz?.hr?.[session.type] ?? null : null;
 }
 
 /** セッションに表示するペース帯（今週の基準に合わせる。ない種類は保存済みの値） */
