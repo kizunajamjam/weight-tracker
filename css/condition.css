@@ -277,7 +277,7 @@ html, body, * { touch-action: manipulation; }
 .ct .prog.nrange > div { position: relative; opacity: .9; }
 
 /* 音声ガイドのアニメーション */
-.ct .wp-stage { height: 104px; display: flex; align-items: center; justify-content: center; margin-top: 4px; position: relative; }
+.ct .wp-stage { height: 116px; display: flex; align-items: center; justify-content: center; margin-top: 4px; position: relative; }
 .ct .wp-stage.is-reps .tempo-track { width: 14px; height: 92px; border-radius: 7px; background: var(--progress-track, #e5e7eb); position: relative; }
 .ct .wp-stage .tempo-ball { position: absolute; left: 50%; top: 2px; width: 26px; height: 26px; margin-left: -13px; border-radius: 50%; background: var(--accent, #ff7a1a); box-shadow: 0 2px 8px rgba(0,0,0,.25); }
 .ct .wp-stage .ring { width: 104px; height: 104px; transform: rotate(-90deg); }
@@ -294,14 +294,14 @@ html, body, * { touch-action: manipulation; }
 .ct .wp-stage.paused *, .ct .wp-stage.paused { animation-play-state: paused !important; }
 .ct [data-wp-how] { color: var(--text2, #475569); min-height: 1em; }
 
-/* 棒人間 */
-.ct .wp-stage { gap: 6px; }
-.ct .wp-stage .sf { width: 126px; height: 104px; overflow: visible; }
-.ct .wp-stage .sf .sf-near { stroke: var(--text, #111); stroke-width: 3.4; stroke-linecap: round; }
-.ct .wp-stage .sf .sf-far { stroke: var(--text2, #94a3b8); stroke-width: 3.4; stroke-linecap: round; opacity: .6; }
-.ct .wp-stage .sf .sf-head { fill: var(--text, #111); }
-.ct .wp-stage .sf .sf-ground { stroke: var(--border, #e5e7eb); stroke-width: 1.5; }
-.ct .wp-stage .sf .sf-prop { fill: var(--progress-track, #e2e8f0); }
+/* 棒人間（アプリのアイコンと同じ、オレンジの背景に白い人） */
+.ct .wp-stage { gap: 8px; }
+.ct .wp-stage .sf { width: 132px; height: 110px; overflow: hidden; border-radius: 22px; box-shadow: 0 4px 14px rgba(255, 90, 30, .25); }
+.ct .wp-stage .sf .sf-near, .ct .wp-stage .sf .sf-far { fill: none; stroke: #fff; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+.ct .wp-stage .sf .sf-far { opacity: .5; }
+.ct .wp-stage .sf .sf-head { fill: #fff; }
+.ct .wp-stage .sf .sf-ground { stroke: rgba(255, 255, 255, .45); stroke-width: 2; stroke-linecap: round; }
+.ct .wp-stage .sf .sf-prop { fill: rgba(255, 255, 255, .35); }
 .ct .wp-ind.small { width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; }
 .ct .wp-ind.small .ring { width: 64px; height: 64px; }
 .ct .wp-ind.small .breath { width: 64px; height: 64px; }

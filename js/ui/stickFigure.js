@@ -6,7 +6,8 @@
 //   足先 f: 真下から（90 なら前向きで床に平ら）
 // ポーズは anchor（どの関節をどこに置くか）で位置を決める。2つのポーズを補間して動かす。
 
-const L = { torso: 28, neck: 8, head: 6, upper: 13, fore: 13, thigh: 17, shin: 17, foot: 5 };
+// アイコン（Phosphor の person-simple-run）に合わせて、頭は大きめで首との間をあける
+const L = { torso: 28, neck: 12, head: 8, upper: 13, fore: 13, thigh: 17, shin: 17, foot: 5 };
 const GROUND = 90;
 const rad = (d) => (d * Math.PI) / 180;
 const limb = (p, ang, len) => [p[0] + Math.sin(rad(ang)) * len, p[1] + Math.cos(rad(ang)) * len];
@@ -47,17 +48,20 @@ export function lerpPose(a, b, k) {
 }
 
 const f1 = (v) => Math.round(v * 10) / 10;
-const line = (a, b, cls) => `<line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" class="${cls}"/>`;
+const poly = (pts, cls) => `<polyline points="${pts.map((q) => `${f1(q[0])},${f1(q[1])}`).join(' ')}" class="${cls}"/>`;
 
-/** SVG の中身（viewBox 0 0 120 100） */
+/**
+ * SVG の中身（viewBox 0 0 120 100）。アプリのアイコンと同じ、オレンジの背景に白い人。
+ * 手前の手足は白、奥の手足は少し透ける白。関節は丸くつなぐ
+ */
 export function figureSvg(p) {
   const g = layout(p);
-  const props = g.props.map((r) => `<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" rx="2" class="sf-prop"/>`).join('');
-  const far = [line(g.H, g.legs[1][0], 'sf-far'), line(g.legs[1][0], g.legs[1][1], 'sf-far'), line(g.legs[1][1], g.legs[1][2], 'sf-far'),
-    line(g.S, g.arms[1][0], 'sf-far'), line(g.arms[1][0], g.arms[1][1], 'sf-far')].join('');
-  const near = [line(g.H, g.S, 'sf-near'), line(g.H, g.legs[0][0], 'sf-near'), line(g.legs[0][0], g.legs[0][1], 'sf-near'), line(g.legs[0][1], g.legs[0][2], 'sf-near'),
-    line(g.S, g.arms[0][0], 'sf-near'), line(g.arms[0][0], g.arms[0][1], 'sf-near')].join('');
-  return `<line x1="4" y1="${GROUND + 1.5}" x2="116" y2="${GROUND + 1.5}" class="sf-ground"/>${props}${far}${near}<circle cx="${f1(g.head[0])}" cy="${f1(g.head[1])}" r="${L.head}" class="sf-head"/>`;
+  const props = g.props.map((r) => `<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" rx="2.5" class="sf-prop"/>`).join('');
+  const far = poly([g.H, ...g.legs[1]], 'sf-far') + poly([g.S, ...g.arms[1]], 'sf-far');
+  const near = poly([g.S, g.H, ...g.legs[0]], 'sf-near') + poly([g.S, ...g.arms[0]], 'sf-near');
+  return `<defs><linearGradient id="sf-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a2e"/><stop offset="1" stop-color="#ff4a1c"/></linearGradient></defs>
+    <rect x="0" y="0" width="120" height="100" rx="20" fill="url(#sf-bg)"/>
+    <line x1="8" y1="${GROUND + 3.5}" x2="112" y2="${GROUND + 3.5}" class="sf-ground"/>${props}${far}${near}<circle cx="${f1(g.head[0])}" cy="${f1(g.head[1])}" r="${L.head}" class="sf-head"/>`;
 }
 
 // ---------------- ポーズ ----------------
@@ -79,8 +83,8 @@ export const STRENGTH_POSES = {
   clamshell: { top: P(-90, [[-150, -40], [90, 90]], [[130, 50], [165, 50]], 'hip', [62, 86]), bottom: P(-90, [[-150, -40], [90, 90]], [[130, 50], [132, 52]], 'hip', [62, 86]) },
   monsterwalk: { top: P(10, [[20, 40], [-10, 20]], [[30, -5], [-20, -10]], 'ankle0', [72, GROUND]), bottom: P(10, [[20, 40], [-10, 20]], [[15, -10], [-5, -18]], 'ankle0', [66, GROUND]) },
   copenhagen: { top: P(-80, [[0, 90], [10, 90]], [[100, 90, 90], [100, 90, 90]], 'shoulder', [30, 78], [[78, 72, 30, 18]]), bottom: P(-100, [[0, 90], [10, 90]], [[95, 80, 90], [70, 60, 90]], 'shoulder', [30, 80], [[78, 72, 30, 18]]) },
-  nordic: { top: P(0, [[10, 20], [5, 15]], [[0, -90, 0], [0, -90, 0]], 'knee0', [60, 88]), bottom: P(55, [[110, 120], [105, 115]], [[-55, -90, 0], [-55, -90, 0]], 'knee0', [60, 88]) },
-  slrdl: { top: P(0, [[5, 5], [-5, -5]], [[0, 0], [-6, 10]], 'ankle0', [62, GROUND]), bottom: P(85, [[175, 180], [178, 182]], [[-6, -6], [-95, -95, -10]], 'ankle0', [62, GROUND]) },
+  nordic: { top: P(0, [[10, 20], [5, 15]], [[0, -90, 0], [0, -90, 0]], 'knee0', [44, 88]), bottom: P(55, [[110, 120], [105, 115]], [[-55, -90, 0], [-55, -90, 0]], 'knee0', [44, 88]) },
+  slrdl: { top: P(0, [[5, 5], [-5, -5]], [[0, 0], [-6, 10]], 'ankle0', [56, GROUND]), bottom: P(85, [[175, 180], [178, 182]], [[-6, -6], [-95, -95, -10]], 'ankle0', [56, GROUND]) },
   legcurl: { top: P(-112, [[60, 60], [55, 55]], [[108, 14, 90], [104, 12, 90]], 'shoulder', [24, 86]), bottom: P(-104, [[60, 60], [55, 55]], [[100, 100, 180], [98, 98, 180]], 'shoulder', [24, 86]) },
   plank: { top: P(-100, [[0, -90], [5, -90]], [[80, 80, 0], [80, 80, 0]], 'shoulder', [30, 76]) },
   sideplank: { top: P(-102, [[0, -90], [-170, -170]], [[80, 80, 90], [82, 82, 90]], 'shoulder', [32, 76]) },
