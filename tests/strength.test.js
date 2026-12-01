@@ -37,3 +37,24 @@ test('バリデーション', () => {
   assert.match(validateStrength({ date: '2026-12-01', items: [{ name: 'プランク', category: 'core', unit: 'sec', sets: 3, reps: 900 }] }).errors.items, /秒/);
   assert.ok(validateStrength({ date: '2026-12-05', items: [{ name: 'x', category: 'lower', sets: 1, reps: 1 }] }, { today: '2026-12-01' }).errors.date);
 });
+
+test('予定のメニューを種目ごとに完了にできる（1件にまとめ、メニューの順。全部外すと消える）', async () => {
+  const { Repo, memoryWeightStore } = await import('../js/data/repo.js');
+  const { MemStorage } = await import('./helpers.js').catch(() => ({ MemStorage: null }));
+  const store = MemStorage ? new MemStorage() : { m: {}, getItem(k) { return this.m[k] ?? null; }, setItem(k, v) { this.m[k] = String(v); }, removeItem(k) { delete this.m[k]; } };
+  const { STRENGTH_MENUS } = await import('../js/core/strengthPlan.js');
+  const repo = new Repo(store, () => '2026-12-01', { weightStore: memoryWeightStore([]) });
+  const m = STRENGTH_MENUS.baseA;
+  repo.setStrengthItems(m, '2026-12-01', ['hipbridge']);
+  repo.setStrengthItems(m, '2026-12-01', ['bulgarian']);
+  let rec = repo.strengthForMenu('2026-12-01', 'baseA');
+  assert.deepEqual(rec.items.map((i) => i.exerciseId), ['bulgarian', 'hipbridge'], 'メニューの順');
+  assert.equal(repo.state.strength.length, 1, '1件にまとめる');
+  repo.addStrengthFromMenu(m, '2026-12-01', 2);
+  rec = repo.strengthForMenu('2026-12-01', 'baseA');
+  assert.equal(rec.items.length, 5);
+  assert.equal(rec.items.find((i) => i.exerciseId === 'nordic').sets, 2, '残りはガイドで減らしたセット数');
+  assert.equal(rec.items.find((i) => i.exerciseId === 'bulgarian').sets, 3, '先に完了した種目はそのまま');
+  repo.setStrengthItems(m, '2026-12-01', m.items.map((i) => i.exerciseId), false);
+  assert.equal(repo.strengthForMenu('2026-12-01', 'baseA'), null, '全部外すと消える');
+});

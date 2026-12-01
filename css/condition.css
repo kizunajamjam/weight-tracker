@@ -260,3 +260,10 @@ details.guide-item .guide-text { margin-top: 8px; }
 .ct .seg.seg-col { flex-direction: column; }
 .ct .seg.seg-col button { text-align: left; width: 100%; }
 .ct .chip-btn.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+
+/* 筋トレの種目ごとの完了 */
+.ct .chk-list { list-style: none; padding-left: 0; }
+.ct .chk-item { display: flex; align-items: flex-start; gap: 8px; padding: 3px 0; }
+.ct .chk-item.is-done > span { opacity: .55; text-decoration: line-through; }
+.ct .chk { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--tone-ok-fg, #2563eb); background: transparent; color: #fff; font-weight: 800; font-size: 14px; line-height: 1; cursor: pointer; padding: 0; }
+.ct .chk.on { background: var(--good, #16a34a); border-color: var(--good, #16a34a); }

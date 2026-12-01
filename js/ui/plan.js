@@ -86,7 +86,7 @@ function onClick(e, root, ctx, today) {
     case 'mprev': ui.month = addMonths(ui.month, -1); return renderPlan(root, ctx);
     case 'mnext': ui.month = addMonths(ui.month, 1); return renderPlan(root, ctx);
     case 'day': return openDaySheet(ctx, date, today);
-    case 'strength-done': case 'strength-edit': case 'exercise-how': case 'strength-guide': return strengthAction(ctx, el, today);
+    case 'strength-done': case 'strength-edit': case 'strength-item': case 'exercise-how': case 'strength-guide': return strengthAction(ctx, el, today);
     case 'import-soccer': {
       const text = root.querySelector('[data-soccer-paste]')?.value ?? '';
       const r = ctx.repo.importSoccer(text);
@@ -110,9 +110,10 @@ function strengthAction(ctx, el, today) {
   const act = el.dataset.act;
   if (act === 'exercise-how') { openExerciseGuide(el.dataset.ex); return true; }
   if (act === 'strength-guide') { startStrengthGuide(ctx, el.dataset.menu, today); return true; }
-  if (act !== 'strength-done' && act !== 'strength-edit') return false;
+  if (act !== 'strength-done' && act !== 'strength-edit' && act !== 'strength-item') return false;
   const menu = STRENGTH_MENUS[el.dataset.menu];
   if (!menu) return true;
+  if (act === 'strength-item') { ctx.repo.setStrengthItems(menu, today, [el.dataset.ex], !el.classList.contains('on')); return true; }
   if (act === 'strength-edit') openStrengthForm(ctx, { date: today, items: menu.items, note: menu.title });
   else { ctx.repo.addStrengthFromMenu(menu, today); toast('筋トレを記録しました'); }
   return true;
@@ -170,8 +171,12 @@ function dayContent(ctx, date, today) {
   const parts = sessions.map((s) => sessionBlock(s, dayRuns, date, today));
   if (!sessions.length) parts.push('<div class="small muted">休養日</div>');
   const menu = weekStrengthPlan(planSessions, date, ctx.repo.state.settings.race.date).find((x) => x.date === date)?.menu;
-  const strengthDone = ctx.repo.state.strength.some((x) => x.date === date);
-  if (menu && !strengthDone) parts.push(date === today ? strengthPlanHtml(menu) : strengthPlanHtml(menu, { compact: true }));
+  if (menu) {
+    const rec = ctx.repo.strengthForMenu(date, menu.key);
+    // 予定のメニューの記録がなく、その日に別の筋トレを記録済みなら出さない
+    const other = !rec && ctx.repo.state.strength.some((x) => x.date === date);
+    if (!other && (!rec || rec.items.length < menu.items.length)) parts.push(strengthPlanHtml(menu, { compact: date !== today, record: rec }));
+  }
   if (dayRuns.length) parts.push(`<div class="mt4">${dayRuns.map(runLine).join('')}</div>`);
   const daySt = ctx.repo.state.strength.filter((x) => x.date === date);
   if (daySt.length) parts.push(`<div class="mt4">${daySt.map(strengthLine).join('')}</div>`);

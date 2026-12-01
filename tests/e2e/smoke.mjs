@@ -130,6 +130,17 @@ assert.equal(await page.$('.wplayer [data-wp="resume"]'), null, '最後までや
 await page.click('.wplayer [data-wp="close"]');
 await page.waitForSelector('.wplayer', { state: 'detached' });
 
+// 種目ごとの完了（チェック → 1件の記録・「1/5種目 完了」→ 外すと記録も消える）
+await page.click('#ct-home [data-act="strength-item"][data-ex="hipbridge"]');
+await page.waitForSelector('#ct-home >> text=1/5種目 完了');
+assert.deepEqual((await cond()).strength.map((x) => x.items.map((i) => i.exerciseId)), [['hipbridge']]);
+assert.equal((await cond()).strength[0].menuKey, 'baseA');
+await page.waitForTimeout(200);
+await shot('01f-strength-check');
+await page.click('#ct-home [data-act="strength-item"][data-ex="hipbridge"].on');
+await page.waitForFunction(() => !document.querySelector('#ct-home [data-act="strength-item"].on'));
+assert.equal((await cond()).strength.length, 0);
+
 // ランの音声ガイド（今日のジョグ＋流し: ジョグ → 流し5本）
 await page.click('#ct-home [data-act="run-guide"]');
 await page.click('.wplayer [data-rg="start"]');

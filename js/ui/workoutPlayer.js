@@ -136,7 +136,7 @@ const fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).pad
  * @param {object} menu STRENGTH_MENUS の1つ
  * @param {{ onFinish?: () => void }} [hooks]
  */
-export function openWorkoutPlayer(menu, { onFinish, progressKey = null } = {}) {
+export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey = null } = {}) {
   const ov = document.createElement('div');
   ov.className = 'sheet-overlay ct wplayer-overlay';
   const maxSetsOf = Math.max(...menu.items.map((it) => it.sets));
@@ -150,6 +150,8 @@ export function openWorkoutPlayer(menu, { onFinish, progressKey = null } = {}) {
   const body = ov.querySelector('[data-wp-body]');
 
   let steps = [];
+  let lastWork = {};      // 種目ごとの、最後の運動ステップの位置（abs）
+  const marked = new Set();
   let fullLen = 0;        // 最初からのステップ数（続きから再開したときの表示用）
   let idx = 0;
   let stepStart = 0;      // 現在のステップを始めた時刻（一時停止分を差し引く）
@@ -235,7 +237,7 @@ export function openWorkoutPlayer(menu, { onFinish, progressKey = null } = {}) {
     const st = steps[idx];
     const elapsed = (performance.now() - stepStart) / 1000;
     const left = st.sec - elapsed;
-    if (left <= 0) { startStep(idx + 1); return; }
+    if (left <= 0) { markIfLast(st); startStep(idx + 1); return; }
     const secLeft = Math.ceil(left);
     el('sub').textContent = `${st.sub ?? ''}　${(st.abs ?? idx) + 1}/${fullLen || steps.length}`;
     el('title').textContent = st.kind === 'rest' ? '休憩' : st.title;
@@ -267,6 +269,14 @@ export function openWorkoutPlayer(menu, { onFinish, progressKey = null } = {}) {
     }
   };
 
+  // その種目の最後の運動が終わったら、種目を完了にする（ホーム・計画のチェックが付く）
+  const markIfLast = (st) => {
+    if (!onExerciseDone || !st?.exerciseId || !(st.kind === 'reps' || st.kind === 'hold')) return;
+    if ((st.abs ?? -1) !== lastWork[st.exerciseId] || marked.has(st.exerciseId)) return;
+    marked.add(st.exerciseId);
+    try { onExerciseDone(st.exerciseId, opts.maxSets); } catch { /* 記録できなくてもガイドは続ける */ }
+  };
+
   const pause = () => {
     if (pausedAt != null) return;
     pausedAt = performance.now();
@@ -288,7 +298,7 @@ export function openWorkoutPlayer(menu, { onFinish, progressKey = null } = {}) {
     beep('end', 300); setTimeout(() => beep('go', 400), 320);
     say('お疲れさまでした', opts);
     body.innerHTML = `<div class="center mt12"><div class="wp-big">🎉</div><div class="mid">お疲れさまでした！</div></div>
-      ${onFinish ? '<button class="btn btn-primary btn-block mt12" data-wp="record">✓ 記録する</button>' : ''}
+      ${onFinish ? `<div class="xsmall muted mt8 center">${marked.size ? `${marked.size}種目を完了にしました。` : ''}飛ばした種目も含めて記録するなら↓</div><button class="btn btn-primary btn-block mt8" data-wp="record">✓ 全部完了にする</button>` : ''}
       <button class="btn btn-ghost btn-block mt8" data-wp="close">閉じる</button>`;
   };
 
@@ -318,6 +328,8 @@ export function openWorkoutPlayer(menu, { onFinish, progressKey = null } = {}) {
         steps = tl().map((s, i) => ({ ...s, abs: i }));
       }
       fullLen = tl().length;
+      lastWork = {};
+      tl().forEach((s, i) => { if (s.exerciseId && (s.kind === 'reps' || s.kind === 'hold')) lastWork[s.exerciseId] = i; });
       renderPlaying();
       requestLock();
       startStep(0);
@@ -326,6 +338,9 @@ export function openWorkoutPlayer(menu, { onFinish, progressKey = null } = {}) {
     } else if (act === 'pause') {
       if (pausedAt == null) pause(); else resume();
     } else if (act === 'skip') {
+      // 運動を半分以上やってから「次へ」なら、やったことにする
+      const cur = steps[idx];
+      if (cur && cur.sec && (performance.now() - stepStart) / 1000 >= cur.sec / 2) markIfLast(cur);
       startStep(idx + 1);
     } else if (act === 'prev') {
       // 今のステップの始め（2秒以内なら1つ前）へ
@@ -347,9 +362,7 @@ export function startStrengthGuide(ctx, menuKey, date) {
   if (!menu) return;
   openWorkoutPlayer(menu, {
     progressKey: `strength|${date}|${menuKey}`,
-    onFinish: ({ maxSets }) => {
-      const items = menu.items.map((it) => ({ ...it, sets: maxSets ? Math.min(it.sets, maxSets) : it.sets }));
-      ctx.repo.addStrengthFromMenu({ ...menu, items }, date);
-    },
+    onFinish: ({ maxSets }) => ctx.repo.addStrengthFromMenu(menu, date, maxSets),
+    onExerciseDone: (exerciseId, maxSets) => ctx.repo.setStrengthItems(menu, date, [exerciseId], true, maxSets),
   });
 }

@@ -551,9 +551,35 @@ export class Repo {
   }
 
   // ---------- 筋トレ ----------
-  /** 予定のメニューをそのまま記録 */
-  addStrengthFromMenu(menu, date) {
-    return this.addStrength({ date, items: menu.items, note: menu.title });
+  /** その日の、予定のメニューから記録した筋トレ（なければ null） */
+  strengthForMenu(date, menuKey) {
+    return this.state.strength.find((s) => s.date === date && s.menuKey === menuKey) ?? null;
+  }
+
+  /**
+   * 予定のメニューの種目を、完了にする／外す（種目ごとの完了）。
+   * その日のメニューの記録を1件にまとめ、種目はメニューの順に並べる。全部外したら記録を消す
+   * @param {object} menu STRENGTH_MENUS の1つ
+   * @param {string} date
+   * @param {string[]} exerciseIds 完了にする（done=false なら外す）種目
+   * @param {boolean} [done]
+   * @param {number|null} [maxSets] セット数の上限（音声ガイドで減らしたとき）
+   */
+  setStrengthItems(menu, date, exerciseIds, done = true, maxSets = null) {
+    const rec = this.strengthForMenu(date, menu.key);
+    const have = new Set(rec?.items.map((i) => i.exerciseId) ?? []);
+    for (const id of exerciseIds) { if (done) have.add(id); else have.delete(id); }
+    const prevSets = Object.fromEntries((rec?.items ?? []).map((i) => [i.exerciseId, i.sets]));
+    const items = menu.items.filter((it) => have.has(it.exerciseId))
+      .map((it) => ({ ...it, sets: prevSets[it.exerciseId] ?? (maxSets ? Math.min(it.sets, maxSets) : it.sets) })); // 先に完了した種目のセット数はそのまま
+    if (!items.length) { if (rec) this.deleteStrength(rec.id); return null; }
+    const input = { date, items, note: rec?.note || menu.title, menuKey: menu.key };
+    return rec ? this.updateStrength(rec.id, input) : this.addStrength(input);
+  }
+
+  /** 予定のメニューを全部完了にする */
+  addStrengthFromMenu(menu, date, maxSets = null) {
+    return this.setStrengthItems(menu, date, menu.items.map((i) => i.exerciseId), true, maxSets);
   }
 
   addStrength(input) {

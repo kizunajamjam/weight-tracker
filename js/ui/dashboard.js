@@ -28,6 +28,7 @@ export function renderDashboard(root, ctx) {
   const today = ctx.today();
   const vm = buildDashboard(ctx.repo.state, today);
   vm.stretchHtml = stretchLine(ctx.repo.state, today);
+  vm.strengthRecord = vm.strength.plan ? ctx.repo.strengthForMenu(today, vm.strength.plan.key) : null;
   root.innerHTML = `
     ${heroHtml(vm)}
     ${trainingCard(vm)}
@@ -153,7 +154,10 @@ function trainingCard(vm) {
     ? `<div class="notice tone-warn">前回の${PLAN_TYPES[vm.tooHard.run.type]?.short ?? ''}（${esc(formatShort(vm.tooHard.run.date))}）は${esc(vm.tooHard.check.text.split('。')[0])}。今日は会話できるペースを意識しましょう。</div>` : '';
   // 筋トレの予定（体調が悪い日・目標回数に達した週は出さない）
   const st = vm.strength;
-  const strengthHtml = st.plan && !st.today.length && readiness.level !== 'rest' && st.week.count < st.target ? strengthPlanHtml(st.plan) : '';
+  // 予定のメニューを途中まで完了しているときは出し続ける。まだのときは、体調が悪い日・今週の回数に達した週は出さない
+  const rec = vm.strengthRecord;
+  const partial = rec && rec.items.length < st.plan.items.length;
+  const strengthHtml = st.plan && (partial || (!st.today.length && readiness.level !== 'rest' && st.week.count < st.target)) ? strengthPlanHtml(st.plan, { record: rec }) : '';
   const tip = vm.nutrition.tips?.[0] ? `<div class="xsmall muted mt8">🍚 ${esc(vm.nutrition.tips[0])}</div>` : '';
   const done = training.runsToday.length || vm.strength.today.length
     ? `<div class="mt8">${training.runsToday.map(runLine).join('')}${vm.strength.today.map(strengthLine).join('')}</div>` : '';
@@ -187,7 +191,11 @@ function bind(root, ctx, vm) {
     else if (act === 'exercise-how') openExerciseGuide(e.target.closest('[data-act]').dataset.ex);
     else if (act === 'run-guide') openRunGuide(s, vm.race.date, vm.tz.zones, { onRecord: () => openRunForm(ctx, { session: s }) });
     else if (act === 'strength-guide') startStrengthGuide(ctx, e.target.closest('[data-act]').dataset.menu, vm.today);
-    else if (act === 'strength-done' || act === 'strength-edit') {
+    else if (act === 'strength-item') {
+      const el = e.target.closest('[data-act]');
+      const menu = STRENGTH_MENUS[el.dataset.menu];
+      if (menu) ctx.repo.setStrengthItems(menu, vm.today, [el.dataset.ex], !el.classList.contains('on'));
+    } else if (act === 'strength-done' || act === 'strength-edit') {
       const menu = STRENGTH_MENUS[e.target.closest('[data-act]').dataset.menu];
       if (!menu) return;
       if (act === 'strength-edit') openStrengthForm(ctx, { date: vm.today, items: menu.items, note: menu.title });

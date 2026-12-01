@@ -220,5 +220,7 @@ export function validateStrength(input, { today } = {}) {
     v.items.push({ exerciseId: it.exerciseId || null, name: name.slice(0, 40), category: it.category, unit, sets, reps });
   });
   if (v.note.length > 200) errors.note = '200文字以内にしてください';
+  // 予定のメニューから記録したとき、どのメニューか（種目ごとの完了に使う）。指定がなければ持たない
+  if (typeof input.menuKey === 'string' && /^[a-zA-Z0-9_-]{1,20}$/.test(input.menuKey)) v.menuKey = input.menuKey;
   return result(errors, v);
 }
