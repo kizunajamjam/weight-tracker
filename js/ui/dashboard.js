@@ -164,6 +164,11 @@ function trainingCard(vm) {
       <button class="btn btn-ghost" data-act="skip-session">中止</button></div>`;
   } else if (s && training.status === 'skipped') {
     actions = `<div class="small muted mt8">中止理由を記録済み <button class="link" data-act="clear-status">取り消す</button></div>`;
+  } else if (s && training.status === 'partial') {
+    // 予定より短かった: 足りないぶんを記録するか、完了扱いにする
+    actions = `<div class="btn-row"><button class="btn btn-ghost" data-act="record-free">＋ ランを記録</button><button class="btn btn-ghost" data-act="mark-done">完了扱いにする</button></div>`;
+  } else if (training.status === 'done' || training.runsToday.length) {
+    actions = ''; // 予定のランは済んでいる（休養日に走った日も）ので、記録ボタンは出さない
   } else {
     actions = `<div class="btn-row"><button class="btn btn-ghost" data-act="record-free">＋ ランを記録</button></div>`;
   }
@@ -199,6 +204,7 @@ function bind(root, ctx, vm) {
     }
     if (act === 'record-session') openRunForm(ctx, { session: s });
     else if (act === 'record-free') openRunForm(ctx, {});
+    else if (act === 'mark-done') { ctx.repo.markSessionDone(s.id); toast('完了にしました'); }
     else if (act === 'skip-session') openSkipForm(ctx, s);
     else if (act === 'clear-status') ctx.repo.clearSessionStatus(s.id);
     else if (act === 'apply-adj') { ctx.repo.applyAdjustment(s.id, vm.adjustment); toast('今日の予定を調整しました'); }

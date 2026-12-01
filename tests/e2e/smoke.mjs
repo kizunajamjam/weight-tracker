@@ -79,6 +79,9 @@ await page.waitForSelector('#ct-home .card.hero >> text=ジョグ＋流し'); //
 assert.equal(await ls('weight_records'), JSON.stringify(RECORDS), '起動しただけでは既存の体重記録を変更しない');
 assert.ok((await cond()).planSessions.length > 30, '練習計画が生成される');
 await shot('01-home');
+// アイコン（SVG）が文字としてそのまま表示されていない（エスケープのしすぎ）
+const leaked = await page.evaluate(() => [...document.querySelectorAll('body *')].some((el) => [...el.childNodes].some((n) => n.nodeType === 3 && /<svg|<path/.test(n.textContent))));
+assert.equal(leaked, false, 'SVG の文字が画面に出ていない');
 // 用語の「？」で説明が出る
 await page.click('#ct-home .term-q');
 await page.waitForSelector('.term-overlay >> text=流し');

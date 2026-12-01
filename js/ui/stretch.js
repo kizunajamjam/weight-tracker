@@ -73,8 +73,9 @@ export function openStretchSheet(ctx, date) {
 /** ホームの1行表示 */
 export function stretchLine(state, date) {
   const day = stretchForDate(state, date);
-  const label = day.ids.map((id) => `${icon(day.done.includes(id) ? 'done' : 'circle')}${ROUTINES[id].title.replace(/のストレッチ|のモビリティ|のウォームアップ|のクールダウン/, '')}`).join('　');
-  return `<button class="stretch-line" data-act="open-stretch"><span>${icon('stretch')}今日のストレッチ（${day.minutes}分）</span><span class="xsmall">${esc(label)} ›</span></button>`;
+  // アイコン（SVG）は HTML のまま、名前だけをエスケープする
+  const label = day.ids.map((id) => `${icon(day.done.includes(id) ? 'done' : 'circle')}${esc(ROUTINES[id].title.replace(/のストレッチ|のモビリティ|のウォームアップ|のクールダウン/, ''))}`).join('　');
+  return `<button class="stretch-line" data-act="open-stretch"><span>${icon('stretch')}今日のストレッチ（${day.minutes}分）</span><span class="xsmall">${label} ›</span></button>`;
 }
 
 /** 練習タブ: 今日のメニュー＋すべてのメニュー */
