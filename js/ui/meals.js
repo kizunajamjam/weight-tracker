@@ -124,15 +124,18 @@ export function intakeBars(day, { keys = NUTRIENTS.map((n) => n.key) } = {}) {
   return keys.map((k) => {
     const e = day.evals[k];
     const st = INTAKE_STATUS[e.status];
-    const isMax = k === 'fat' || k === 'salt';
+    const onlyMax = k === 'salt'; // 食塩は上限だけ
     const fmt = (v) => (e.digits === 0 ? Math.round(v).toLocaleString() : v);
     const chip = e.status === 'pending'
-      ? toneChip('muted', `あと ${fmt(e.remaining)}${e.unit}`)
-      : e.status === 'ok' && isMax ? toneChip('good', `残り ${fmt(Math.max(0, e.remaining))}${e.unit}`) : toneChip(st.tone, st.label);
+      ? toneChip('muted', `あと ${fmt(e.remaining)}〜${fmt(e.toMax)}${e.unit}`)
+      : e.status === 'ok' && (onlyMax || k === 'fat') ? toneChip('good', `残り ${fmt(Math.max(0, e.toMax))}${e.unit}`) : toneChip(st.tone, st.label);
     const color = e.status === 'high' ? 'var(--warn)' : e.status === 'low' ? '#d97706' : e.status === 'ok' ? 'var(--good)' : 'var(--accent)';
+    // バーの目盛りは上限の 1.15 倍。目安のレンジを薄い帯で示す
+    const scale = (e.max || e.target || 1) * 1.15;
+    const pos = (v) => Math.max(0, Math.min(100, (v / scale) * 100));
     return `<div class="nbar">
-      <div class="row between"><span class="small"><strong>${e.label}</strong> <span class="muted">${fmt(e.actual)} / ${isMax ? '上限 ' : ''}${fmt(e.target)}${e.unit}</span></span>${chip}</div>
-      <div class="prog"><div style="width:${Math.min(100, e.pct ?? 0)}%;background:${color}"></div></div>
+      <div class="row between"><span class="small"><strong>${e.label}</strong> <span class="muted">${fmt(e.actual)} / ${onlyMax ? `上限 ${fmt(e.max)}` : `${fmt(e.min)}〜${fmt(e.max)}`}${e.unit}</span></span>${chip}</div>
+      <div class="prog nrange"><span class="band" style="left:${pos(onlyMax ? 0 : e.min)}%;width:${pos(e.max) - pos(onlyMax ? 0 : e.min)}%"></span><div style="width:${pos(e.actual)}%;background:${color}"></div></div>
     </div>`;
   }).join('');
 }
@@ -145,7 +148,7 @@ function intakeCard(day) {
     ${day.advice.map((a) => `<div class="notice tone-${a.tone}">${esc(a.text)}</div>`).join('')}
     ${!day.meals.length ? '<div class="xsmall muted mt8">下の「＋ 追加」から、よく食べるメニューをタップするだけで記録できます。</div>' : ''}
     ${deficitNote(day.deficit)}
-    <div class="xsmall muted mt8">目標は体重と${day.targets.dayType === 'rest' ? '休養日' : 'その日の練習内容'}から自動計算（タンパク質 体重×2g、炭水化物は練習量に応じた下限を確保）。</div>
+    <div class="xsmall muted mt8">目安は体重と${day.targets.dayType === 'rest' ? '休養日' : 'その日の練習内容'}から自動計算。レンジ（薄い帯）に入っていればOK（タンパク質 体重×1.8〜2.4g、脂質 体重×0.6〜1.0g、炭水化物は練習量に応じた下限を確保）。</div>
   </div>`;
 }
 

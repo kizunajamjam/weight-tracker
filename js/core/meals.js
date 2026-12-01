@@ -84,19 +84,25 @@ export const INTAKE_STATUS = Object.freeze({
 export function evaluateIntake(totals, targets, { complete = false } = {}) {
   const t = { kcal: targets.kcal, protein: targets.protein, fat: targets.fat, carbs: targets.carbs, salt: targets.saltMaxG };
   const res = {};
+  const round = (n, v) => (n.digits === 0 ? Math.round(v) : r1(v));
   for (const n of NUTRIENTS) {
     const actual = totals[n.key];
     const target = t[n.key];
+    // レンジ（なければ従来の割合で作る）
+    const FALLBACK = { kcal: [0.85, 1.12], protein: [0.9, 1.5], fat: [0, 1.15], carbs: [0.85, 1.35], salt: [0, 1] };
+    const [min, max] = targets.ranges?.[n.key] ?? FALLBACK[n.key].map((f) => target * f);
     const pct = target > 0 ? Math.round((actual / target) * 100) : null;
     let status = 'ok';
-    if (n.key === 'kcal') status = pct < 85 ? 'low' : pct > 112 ? 'high' : 'ok';
-    else if (n.key === 'protein') status = pct < 90 ? 'low' : 'ok';
-    else if (n.key === 'carbs') status = pct < 85 ? 'low' : pct > 135 ? 'high' : 'ok';
-    else if (n.key === 'fat') status = pct > 115 ? 'high' : 'ok';
-    else if (n.key === 'salt') status = actual > target ? 'high' : 'ok';
+    if (actual < min) status = 'low';
+    // タンパク質は多めでも問題ないので「過剰」にしない
+    else if (actual > max && n.key !== 'protein') status = 'high';
     if (status === 'low' && !complete) status = 'pending';
-    const remaining = target - actual;
-    res[n.key] = { ...n, actual, target, pct, status, remaining: n.digits === 0 ? Math.round(remaining) : r1(remaining) };
+    res[n.key] = {
+      ...n, actual, target, min: round(n, min), max: round(n, max), pct, status,
+      remaining: round(n, min - actual),      // 下限まであと
+      toMax: round(n, max - actual),          // 上限まであと
+      over: round(n, actual - max),           // 上限を超えた量
+    };
   }
   return res;
 }
@@ -104,12 +110,12 @@ export function evaluateIntake(totals, targets, { complete = false } = {}) {
 /** 評価から、何をどうすればよいかの短いアドバイスを作る */
 export function intakeAdvice(ev, dayType, { complete = false } = {}) {
   const out = [];
-  if (ev.protein.status === 'low') out.push({ tone: 'warn', text: `タンパク質が ${ev.protein.remaining}g 不足しました。ソイプロテインや鶏むね肉・卵・納豆などで補いましょう。` });
-  if (ev.carbs.status === 'low') out.push({ tone: 'warn', text: `炭水化物が ${ev.carbs.remaining}g 不足しました。${dayType === 'rest' ? '' : '練習日は特に、'}不足すると疲労回復と走力が落ちます。ごはん・バナナ・オートミールなどを追加しましょう。` });
-  if (ev.kcal.status === 'low') out.push({ tone: 'warn', text: 'カロリーが目標より大きく不足しています。減らしすぎは筋量低下・怪我の原因になります。' });
-  if (ev.fat.status === 'high') out.push({ tone: 'danger', text: `脂質が目標より ${-ev.fat.remaining}g 多めです。揚げ物・脂身・ドレッシングを控えると減らしやすくなります。` });
-  if (ev.salt.status === 'high') out.push({ tone: 'danger', text: `食塩が ${-ev.salt.remaining}g 多めです。汁物・麺類のスープ・加工食品に注意しましょう。` });
-  if (ev.kcal.status === 'high') out.push({ tone: 'danger', text: 'カロリーが目標を超えています。間食や脂質の多い食品を見直しましょう。' });
+  if (ev.protein.status === 'low') out.push({ tone: 'warn', text: `タンパク質が目安（${ev.protein.min}〜${ev.protein.max}g）より ${ev.protein.remaining}g 少なめでした。ソイプロテインや鶏むね肉・卵・納豆などで補いましょう。` });
+  if (ev.carbs.status === 'low') out.push({ tone: 'warn', text: `炭水化物が目安（${ev.carbs.min}〜${ev.carbs.max}g）より ${ev.carbs.remaining}g 少なめでした。${dayType === 'rest' ? '' : '練習日は特に、'}不足すると疲労回復と走力が落ちます。ごはん・バナナ・オートミールなどを追加しましょう。` });
+  if (ev.kcal.status === 'low') out.push({ tone: 'warn', text: `カロリーが目安（${ev.kcal.min.toLocaleString()}〜${ev.kcal.max.toLocaleString()}kcal）より少なめです。減らしすぎは筋量低下・怪我の原因になります。` });
+  if (ev.fat.status === 'high') out.push({ tone: 'danger', text: `脂質が目安の上限（${ev.fat.max}g）より ${ev.fat.over}g 多めです。揚げ物・脂身・ドレッシングを控えると減らしやすくなります。` });
+  if (ev.salt.status === 'high') out.push({ tone: 'danger', text: `食塩が上限（${ev.salt.max}g）より ${ev.salt.over}g 多めです。汁物・麺類のスープ・加工食品に注意しましょう。` });
+  if (ev.kcal.status === 'high') out.push({ tone: 'danger', text: `カロリーが目安の上限（${ev.kcal.max.toLocaleString()}kcal）を ${ev.kcal.over}kcal 超えています。間食や脂質の多い食品を見直しましょう。` });
   if (!out.length && complete) out.push({ tone: 'good', text: '目標どおりの食事ができました。' });
   return out;
 }

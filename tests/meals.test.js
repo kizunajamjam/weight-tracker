@@ -25,7 +25,7 @@ test('評価: 確定した日は不足を判定、途中は「あと◯g」', ()
   assert.equal(done.kcal.status, 'low');
   assert.equal(done.fat.status, 'high');
   assert.equal(done.salt.status, 'high');
-  assert.equal(done.protein.remaining, 40);
+  assert.equal(done.protein.remaining, 26, '下限（目標の9割）まであと');
   const mid = evaluateIntake(totals, T, { complete: false });
   assert.equal(mid.protein.status, 'pending');
   assert.equal(mid.fat.status, 'high', '過剰は途中でも表示');
@@ -64,4 +64,19 @@ test('食事・メニューのバリデーション', () => {
   assert.equal(validateMeal({ date: '2026-12-01', slot: 'lunch', name: 'a', protein: '12.34' }).value.protein, 12.3);
   assert.ok(validatePreset({ name: 'カレー', kcal: 800 }).ok);
   assert.ok(validatePreset({ name: '', kcal: 800 }).errors.name);
+});
+
+test('目安のレンジ: 下限〜上限に入っていれば適正。タンパク質は多めでも過剰にしない', async () => {
+  const { dailyTargets } = await import('../js/core/nutrition.js');
+  const { DEFAULT_SETTINGS } = await import('../js/core/config.js');
+  const t = dailyTargets({ weightKg: 70, session: { type: 'easy', distanceKm: 6 }, settings: DEFAULT_SETTINGS.nutrition });
+  assert.deepEqual(t.ranges.protein, [126, 168]);
+  assert.deepEqual(t.ranges.fat, [42, 70]);
+  assert.ok(t.ranges.kcal[0] < t.kcal && t.kcal < t.ranges.kcal[1]);
+  assert.ok(t.ranges.carbs[0] >= 70 * 4, '練習内容の糖質の下限は必ず');
+  const ev = evaluateIntake({ kcal: t.ranges.kcal[0] + 10, protein: 180, fat: 60, carbs: t.ranges.carbs[0] + 5, salt: 6 }, t, { complete: true });
+  for (const k of ['kcal', 'protein', 'fat', 'carbs', 'salt']) assert.equal(ev[k].status, 'ok', k);
+  const mid = evaluateIntake({ kcal: 800, protein: 60, fat: 20, carbs: 100, salt: 2 }, t, { complete: false });
+  assert.equal(mid.protein.remaining, 66);
+  assert.equal(mid.protein.toMax, 108);
 });

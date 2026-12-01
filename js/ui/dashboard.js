@@ -83,7 +83,7 @@ function summaryCard(vm, ctx) {
       w.onPlanFast ? toneChip('warn', '計画どおり') : rate ? toneChip(rate.tone, rate.label) : ''),
     row('plan', '🏃', '今週', `${wk.actualKm} / ${wk.targetKm}km <span class="muted">· ${wk.actualRuns}回</span>`,
       `<span class="mini-prog"><span style="width:${Math.min(100, wk.pct ?? 0)}%"></span></span>`),
-    row('meals', '🍚', '食事', `${n.totals.kcal.toLocaleString()} / ${n.targets.kcal.toLocaleString()}kcal <span class="muted">· P ${Math.round(n.totals.protein)}/${n.targets.protein}g</span>`),
+    row('meals', '🍚', '食事', `${n.totals.kcal.toLocaleString()} / ${n.evals.kcal.min.toLocaleString()}〜${n.evals.kcal.max.toLocaleString()}kcal <span class="muted">· P ${Math.round(n.totals.protein)}/${n.evals.protein.min}〜${n.evals.protein.max}g</span>`),
   ];
   if (s.yesterday || s.avg7 != null) rows.push(row('recovery', '👣', '歩数', `${s.yesterday ? `昨日 ${s.yesterday.steps.toLocaleString()}` : ''}${s.avg7 != null ? ` <span class="muted">· 7日平均 ${s.avg7.toLocaleString()}</span>` : ''}`));
   return `<div class="card">

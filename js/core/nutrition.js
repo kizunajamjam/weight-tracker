@@ -68,9 +68,18 @@ export function dailyTargets({ weightKg, session, daysToRace = Infinity, setting
   const kcalBudget = maintenance + runKcal - deficit;
   const carbs = Math.max(carbFloor, Math.round((kcalBudget - protein * 4 - fat * 9) / 4));
   const kcal = Math.round((protein * 4 + carbs * 4 + fat * 9) / 10) * 10;
+  const r10 = (v) => Math.round(v / 10) * 10;
+  // 目標のレンジ [下限, 上限]。目標値（真ん中の目安）はこの中に入る
+  const ranges = {
+    kcal: [r10(kcal * 0.92), r10(kcal * 1.05)],                                    // 減らしすぎ・食べすぎの間
+    protein: [Math.round(weightKg * 1.8), Math.round(weightKg * 2.4)],              // 体重×1.8〜2.4g
+    fat: [Math.round(weightKg * 0.6), Math.round(weightKg * 1.0)],                  // 体重×0.6〜1.0g
+    carbs: [Math.max(carbFloor, Math.round(carbs * 0.85)), Math.round(Math.max(carbs, carbFloor) * 1.15)], // 練習内容の下限は必ず
+    salt: [0, settings.saltMaxG],
+  };
   return {
     dayType,
-    kcal, protein, fat, carbs,
+    kcal, protein, fat, carbs, ranges,
     saltMaxG: settings.saltMaxG,
     estimatedDeficit: Math.round(maintenance + runKcal - kcal),
     carbFloorApplied: carbs === carbFloor && kcalBudget - protein * 4 - fat * 9 < carbFloor * 4,

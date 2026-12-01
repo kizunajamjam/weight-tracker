@@ -270,3 +270,8 @@ details.guide-item .guide-text { margin-top: 8px; }
 
 /* ボタンを続けて押したときの「ダブルタップでズーム」を止める（2本指のピンチでの拡大はできるまま） */
 html, body, * { touch-action: manipulation; }
+
+/* 栄養の目安のレンジ（薄い帯） */
+.ct .prog.nrange { position: relative; overflow: hidden; }
+.ct .prog.nrange > .band { position: absolute; top: 0; bottom: 0; background: rgba(22, 163, 74, .22); border-left: 1.5px solid rgba(22, 163, 74, .6); border-right: 1.5px solid rgba(22, 163, 74, .6); }
+.ct .prog.nrange > div { position: relative; opacity: .9; }
