@@ -314,3 +314,8 @@ html, body, * { touch-action: manipulation; }
 .ct .done-sec { background: var(--tone-good-bg); border-radius: 10px; padding: 6px 10px 2px; margin-top: 8px; }
 .ct .done-sec .day-tag { color: var(--tone-good-fg); }
 .ct .done-sec .list-item { background: transparent; border-bottom-color: rgba(0, 0, 0, .06); }
+/* 予定＝白抜きのバッジ・1行。やったこと＝塗りつぶしのバッジ・緑の枠 */
+.ct .type-badge.outline { background: transparent !important; border: 1.5px solid; padding: 1px 7px; }
+.ct .plan-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--text2); padding: 2px 0; cursor: pointer; }
+.ct .plan-sec .day-tag { color: var(--text3, #94a3b8); }
+.ct .done-sec { border: 1.5px solid var(--tone-good-fg); }

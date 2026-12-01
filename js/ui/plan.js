@@ -168,8 +168,12 @@ function dayContent(ctx, date, today) {
   const { planSessions, runs } = ctx.repo.state;
   const sessions = planSessions.filter((s) => s.date === date);
   const dayRuns = runs.filter((r) => r.date === date);
-  // 予定とやったこと（実績）を分けて表示する
-  const parts = sessions.map((s) => sessionBlock(s, dayRuns, date, today));
+  // 予定とやったこと（実績）を分けて表示する。過ぎた日・終わった予定は、予定を1行にまとめる
+  const parts = sessions.map((s) => {
+    const st = sessionStatus(s, dayRuns, today);
+    // 完了・中止・休養は1行に。未実施・一部だけの日は、記録や中止の理由を入れられるよう、くわしく出す
+    return ['done', 'skipped', 'rest'].includes(st) ? planLine(s, st) : sessionBlock(s, dayRuns, date, today);
+  });
   if (!sessions.length) parts.push('<div class="small muted">休養日</div>');
   const menu = weekStrengthPlan(planSessions, date, ctx.repo.state.settings.race.date).find((x) => x.date === date)?.menu;
   if (menu) {
@@ -189,6 +193,19 @@ function dayContent(ctx, date, today) {
   return out.join('');
 }
 
+/** 予定の1行表示（過ぎた日・終わった予定）。タップで編集 */
+function planLine(s, st) {
+  const e = effectiveSession(s);
+  const t = PLAN_TYPES[e.type];
+  const lbl = STATUS_LABELS[st];
+  const tone = { done: 'good', partial: 'warn', skipped: 'muted', missed: 'danger' }[st];
+  return `<div class="plan-line" data-act="edit" data-id="${s.id}">
+    <span class="type-badge outline" style="color:${t.color};border-color:${t.color}">${esc(t.short)}</span>
+    <span class="${st === 'skipped' ? 'strike' : ''}">${esc(e.title)}${e.type !== 'rest' && e.type !== 'soccer' ? ` ${e.distanceKm}km` : ''}</span>
+    ${tone ? toneChip(tone, `${lbl.icon} ${lbl.label}`) : ''}
+    ${st === 'skipped' ? `<span class="xsmall muted">理由: ${esc(SKIP_REASONS[s.skipReason] ?? '')} <button class="link" data-act="clear" data-id="${s.id}">取消</button></span>` : ''}</div>`;
+}
+
 function sessionBlock(s, dayRuns, date, today) {
   const e = effectiveSession(s);
   const t = PLAN_TYPES[e.type];
@@ -197,7 +214,7 @@ function sessionBlock(s, dayRuns, date, today) {
   const tone = { done: 'good', partial: 'warn', skipped: 'muted', missed: 'danger' }[st];
   const canRecord = date <= today && e.type !== 'rest' && e.type !== 'soccer' && ['planned', 'missed', 'partial'].includes(st);
   return `<div class="mb8">
-    <div class="row wrap"><span class="type-badge" style="background:${t.color}">${esc(t.short)}</span>
+    <div class="row wrap"><span class="type-badge outline" style="color:${t.color};border-color:${t.color}">${esc(t.short)}</span>
       <strong class="${st === 'skipped' ? 'strike' : ''}">${esc(e.title)}</strong>
       ${e.type !== 'rest' && e.type !== 'soccer' ? `<span class="small">${e.distanceKm}km</span>` : ''}
       ${tone ? toneChip(tone, `${lbl.icon} ${lbl.label}`) : ''}</div>
