@@ -358,6 +358,8 @@ await page.waitForSelector('#ct-settings >> text=Garmin 連携');
 await page.waitForSelector('#ct-settings >> text=同期中');
 await page.waitForSelector('#ct-settings >> text=最大心拍 186'); // 心拍の目安（Garmin の最高心拍と安静時心拍から）
 await page.waitForSelector('#ct-settings th:has-text("心拍")');
+await page.click('#ct-settings summary:has-text("時計の心拍ゾーン")');
+await page.waitForSelector('#ct-settings >> text=最大心拍を 186');
 await page.waitForSelector('#ct-settings [data-uid]');
 assert.equal(await page.inputValue('#ct-settings [data-uid]'), 'u1');
 await page.locator('#ct-settings >> text=Garmin 連携').scrollIntoViewIfNeeded();

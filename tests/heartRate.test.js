@@ -34,3 +34,16 @@ test('おかしな安静時心拍（7日平均が 0 など）は使わない', (
   const state = { garmin: { data: { activities: [{ date: '2026-11-10', maxHr: 188 }], daily: { ...daily, '2026-12-01': { restingHr: 50, restingHr7d: 0 } } } }, runs: [] };
   assert.equal(hrBasis(state, '2026-12-01').restHr, 50);
 });
+
+test('時計の心拍ゾーンをアプリと同じ区切りに（Z2 の上限＝ロング走の上限、Z4 の下限＝閾値走の下限）', async () => {
+  const { garminZones } = await import('../js/core/heartRate.js');
+  const b = { maxHr: 188, restHr: 50 };
+  const z = garminZones(b);
+  const hr = hrZones(b);
+  assert.equal(z.length, 5);
+  assert.equal(z[1].from, hr.easy[0], 'Z2 の下限＝ジョグの下限');
+  assert.ok(Math.abs(z[2].from - hr.long[1]) <= 1, 'Z3 の下限 ≒ ロング走の上限');
+  assert.equal(z[3].from, hr.threshold[0], 'Z4 の下限＝閾値走の下限');
+  assert.equal(z[4].to, 188);
+  for (let i = 0; i < 4; i++) assert.equal(z[i].to + 1, z[i + 1].from, '切れ目なく続く');
+});

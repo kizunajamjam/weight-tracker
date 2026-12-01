@@ -50,3 +50,16 @@ export function hrZones(basis) {
 }
 
 export const fmtHr = (r) => (r ? `${r[0]}〜${r[1]}拍` : '');
+
+/**
+ * 時計（Garmin）の心拍ゾーンを、アプリの目安と同じ区切りにするための値（拍/分）。
+ * 予備心拍数の割合で: Z1 50〜60%（回復）/ Z2 60〜75%（ジョグ・ロング走）/ Z3 75〜82%（中間）/ Z4 82〜89%（閾値）/ Z5 89%〜（インターバル）
+ * → 時計の「Z1〜2」＝アプリの「楽」、Z4 以上＝「きつい」になる
+ */
+export const ZONE_HRR = Object.freeze([0.5, 0.6, 0.75, 0.82, 0.89]);
+export function garminZones(basis) {
+  if (!basis) return null;
+  const hrr = basis.maxHr - basis.restHr;
+  const lo = ZONE_HRR.map((f) => Math.round(basis.restHr + hrr * f));
+  return lo.map((v, i) => ({ zone: i + 1, from: v, to: i < 4 ? lo[i + 1] - 1 : basis.maxHr }));
+}
