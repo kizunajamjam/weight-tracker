@@ -51,7 +51,11 @@ const shot = async (name) => SHOTS && page.screenshot({ path: path.join(SHOTS, `
 const ls = (k) => page.evaluate((key) => localStorage.getItem(key), k);
 const cond = async () => JSON.parse(await ls('wt-condition'));
 // 下のタブ（ホーム・体重・練習・計画・食事）と、右上の⚙（settings）
-const nav = (name) => page.click(`[data-page="${name}"]`);
+const nav = async (name) => {
+  await page.click(`[data-page="${name}"]`);
+  // 設定はグループが閉じていることがあるので、テストでは全部開く
+  if (name === 'settings') await page.evaluate(() => document.querySelectorAll('#page-settings details.set-group').forEach((d) => { d.open = true; }));
+};
 // 練習タブは最後に開いた区分を覚えているので、ランの区分を明示的に開く
 const runsTab = async () => { await nav('runs'); await page.click('#ct-runs [data-seg="ttab"] button[data-v="run"]'); };
 
@@ -300,7 +304,7 @@ await page.waitForSelector('#ct-plan >> text=理由: 疲労');
 await page.click('#ct-plan [data-seg="view"] button[data-v="month"]');
 await page.waitForSelector('#ct-plan .cal-grid');
 await nav('settings');
-await page.waitForSelector('#ct-settings >> text=大会・目標');
+await page.waitForSelector('#page-settings >> text=大会・目標');
 
 // 6b) 翌朝のチェックインで膝の痛み → 休養推奨と調整案
 await page.goto(url('2026-12-04'));
@@ -354,24 +358,24 @@ assert.equal(await page.evaluate(() => window.__conditionRepo.state.runs.filter(
 await runsTab();
 await page.waitForSelector('#ct-runs .garmin-mark');
 await nav('settings');
-await page.waitForSelector('#ct-settings >> text=Garmin 連携');
-await page.waitForSelector('#ct-settings >> text=同期中');
+await page.waitForSelector('#page-settings >> text=Garmin 連携');
+await page.waitForSelector('#page-settings >> text=同期中');
 // 全力の記録がない間は、心拍の基準は「まだ決まっていない」（判定や時計の設定には使わない）
-await page.waitForSelector('#ct-settings >> text=心拍の基準はまだ決まっていません');
-assert.equal(await page.$('#ct-settings th:has-text("心拍")'), null);
+await page.waitForSelector('#page-settings >> text=心拍の基準はまだ決まっていません');
+assert.equal(await page.$('#page-settings th:has-text("心拍")'), null);
 // タイムトライアル（レース・心拍つき）が届くと、乳酸閾値の心拍を基準にゾーンが決まる
 await page.evaluate(() => {
   const d = JSON.parse(localStorage.getItem('wt-garmin') || 'null')?.data ?? window.__conditionRepo.garmin.data;
   const data = { ...d, activities: [...d.activities, { id: '558', date: '2026-12-02', startTimeLocal: '2026-12-02 06:30:00', typeKey: 'running', eventType: 'race', name: '5km TT', distanceKm: 5.0, durationSec: 1320, movingSec: 1320, avgHr: 176, maxHr: 186 }] };
   window.__fakeEmitRemote({ garminData: JSON.stringify(data), garminSyncedAt: '2026-12-03T00:40:00.000Z', garminError: null });
 });
-await page.waitForSelector('#ct-settings >> text=乳酸閾値の心拍（LTHR）167拍');
-await page.waitForSelector('#ct-settings th:has-text("心拍")');
+await page.waitForSelector('#page-settings >> text=乳酸閾値の心拍（LTHR）167拍');
+await page.waitForSelector('#page-settings th:has-text("心拍")');
 // 時計の設定がまだなら最初から開いている
-await page.waitForSelector('#ct-settings >> text=Z1 125・Z2 142・Z3 150・Z4 159・Z5 167');
-await page.waitForSelector('#ct-settings [data-uid]');
-assert.equal(await page.inputValue('#ct-settings [data-uid]'), 'u1');
-await page.locator('#ct-settings >> text=Garmin 連携').scrollIntoViewIfNeeded();
+await page.waitForSelector('#page-settings >> text=Z1 125・Z2 142・Z3 150・Z4 159・Z5 167');
+await page.waitForSelector('#page-settings [data-uid]');
+assert.equal(await page.inputValue('#page-settings [data-uid]'), 'u1');
+await page.locator('#page-settings >> text=Garmin 連携').scrollIntoViewIfNeeded();
 await shot('11-garmin-settings');
 
 // 9) 既存の体重同期をしても condition は消えない
@@ -387,7 +391,7 @@ assert.equal(JSON.parse(doc.condition).runs.length, 4, '体重を保存しても
 await page.evaluate(() => window.__fakeEmitRemote({ healthData: JSON.stringify({ version: 1, steps: { '2026-12-02': 9876, '2026-12-01': 8000 } }), healthSyncedAt: '2026-12-02T14:30:00.000Z' }));
 await page.waitForFunction(() => window.__conditionRepo.state.health?.data?.steps?.['2026-12-02'] === 9876);
 await nav('settings');
-await page.waitForSelector('#ct-settings >> text=受信中');
+await page.waitForSelector('#page-settings >> text=受信中');
 
 // 9b) 再読み込み（未ログイン）でも、Garmin のデータは端末のキャッシュから表示され、睡眠時間が自動入力される
 await page.goto(url('2026-12-03'));
@@ -413,12 +417,12 @@ assert.equal(await page.evaluate(() => window.__conditionRepo.state.planSessions
 
 // 9d) 先週のレポートは⚙からも見られる
 await nav('settings');
-await page.click('#ct-settings [data-act="open-report"]');
+await page.click('#page-settings [data-act="open-report"]');
 await page.waitForSelector('.sheet >> text=今週の予定');
 await page.click('.sheet button[data-close]:has-text("OK")');
 
 // 9e) 練習ペースの基準（設定）
-await page.waitForSelector('#ct-settings >> text=練習ペースの基準');
+await page.waitForSelector('#page-settings >> text=練習ペースの基準');
 
 // 9f) 今日のストレッチ（ホーム）→ 完了
 await nav('home');

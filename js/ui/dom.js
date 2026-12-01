@@ -26,6 +26,25 @@ export function toast(message) {
  * 下から出るシート（モーダル）。
  * @returns {{ el: HTMLElement, close: () => void }}
  */
+let labelSeq = 0;
+/** .field の中の <label> と入力欄を for/id で結びつける（読み上げで何の入力欄か分かるように） */
+export function linkLabels(root) {
+  if (!root) return;
+  for (const f of root.querySelectorAll('.field')) {
+    const label = f.querySelector(':scope > label');
+    const input = f.querySelector('input:not([type=hidden]), select, textarea');
+    if (!label || !input || label.contains(input) || label.htmlFor) continue;
+    if (!input.id) input.id = `ct-f${++labelSeq}`;
+    label.htmlFor = input.id;
+  }
+  // 見出し（.lbl）しかない入力欄には aria-label を付ける
+  for (const f of root.querySelectorAll('.field')) {
+    const lbl = f.querySelector(':scope > .lbl');
+    const input = f.querySelector('input:not([type=hidden]):not([type=checkbox]), select, textarea');
+    if (lbl && input && !input.getAttribute('aria-label') && !input.labels?.length) input.setAttribute('aria-label', lbl.textContent.trim());
+  }
+}
+
 export function openSheet(title, bodyHtml, onMount) {
   closeSheet();
   const ov = document.createElement('div');
@@ -41,6 +60,7 @@ export function openSheet(title, bodyHtml, onMount) {
   document.body.appendChild(ov);
   const sheet = ov.querySelector('.sheet');
   clearErrorsOnInput(sheet);
+  linkLabels(sheet);
   onMount?.(sheet, close);
   return { el: sheet, close };
 }
@@ -95,7 +115,7 @@ export function segHtml(name, options, value, { compact = false, toggle = false 
 }
 
 export function typeBadge(type, types) {
-  const t = types[type] || { short: type, color: '#64748b' };
+  const t = types[type] || { short: type, color: '#475569' };
   return `<span class="type-badge" style="background:${t.color}">${esc(t.short)}</span>`;
 }
 

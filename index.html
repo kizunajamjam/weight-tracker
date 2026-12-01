@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>体重管理アプリ</title>
+  <title>ホーム | コンディション管理（体重・ラン・食事）</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -37,18 +37,18 @@
       --bg: #f4f4f4;
       --card: #ffffff;
       --text: #111111;
-      --text2: #777777;
-      --text3: #aaaaaa;
+      --text2: #6c6c6c;
+      --text3: #6b6b6b;
       --border: #e5e5e5;
       --input-bg: #f0f0f0;
       --accent: #111111;
       --accent-fg: #ffffff;
-      --good: #1a8c4e;
+      --good: #197b45;
       --warn: #cc2a2a;
       --good-bg: rgba(26,140,78,0.08);
       --warn-bg: rgba(204,42,42,0.08);
       --muted-bg: #f0f0f0;
-      --muted: #999999;
+      --muted: #6b6b6b;
       --progress-track: #e5e5e5;
       --shadow: rgba(0,0,0,0.05);
     }
@@ -62,8 +62,8 @@
       --bg: #0e0e0e;
       --card: #1c1c1c;
       --text: #eeeeee;
-      --text2: #888888;
-      --text3: #555555;
+      --text2: #8e8e8e;
+      --text3: #8f8f8f;
       --border: #2a2a2a;
       --input-bg: #242424;
       --accent: #eeeeee;
@@ -73,7 +73,7 @@
       --good-bg: rgba(52,211,153,0.1);
       --warn-bg: rgba(248,113,113,0.1);
       --muted-bg: #262626;
-      --muted: #666666;
+      --muted: #8f8f8f;
       --progress-track: #2a2a2a;
       --shadow: rgba(0,0,0,0.4);
     }
@@ -87,18 +87,18 @@
       --bg: #ede7dd;
       --card: #f8f4ee;
       --text: #1c1710;
-      --text2: #8a7868;
-      --text3: #b5a898;
+      --text2: #6c5e50;
+      --text3: #685f54;
       --border: #d8d0c4;
       --input-bg: #e5ddd4;
       --accent: #1c1710;
       --accent-fg: #f8f4ee;
-      --good: #2a6e44;
+      --good: #2a6d43;
       --warn: #b03020;
       --good-bg: rgba(42,110,68,0.08);
       --warn-bg: rgba(176,48,32,0.08);
       --muted-bg: #e5ddd4;
-      --muted: #9a8878;
+      --muted: #6b5e52;
       --progress-track: #d8d0c4;
       --shadow: rgba(0,0,0,0.04);
     }
@@ -112,18 +112,18 @@
       --bg: #e8ede5;
       --card: #f4f8f2;
       --text: #131e11;
-      --text2: #687866;
-      --text3: #98aa96;
+      --text2: #576655;
+      --text3: #576555;
       --border: #cedacb;
       --input-bg: #dde8da;
       --accent: #263d24;
       --accent-fg: #f4f8f2;
-      --good: #1a7a3a;
+      --good: #197136;
       --warn: #b03020;
       --good-bg: rgba(26,122,58,0.08);
       --warn-bg: rgba(176,48,32,0.08);
       --muted-bg: #d8e4d5;
-      --muted: #789076;
+      --muted: #546752;
       --progress-track: #cedacb;
       --shadow: rgba(0,0,0,0.04);
     }
@@ -165,7 +165,7 @@
     .app-title {
       text-align: center;
       padding: 10px 12px 0;
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
       color: var(--text3);
       letter-spacing: 0.3px;
@@ -233,7 +233,7 @@
       transition: all 0.15s;
       color: var(--text3);
       font-family: 'Noto Sans JP', sans-serif;
-      font-size: 10px;
+      font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.5px;
     }
@@ -313,7 +313,7 @@
       white-space: nowrap;
     }
     .account-sync-badge {
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
       color: var(--good);
     }
@@ -435,7 +435,7 @@
     }
 
     .stat-label {
-      font-size: 10px;
+      font-size: 12px;
       color: var(--text3);
       font-weight: 700;
       margin-bottom: 4px;
@@ -453,7 +453,7 @@
     .stat-value.warn { color: var(--warn); }
 
     .stat-bmi {
-      font-size: 10px;
+      font-size: 12px;
       font-weight: 700;
       color: var(--text3);
       margin-top: 2px;
@@ -601,7 +601,7 @@
       border-radius: 20px;
       background: transparent;
       font-family: 'Noto Sans JP', sans-serif;
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
       color: var(--text2);
       cursor: pointer;
@@ -680,7 +680,7 @@
 
     .progress-row { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
     .progress-label {
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
       color: var(--text2);
       min-width: 54px;
@@ -713,7 +713,7 @@
     }
     .achieve-flow-item { text-align: center; min-width: 0; flex: 1; }
     .achieve-flow-lbl {
-      font-size: 9px;
+      font-size: 12px;
       font-weight: 700;
       color: var(--text3);
       letter-spacing: 0.5px;
@@ -736,7 +736,7 @@
       text-align: center;
     }
     .achieve-sub-lbl {
-      font-size: 9px;
+      font-size: 12px;
       font-weight: 700;
       color: var(--text3);
       margin-bottom: 3px;
@@ -749,7 +749,7 @@
     .achieve-pace {
       margin-top: 10px;
       text-align: center;
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
       color: var(--text2);
     }
@@ -767,8 +767,8 @@
       .achieve-flow { padding: 10px 8px; }
       .achieve-flow-val { font-size: 13px; }
       .achieve-sub-val { font-size: 14px; }
-      .progress-label { min-width: 46px; font-size: 11px; }
-      .progress-pct { min-width: 32px; font-size: 11px; }
+      .progress-label { min-width: 46px; font-size: 12px; }
+      .progress-pct { min-width: 32px; font-size: 12px; }
     }
 
     /* ストーリーオーバーレイ */
@@ -799,7 +799,7 @@
 
     .story-app-name {
       font-family: 'Outfit', sans-serif;
-      font-size: 9px;
+      font-size: 12px;
       font-weight: 700;
       color: var(--story-text);
       letter-spacing: 3px;
@@ -817,7 +817,7 @@
 
     .story-period {
       font-family: 'Outfit', sans-serif;
-      font-size: 10px;
+      font-size: 12px;
       color: var(--story-text);
       margin-top: 3px;
     }
@@ -855,7 +855,7 @@
     }
     .story-day-unit {
       font-family: 'Noto Sans JP', sans-serif;
-      font-size: 9px;
+      font-size: 12px;
       font-weight: 700;
       color: var(--story-text);
       margin-left: 2px;
@@ -894,7 +894,7 @@
     }
 
     .story-stat-unit {
-      font-size: 9px;
+      font-size: 12px;
       font-weight: 700;
       color: var(--story-text);
       margin-left: 2px;
@@ -928,7 +928,7 @@
 
     .story-goal-label {
       font-family: 'Outfit', sans-serif;
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
       color: rgba(248,113,113,0.8);
       letter-spacing: 0.5px;
@@ -946,7 +946,7 @@
     }
 
     .story-hint {
-      font-size: 11px;
+      font-size: 12px;
       color: var(--story-text);
       letter-spacing: 0.5px;
     }
@@ -968,7 +968,7 @@
       text-align: center;
       padding: 6px 0 4px;
       font-family: 'Outfit', sans-serif;
-      font-size: 9px;
+      font-size: 12px;
       color: var(--story-text);
       letter-spacing: 1px;
     }
@@ -992,7 +992,7 @@
   <div class="card">
     <h2>体重を記録</h2>
     <div class="form-group">
-      <label>日付</label>
+      <label for="input-date">日付</label>
       <div class="date-field">
         <input type="date" id="input-date">
         <span class="date-display"></span>
@@ -1017,7 +1017,7 @@
       <button class="filter-btn" onclick="setFilter(0, this)">全期間</button>
     </div>
     <div class="chart-container">
-      <canvas id="weight-chart"></canvas>
+      <canvas id="weight-chart" role="img" aria-label="体重の推移のグラフ"></canvas>
       <div class="chart-empty" id="chart-empty">
         <div class="empty-dash">−</div>
         <div class="empty-text">まだ記録がありません</div>
@@ -1061,6 +1061,58 @@
 
 <!-- 設定（⚙）: アカウント・目標・大会・連携・データ・テーマ・使い方 -->
 <div id="page-settings" class="page">
+  <details class="set-group" data-group="goal" open>
+    <summary>大会・目標・食事</summary>
+  <div class="ct" id="ct-set-goal"></div>
+  <div class="card">
+    <h2>体重の目標</h2>
+    <div class="form-group">
+      <label for="input-height">身長</label>
+      <div class="unit">
+        <input type="number" id="input-height" placeholder="0.0" step="0.1" min="100" max="250" onchange="saveHeight()">
+        <span>cm</span>
+      </div>
+    </div>
+    <div class="form-group">
+      <label for="input-goal">目標体重</label>
+      <div class="goal-row">
+        <input type="number" id="input-goal" placeholder="0.0" step="0.1" min="20" max="300">
+        <span>kg</span>
+      </div>
+    </div>
+    <div class="form-group">
+      <label for="input-start-date">開始日</label>
+      <div class="date-field">
+        <input type="date" id="input-start-date">
+        <span class="date-display"></span>
+      </div>
+    </div>
+    <div class="form-group">
+      <label for="input-goal-date">目標日</label>
+      <div class="date-field">
+        <input type="date" id="input-goal-date">
+        <span class="date-display"></span>
+      </div>
+      <div class="day-custom-row">
+        <input type="number" id="custom-days" aria-label="何日後" placeholder="日数" min="1" max="3650" step="1">
+        <span>日後</span>
+        <button onclick="applyCustomDays()">設定</button>
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="saveGoal()">目標を設定</button>
+    <div id="goal-display"></div>
+  </div>
+  </details>
+  <details class="set-group" data-group="training">
+    <summary>練習（ペース・心拍・攻めモード）</summary>
+  <div class="ct" id="ct-set-training"></div>
+  </details>
+  <details class="set-group" data-group="links">
+    <summary>連携（Garmin・iPhone の歩数）</summary>
+  <div class="ct" id="ct-set-links"></div>
+  </details>
+  <details class="set-group" data-group="account">
+    <summary>アカウント・表示・データ</summary>
   <div class="card">
     <h2>アカウント</h2>
     <div id="account-signed-out">
@@ -1074,84 +1126,36 @@
       <button class="btn-danger" id="google-signout-btn">ログアウト</button>
     </div>
   </div>
-
-
-  <div class="card">
-    <h2>体重の目標</h2>
-    <div class="form-group">
-      <label>身長</label>
-      <div class="unit">
-        <input type="number" id="input-height" placeholder="0.0" step="0.1" min="100" max="250" onchange="saveHeight()">
-        <span>cm</span>
-      </div>
-    </div>
-    <div class="form-group">
-      <label>目標体重</label>
-      <div class="goal-row">
-        <input type="number" id="input-goal" placeholder="0.0" step="0.1" min="20" max="300">
-        <span>kg</span>
-      </div>
-    </div>
-    <div class="form-group">
-      <label>開始日</label>
-      <div class="date-field">
-        <input type="date" id="input-start-date">
-        <span class="date-display"></span>
-      </div>
-    </div>
-    <div class="form-group">
-      <label>目標日</label>
-      <div class="date-field">
-        <input type="date" id="input-goal-date">
-        <span class="date-display"></span>
-      </div>
-      <div class="day-custom-row">
-        <input type="number" id="custom-days" placeholder="日数" min="1" max="3650" step="1">
-        <span>日後</span>
-        <button onclick="applyCustomDays()">設定</button>
-      </div>
-    </div>
-    <button class="btn btn-primary" onclick="saveGoal()">目標を設定</button>
-    <div id="goal-display"></div>
-  </div>
-
-
-  <div class="ct" id="ct-settings"></div>
-
   <div class="card">
     <h2>テーマ</h2>
     <div class="theme-selector">
-      <button class="theme-btn active" data-theme="light" onclick="setTheme('light')">
+      <button class="theme-btn active" data-theme-opt="light" onclick="setTheme('light')">
         <div class="theme-swatch theme-swatch-light"></div>ライト
       </button>
-      <button class="theme-btn" data-theme="dark" onclick="setTheme('dark')">
+      <button class="theme-btn" data-theme-opt="dark" onclick="setTheme('dark')">
         <div class="theme-swatch theme-swatch-dark"></div>ダーク
       </button>
-      <button class="theme-btn" data-theme="sand" onclick="setTheme('sand')">
+      <button class="theme-btn" data-theme-opt="sand" onclick="setTheme('sand')">
         <div class="theme-swatch theme-swatch-sand"></div>サンド
       </button>
-      <button class="theme-btn" data-theme="sage" onclick="setTheme('sage')">
+      <button class="theme-btn" data-theme-opt="sage" onclick="setTheme('sage')">
         <div class="theme-swatch theme-swatch-sage"></div>セージ
       </button>
     </div>
   </div>
-
-
+  <div class="ct" id="ct-set-data"></div>
+  </details>
+  <details class="set-group" data-group="usage">
+    <summary>使い方</summary>
   <div class="card">
-    <h2>使い方</h2>
-    <details class="guide-item"><summary>ホーム（大会に向けた管理）</summary><p class="guide-text">大会までの日数、今日の練習予定、体重（直近7日平均と目標までの残り）、今週のランの達成率、今日の栄養目標、疲労・回復状態をまとめて表示します。朝は「今日の体重」を入力し、走ったら「✓ 完了を記録」で距離と時間を入れるだけでOKです。</p></details>
-    <details class="guide-item"><summary>ランと練習計画</summary><p class="guide-text">「練習」タブの「ラン」で記録と分析、「計画」タブには大会日から逆算した週4回（＋余裕がある週は任意1回）の練習予定が入っています。実施したら記録、できなかったら「中止」で理由を残せます。痛みや強い疲労を記録すると、ホームに休養や軽めの練習への調整案が表示されます。大会日・目標タイム・減量計画は右上の⚙（設定）で変更できます。</p></details>
-    <details class="guide-item"><summary>朝のチェックイン</summary><p class="guide-text">ホームの「朝のチェックイン」で、体重・睡眠時間・睡眠の質・起床時の疲労感・筋肉痛・痛み・体調をまとめて記録できます。分かる項目だけでOKです。痛みや睡眠不足があると、今日の練習を軽くする提案が出ます。過去の記録は「練習」タブの「回復」で見られます。</p></details>
-    <details class="guide-item"><summary>食事の記録</summary><p class="guide-text">「食事」タブの各食事の「＋ 追加」から、よく食べるメニューをタップするだけで記録できます（量は ×0.5〜×2 で調整）。「前日と同じ」や手入力にも対応しています。目標は体重と練習内容から自動計算され、タンパク質・炭水化物の不足や脂質・食塩の摂りすぎが分かります。ソイプロテインはホームの「朝」「夜」ボタンでワンタップ記録できます。</p></details>
-    <details class="guide-item"><summary>筋トレ</summary><p class="guide-text">「練習」タブの「筋トレ」から記録します。「ランナー基本」「お尻・股関節」「サッカー強化」などのメニューをタップすると種目・セット数がまとめて入り、「前回と同じ」も使えます。週2回を目安に、部位ごとの最終実施日を確認できます。</p></details>
-    <details class="guide-item"><summary>減量のペース</summary><p class="guide-text">体重は日によって水分などで1kg前後動くため、「体重」タブの「減量ペース」では7日平均と直近2週間の傾向で減量ペースを評価します。体重の0.5〜0.8%/週が走力を保ちやすい目安で、1%/週を超えると警告します。</p></details>
-    <details class="guide-item"><summary>体重を記録する</summary><p class="guide-text">「体重」タブの一番上で「日付」と「体重」を入れて「記録する」を押します（今日の分はホームの「今朝の体重」からも記録できます）。同じ日付ですでに記録がある場合は上書き更新されます。</p></details>
-    <details class="guide-item"><summary>目標を設定する</summary><p class="guide-text">「目標設定」で身長・目標体重・開始日・目標日を入力します。目標日は「日数」欄に数字を入れて「設定」を押すと、開始日（未入力なら今日）からの◯日後を自動で計算できます。</p></details>
-    <details class="guide-item"><summary>グラフを見る</summary><p class="guide-text">「体重」タブのグラフでは7日・30日・3ヶ月・全期間の切り替えができます。7日表示は最新の記録日を右端にした7日間の推移です。目標を設定していると達成率や期間の進み具合も表示されます。身長を設定するとBMIも自動で表示されます。</p></details>
-    <details class="guide-item"><summary>ストーリーズで共有する</summary><p class="guide-text">グラフ画面下部の「ストーリーズ用に表示」を押すと、SNSのストーリーズに合わせた縦長デザインで体重推移を確認できます。スクリーンショットを撮ってそのままシェアできます。</p></details>
-    <details class="guide-item"><summary>他の端末と同期する</summary><p class="guide-text">右上の⚙（設定）の「Googleでログイン」から自分のGoogleアカウントでログインすると、記録がクラウドに保存され、他のスマホ・PCでログインしたときも同じデータを見たり続きを記録したりできます。</p></details>
-    <details class="guide-item"><summary>テーマを変える</summary><p class="guide-text">右上の⚙（設定）の「テーマ」から、ライト・ダーク・サンド・セージの4種類の配色に切り替えられます。</p></details>
+    <details class="guide-item"><summary>ホーム</summary><p class="guide-text">今日やること（練習・筋トレ・ストレッチ）と、体重・歩数・食事のまとめが出ます。朝は体重を入れるだけ。走ったら「完了を記録」。</p></details>
+    <details class="guide-item"><summary>記録</summary><p class="guide-text">ランは Garmin で「ラン」として記録すれば自動で入ります。体重はホームの「今朝の体重」。食事は「食事」タブで、文章で書いて AI に計算してもらうか、よく食べるメニューをタップ。</p></details>
+    <details class="guide-item"><summary>計画</summary><p class="guide-text">大会日から逆算した練習の予定です。走った量や体調に合わせて距離が自動で変わります。サッカーの予定を入れると、前後の練習を自動で組み替えます。</p></details>
+    <details class="guide-item"><summary>音声ガイド</summary><p class="guide-text">筋トレ・ストレッチ・ポイント練習は「音声ガイドで始める」で、回数・テンポ・休憩を声と動く絵で案内します。途中でやめても続きから再開できます。</p></details>
+    <details class="guide-item"><summary>振り返り</summary><p class="guide-text">週の初めにアプリを開くと、先週のレポートが出ます。この画面の「アカウント・表示・データ」からも見られます。</p></details>
+    <details class="guide-item"><summary>同期</summary><p class="guide-text">「アカウント・表示・データ」の「Googleでログイン」で、ほかの端末と同じデータを使えます。</p></details>
   </div>
+  </details>
 
 </div>
 
@@ -1175,7 +1179,7 @@
     <div class="story-day-row" id="story-day-row"></div>
     <div class="story-stats" id="story-stats"></div>
     <div class="story-chart-wrap">
-      <canvas id="story-chart"></canvas>
+      <canvas id="story-chart" role="img" aria-label="体重の推移のグラフ"></canvas>
     </div>
     <div id="story-goal-bar"></div>
     <div class="story-scroll-hint">↓  SCROLL TO CLOSE</div>
@@ -2139,6 +2143,7 @@ function showPage(name) {
   document.querySelectorAll('[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === name));
   const titles = { home: 'ホーム', graph: '体重', runs: '練習', plan: '計画', meals: '食事', settings: '設定' };
   document.getElementById('topbar-title').textContent = titles[name] || '';
+  document.title = `${titles[name] || ''} | コンディション管理（体重・ラン・食事）`; // 画面ごとのタイトル（読み上げ・タブ）
   document.getElementById(`page-${name}`).classList.add('active');
   window.scrollTo(0, 0);
 
@@ -2159,7 +2164,7 @@ function setTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   localStorage.setItem('theme', theme);
   document.querySelectorAll('.theme-btn').forEach(b => {
-    b.classList.toggle('active', b.dataset.theme === theme);
+    b.classList.toggle('active', b.dataset.themeOpt === theme);
   });
   if (chart) { updateChart(); }
 }

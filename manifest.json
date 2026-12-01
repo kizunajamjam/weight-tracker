@@ -1,5 +1,5 @@
 {
-  "name": "体重管理アプリ",
+  "name": "コンディション管理（体重・ラン・食事）",
   "short_name": "体重記録",
   "description": "体重の記録・グラフ表示・目標管理",
   "start_url": "./index.html",

@@ -15,7 +15,33 @@ export function renderChart(canvasId, config) {
   }
   const chart = new window.Chart(canvas.getContext('2d'), config);
   instances.set(canvasId, chart);
+  describeChart(canvas, config);
   return chart;
+}
+
+/**
+ * グラフの内容を文章にして、読み上げで分かるようにする（JIS X 8341-3 1.1.1 非テキストコンテンツ）。
+ * 期間と、各系列の最初・最新の値を書く
+ */
+export function chartSummary(config) {
+  const labels = config.data?.labels ?? [];
+  const fmt = config.options?.scales?.y?.ticks?.callback;
+  const val = (v) => (v == null ? null : typeof fmt === 'function' ? fmt(v) : Math.round(v * 10) / 10);
+  const parts = (config.data?.datasets ?? []).map((ds) => {
+    const pts = (ds.data ?? []).map((v, i) => ({ v: typeof v === 'object' && v != null ? v.y : v, i })).filter((p) => p.v != null);
+    if (!pts.length) return null;
+    const first = pts[0]; const last = pts[pts.length - 1];
+    return `${ds.label ?? '値'}: ${labels[first.i] ?? ''} ${val(first.v)} → ${labels[last.i] ?? ''} ${val(last.v)}`;
+  }).filter(Boolean);
+  const range = labels.length ? `${labels[0]}〜${labels[labels.length - 1]}` : '';
+  return `グラフ（${range}）。${parts.join('。')}`;
+}
+
+function describeChart(canvas, config) {
+  try {
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', chartSummary(config));
+  } catch { /* 説明を付けられなくても表示は続ける */ }
 }
 
 /** root 内のグラフだけ破棄（既存アプリのグラフには触れない） */

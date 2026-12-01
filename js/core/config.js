@@ -48,20 +48,20 @@ export const DEFAULT_SETTINGS = Object.freeze({
 
 // ランニング／練習の種類
 export const RUN_TYPES = Object.freeze({
-  easy:      { label: 'イージージョグ', short: 'ジョグ',   color: '#22c55e', hard: false, defaultRpe: 3 },
-  recovery:  { label: 'リカバリーラン', short: 'リカバリー', color: '#14b8a6', hard: false, defaultRpe: 2 },
-  long:      { label: 'ロング走',       short: 'ロング',   color: '#3b82f6', hard: true,  defaultRpe: 5 },
-  threshold: { label: '閾値走',         short: '閾値',     color: '#f59e0b', hard: true,  defaultRpe: 7 },
-  interval:  { label: 'インターバル',   short: 'インター', color: '#ef4444', hard: true,  defaultRpe: 8 },
-  race:      { label: 'レース',         short: 'レース',   color: '#a855f7', hard: true,  defaultRpe: 9 },
-  other:     { label: 'その他',         short: 'その他',   color: '#64748b', hard: false, defaultRpe: 4 },
+  easy:      { label: 'イージージョグ', short: 'ジョグ',   color: '#15803d', hard: false, defaultRpe: 3 },
+  recovery:  { label: 'リカバリーラン', short: 'リカバリー', color: '#0f766e', hard: false, defaultRpe: 2 },
+  long:      { label: 'ロング走',       short: 'ロング',   color: '#1d4ed8', hard: true,  defaultRpe: 5 },
+  threshold: { label: '閾値走',         short: '閾値',     color: '#b45309', hard: true,  defaultRpe: 7 },
+  interval:  { label: 'インターバル',   short: 'インター', color: '#b91c1c', hard: true,  defaultRpe: 8 },
+  race:      { label: 'レース',         short: 'レース',   color: '#7e22ce', hard: true,  defaultRpe: 9 },
+  other:     { label: 'その他',         short: 'その他',   color: '#475569', hard: false, defaultRpe: 4 },
 });
 
 // 計画に置ける種類（ラン種別 + 休養）
 export const PLAN_TYPES = Object.freeze({
   ...RUN_TYPES,
-  rest: { label: '休養日', short: '休養', color: '#94a3b8', hard: false, defaultRpe: 0 },
-  soccer: { label: 'サッカー', short: 'サッカー', color: '#0f766e', hard: true, defaultRpe: 7 },
+  rest: { label: '休養日', short: '休養', color: '#64748b', hard: false, defaultRpe: 0 },
+  soccer: { label: 'サッカー', short: 'サッカー', color: '#115e59', hard: true, defaultRpe: 7 },
 });
 
 export const SKIP_REASONS = Object.freeze({

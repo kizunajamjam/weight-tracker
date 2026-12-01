@@ -29,7 +29,7 @@
 .ct .grow { flex: 1; min-width: 0; }
 .ct .muted { color: var(--text2); }
 .ct .small { font-size: 12px; }
-.ct .xsmall { font-size: 11px; }
+.ct .xsmall { font-size: 12px; }
 .ct .big { font-family: 'Outfit', 'Noto Sans JP', sans-serif; font-size: 28px; font-weight: 800; line-height: 1.1; }
 .ct .mid { font-size: 18px; font-weight: 700; }
 .ct .unit { display: inline; font-size: 12px; font-weight: 600; color: var(--text2); margin-left: 2px; }
@@ -41,19 +41,19 @@
 .ct .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 0; }
 .ct .stats.three { grid-template-columns: repeat(3, 1fr); }
 .ct .stat { background: var(--card2); border-radius: 10px; padding: 10px; min-width: 0; }
-.ct .stat .lbl { font-size: 10px; color: var(--text2); font-weight: 700; }
+.ct .stat .lbl { font-size: 12px; color: var(--text2); font-weight: 700; }
 .ct .stat .val { font-family: 'Outfit', 'Noto Sans JP', sans-serif; font-size: 21px; font-weight: 800; line-height: 1.2; }
-.ct .stat .sub { font-size: 10px; color: var(--text2); }
+.ct .stat .sub { font-size: 12px; color: var(--text2); }
 
 /* Chips / badges */
-.ct .chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 20px; white-space: nowrap; letter-spacing: 0; }
+.ct .chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 20px; white-space: nowrap; letter-spacing: 0; }
 .ct .tone-good { background: var(--tone-good-bg); color: var(--tone-good-fg); }
 .ct .tone-ok { background: var(--tone-ok-bg); color: var(--tone-ok-fg); }
 .ct .tone-warn { background: var(--tone-warn-bg); color: var(--tone-warn-fg); }
 .ct .tone-danger { background: var(--tone-danger-bg); color: var(--tone-danger-fg); }
 .ct .tone-muted { background: var(--tone-muted-bg); color: var(--tone-muted-fg); }
 .ct .tone-info { background: var(--tone-info-bg); color: var(--tone-info-fg); }
-.ct .type-badge { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+.ct .type-badge { display: inline-block; font-size: 12px; font-weight: 700; color: #fff; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
 .ct .notice { border-radius: 10px; padding: 9px 11px; font-size: 12px; margin-top: 8px; line-height: 1.6; }
 
 /* Progress */
@@ -74,7 +74,7 @@
 /* Forms */
 .ct .field { margin-bottom: 12px; }
 .ct .field > label, .ct .field > .lbl { display: block; font-size: 12px; font-weight: 700; color: var(--text2); margin-bottom: 4px; }
-.ct .err { color: var(--warn); font-size: 11px; margin-top: 3px; }
+.ct .err { color: var(--warn); font-size: 12px; margin-top: 3px; }
 .ct input[type="text"], .ct select, .ct textarea {
   display: block; width: 100%; background: var(--input-bg); border: 1.5px solid var(--border); border-radius: 8px;
   color: var(--text); font-size: 16px; padding: 10px 12px; font-family: inherit;
@@ -115,7 +115,7 @@
 .ct table.tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
 .ct .tbl th, .ct .tbl td { padding: 6px 4px; border-bottom: 1px solid var(--border); text-align: right; }
 .ct .tbl th:first-child, .ct .tbl td:first-child { text-align: left; }
-.ct .tbl th { color: var(--text2); font-weight: 600; font-size: 11px; }
+.ct .tbl th { color: var(--text2); font-weight: 600; font-size: 12px; }
 
 /* Plan week */
 .ct .day-row { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); align-items: flex-start; }
@@ -123,19 +123,19 @@
 .ct .day-row.today { background: var(--card2); margin: 0 -10px; padding: 10px; border-radius: 8px; }
 .ct .day-col { width: 40px; text-align: center; flex-shrink: 0; }
 .ct .day-col .d { font-family: 'Outfit', sans-serif; font-size: 17px; font-weight: 800; line-height: 1.1; }
-.ct .day-col .w { font-size: 11px; color: var(--text2); }
+.ct .day-col .w { font-size: 12px; color: var(--text2); }
 .ct .strike { text-decoration: line-through; color: var(--text2); }
 
 /* Calendar */
-.ct .cal-head { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 11px; color: var(--text2); font-weight: 700; padding-bottom: 4px; }
+.ct .cal-head { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 12px; color: var(--text2); font-weight: 700; padding-bottom: 4px; }
 .ct .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
-.ct .cal-cell { aspect-ratio: 1; border-radius: 8px; background: var(--card2); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 3px 1px; font-size: 11px; cursor: pointer; border: 1.5px solid transparent; overflow: hidden; }
+.ct .cal-cell { aspect-ratio: 1; border-radius: 8px; background: var(--card2); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 3px 1px; font-size: 12px; cursor: pointer; border: 1.5px solid transparent; overflow: hidden; }
 .ct .cal-cell.empty { visibility: hidden; padding: 0; }
 .ct .cal-cell.today { border-color: var(--accent); }
 .ct .cal-cell.race { background: var(--tone-info-bg); }
 .ct .cal-cell .n { font-weight: 700; font-size: 12px; }
-.ct .cal-cell .t { font-size: 10px; font-weight: 700; color: #fff; border-radius: 4px; padding: 0 4px; margin-top: 1px; max-width: 100%; white-space: nowrap; }
-.ct .cal-cell .s { font-size: 10px; line-height: 1.1; }
+.ct .cal-cell .t { font-size: 12px; font-weight: 700; color: #fff; border-radius: 4px; padding: 0 4px; margin-top: 1px; max-width: 100%; white-space: nowrap; }
+.ct .cal-cell .s { font-size: 12px; line-height: 1.1; }
 
 /* Charts */
 .ct .chart { position: relative; height: 220px; }
@@ -173,7 +173,7 @@ nav.tabbar {
 nav.tabbar button {
   max-width: none; padding: 8px 0 6px; border: none; border-bottom: none; background: transparent;
   display: flex; flex-direction: column; align-items: center; gap: 2px;
-  font-size: 10.5px; font-weight: 700; color: var(--text3);
+  font-size: 12px; font-weight: 700; color: var(--text3);
 }
 nav.tabbar button.active { color: var(--text); border-bottom: none; }
 nav.tabbar .tab-ico { width: 24px; height: 24px; }
@@ -189,7 +189,7 @@ details.guide-item .guide-text { margin-top: 8px; }
 .ct .nbar { margin-bottom: 6px; }
 .ct .nbar .prog { margin: 4px 0 2px; height: 7px; }
 .ct .nutri-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 8px; }
-.ct .nutri-grid .field label { font-size: 11px; }
+.ct .nutri-grid .field label { font-size: 12px; }
 .ct .add-mark { font-size: 20px; font-weight: 700; color: var(--text2); width: 28px; text-align: center; }
 .ct .list-item.added .add-mark::after { content: '✓'; }
 .ct .list-item.added .add-mark { color: var(--good); font-size: 0; }
@@ -227,7 +227,7 @@ details.guide-item .guide-text { margin-top: 8px; }
 .ct .sum-arrow { color: var(--text3); }
 .ct .mini-prog { width: 46px; height: 6px; border-radius: 3px; background: var(--progress-track); overflow: hidden; flex-shrink: 0; }
 .ct .mini-prog > span { display: block; height: 100%; background: var(--accent); }
-.ct .chip-btn { border: 1px solid var(--border); background: var(--card2); color: var(--text); border-radius: 20px; padding: 3px 10px; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit; }
+.ct .chip-btn { border: 1px solid var(--border); background: var(--card2); color: var(--text); border-radius: 20px; padding: 3px 10px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
 .ct details.card > summary { cursor: pointer; font-weight: 700; color: var(--text2); list-style: none; }
 .ct details.card > summary::-webkit-details-marker { display: none; }
 
@@ -310,7 +310,7 @@ html, body, * { touch-action: manipulation; }
 .ct .wp-ind.small .tempo-track { display: none; } /* 棒人間が動きを見せるので、テンポのボールは出さない */
 
 /* 予定とやったこと（実績）を分ける */
-.ct .day-sec .day-tag { font-size: 11px; font-weight: 800; letter-spacing: .04em; color: var(--text2); margin: 2px 0 4px; }
+.ct .day-sec .day-tag { font-size: 12px; font-weight: 800; letter-spacing: .04em; color: var(--text2); margin: 2px 0 4px; }
 .ct .done-sec { background: var(--tone-good-bg); border-radius: 10px; padding: 6px 10px 2px; margin-top: 8px; }
 .ct .done-sec .day-tag { color: var(--tone-good-fg); }
 .ct .done-sec .list-item { background: transparent; border-bottom-color: rgba(0, 0, 0, .06); }
@@ -319,3 +319,35 @@ html, body, * { touch-action: manipulation; }
 .ct .plan-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--text2); padding: 2px 0; cursor: pointer; }
 .ct .plan-sec .day-tag { color: var(--text3, #94a3b8); }
 .ct .done-sec { border: 1.5px solid var(--tone-good-fg); }
+
+/* ---- アクセシビリティ（JIS X 8341-3 / WCAG 2.2）---- */
+/* 押す場所は 24px 以上（できるだけ 32px 以上） */
+.ct .link { min-height: 32px; padding: 4px 6px; display: inline-flex; align-items: center; }
+.ct .chip-btn { min-height: 32px; padding: 6px 12px; }
+.ct .btn-sm { min-height: 36px; }
+.ct .icon-btn { min-width: 40px; min-height: 40px; }
+.ct input[type="checkbox"] { width: 24px; height: 24px; flex: 0 0 auto; }
+.ct label.row { min-height: 40px; cursor: pointer; }
+.ct .how-link { display: inline-block; min-height: 26px; padding: 3px 0; }
+.ct .chk { width: 30px; height: 30px; }
+.ct summary { min-height: 32px; display: list-item; padding: 4px 0; cursor: pointer; }
+.ct .plan-line { min-height: 36px; }
+/* キーボードで操作したとき、今どこにいるかを見えるように */
+:focus-visible { outline: 3px solid #2563eb !important; outline-offset: 2px !important; border-radius: 4px; }
+/* 「視差効果を減らす」の設定では、動き（アニメーション・スライド）を止める */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+/* 色のついた背景の上の補足の文字は、背景とのコントラストを確保する */
+.ct .notice .muted, .ct .done-sec .muted, .ct .done-sec .meta { color: var(--text); }
+[data-theme="dark"] .ct .type-badge.outline { color: var(--text) !important; }
+/* 設定の「使い方」など、旧画面の開閉の見出しも押しやすく */
+#page-settings summary { min-height: 36px; padding: 6px 0; cursor: pointer; }
+
+/* 設定のグループ（開閉） */
+#page-settings .set-group { margin-bottom: 10px; }
+#page-settings .set-group > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 12px 16px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; font-weight: 800; font-size: 15px; color: var(--text); }
+#page-settings .set-group > summary::-webkit-details-marker { display: none; }
+#page-settings .set-group > summary::after { content: '›'; font-size: 22px; color: var(--text2); transform: rotate(90deg); transition: transform .15s; }
+#page-settings .set-group[open] > summary { margin-bottom: 10px; }
+#page-settings .set-group[open] > summary::after { transform: rotate(-90deg); }

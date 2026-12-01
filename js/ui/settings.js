@@ -8,7 +8,10 @@ import { trainingZones, realisticGoal } from '../core/fitness.js';
 import { openWeeklyReport } from './review.js';
 import { ValidationError } from '../data/repo.js';
 
-export function renderSettings(root, ctx) {
+// 設定画面は、グループ（大会・目標・食事 / 練習 / 連携 / アカウント・表示・データ）ごとに描く（index.html の各グループの中）
+
+/** 大会・目標・食事 */
+export function renderGoalSettings(root, ctx) {
   const st = ctx.repo.state;
   const s = st.settings;
   const ms = s.weightPlan.milestones;
@@ -19,19 +22,15 @@ export function renderSettings(root, ctx) {
       <div class="field"><label>大会日</label><input type="date" name="raceDate" value="${esc(s.race.date)}"><div class="err" data-err="raceDate"></div></div>
       <div class="field"><label>目標タイム（時:分:秒）</label><input type="text" name="targetTime" inputmode="numeric" value="${esc(fmtDuration(s.race.targetTimeSec))}"><div class="err" data-err="targetTimeSec"></div>
         <div class="xsmall muted" data-pace>目標ペース ${fmtPace(s.race.targetTimeSec / s.race.distanceKm)}/km</div></div>
-      <div class="field"><label class="row"><input type="checkbox" name="deficitAuto" ${s.nutrition.deficitAuto !== false ? 'checked' : ''} style="width:auto"> 食事の目標を減量計画のペースに合わせる</label>
+      <div class="field"><label class="row"><input type="checkbox" name="deficitAuto" ${s.nutrition.deficitAuto !== false ? 'checked' : ''}> 食事の目標を減量計画のペースに合わせる</label>
         <div class="xsmall muted">1日のカロリー赤字を計画の減り方から自動で決めます（上限 ${esc(s.nutrition.maxDeficitKcal ?? 700)}kcal）。</div></div>
-      <div class="field"><label class="row"><input type="checkbox" name="conservative" ${s.nutrition.conservative !== false ? 'checked' : ''} style="width:auto"> 推定の食事は悲観的に数える（おすすめ）</label>
+      <div class="field"><label class="row"><input type="checkbox" name="conservative" ${s.nutrition.conservative !== false ? 'checked' : ''}> 推定の食事は悲観的に数える（おすすめ）</label>
         <div class="xsmall muted">AI や手入力の推定は、食塩 +20%・脂質とカロリー +10%・タンパク質 −10%・炭水化物 −5% で数えます。登録メニューの値はそのまま。</div></div>
       <div class="field" data-deficit-manual ${s.nutrition.deficitAuto !== false ? 'hidden' : ''}><label>1日の目標カロリー赤字 (kcal)</label><input type="number" name="deficitKcal" inputmode="numeric" step="50" value="${esc(s.nutrition.deficitKcal)}"><div class="err" data-err="deficitKcal"></div>
         <div class="xsmall muted">目安 300〜500kcal。糖質の下限は練習内容に応じて自動で確保します。</div></div>
-      <div class="xsmall muted mb8">身長 ${esc(s.body.heightCm)}cm · 目標体重 ${fmtKg(s.body.targetWeight)}kg（この画面の「体重の目標」で変更できます）</div>
+      <div class="xsmall muted mb8">身長 ${esc(s.body.heightCm)}cm · 目標体重 ${fmtKg(s.body.targetWeight)}kg（下の「体重の目標」で変更できます）</div>
       <button class="btn btn-primary btn-block" type="submit">保存</button>
     </form>
-
-    <div class="card"><button class="link" data-act="open-report">📝 先週のレポートを見る ›</button></div>
-
-    ${paceCard(ctx)}
 
     <div class="card" data-form="plan">
       <div class="card-title">減量計画（マイルストーン）</div>
@@ -40,20 +39,38 @@ export function renderSettings(root, ctx) {
       <div class="row mt8"><button class="btn btn-ghost btn-sm" data-act="add-ms">＋ 行を追加</button><span class="grow"></span><button class="btn btn-primary btn-sm" data-act="save-ms">計画を保存</button></div>
       ${ev.segments.map((g) => `<div class="xsmall mt4">${esc(formatYMD(g.from))}〜: 週 ${g.kgPerWeek}kg（${g.pctPerWeek}%）<span class="chip tone-${RATE_LEVELS[g.level].tone}">${RATE_LEVELS[g.level].label}</span></div>`).join('')}
       <div class="xsmall muted mt8">体重の 0.5〜0.8%/週 が走力を保ちやすい推奨範囲、1%/週 を超えると警告します。</div>
-    </div>
+    </div>`;
+  bindGoal(root, ctx);
+}
 
-    ${garminCard(ctx)}
-    ${healthCard(ctx)}
+/** 練習（ペース・心拍・攻めモード） */
+export function renderTrainingSettings(root, ctx) {
+  root.innerHTML = paceCard(ctx);
+  bindTraining(root, ctx);
+}
 
+/** 連携（Garmin・iPhone の歩数） */
+export function renderLinkSettings(root, ctx) {
+  root.innerHTML = `${garminCard(ctx)}${healthCard(ctx)}`;
+  root.querySelector('[data-act="copy-uid"]')?.addEventListener('click', async () => {
+    const v = root.querySelector('[data-uid]').value;
+    try { await navigator.clipboard.writeText(v); toast('コピーしました'); } catch { root.querySelector('[data-uid]').select(); toast('選択した ID をコピーしてください'); }
+  });
+}
+
+/** データ（レポート・書き出し・読み込み） */
+export function renderDataSettings(root, ctx) {
+  const st = ctx.repo.state;
+  root.innerHTML = `
+    <div class="card"><button class="link" data-act="open-report">先週のレポートを見る ›</button></div>
     <div class="card">
       <div class="card-title">データ</div>
       <div class="small mb8">Googleでログインしていれば、ラン・筋トレ・食事・コンディションの記録、練習計画、設定も体重と同じように他の端末と同期されます。念のためのバックアップとして書き出すこともできます。</div>
       <div class="btn-row"><button class="btn btn-ghost" data-act="export">書き出し（JSON）</button>
         <label class="btn btn-ghost">読み込み<input type="file" accept="application/json,.json" data-act="import" hidden></label></div>
       <div class="xsmall muted mt8">体重 ${Object.keys(st.weights).length}件 · ラン ${st.runs.length}件 · 食事 ${st.meals.length}件 · 筋トレ ${st.strength.length}件 · 体調 ${Object.keys(st.recovery).length}件 · 予定 ${st.planSessions.length}件${st.meta.updatedAt ? ` · 最終更新 ${esc(new Date(st.meta.updatedAt).toLocaleString('ja-JP'))}` : ''}</div>
-    </div>
-  `;
-  bind(root, ctx);
+    </div>`;
+  bindData(root, ctx);
 }
 
 const GARMIN_GUIDE = 'https://github.com/kizunajamjam/weight-tracker/blob/master/docs/GARMIN_SETUP.md';
@@ -130,7 +147,7 @@ function garminCard(ctx) {
     <div class="mt8"><a class="link" href="${GARMIN_GUIDE}" target="_blank" rel="noopener">設定手順を見る ›</a></div>
     ${uid ? `<div class="field mt8"><label>あなたのユーザーID（GitHub の FIREBASE_UID に登録）</label>
         <div class="row"><input type="text" readonly value="${esc(uid)}" data-uid class="grow"><button class="btn btn-ghost btn-sm" data-act="copy-uid">コピー</button></div></div>`
-      : '<div class="xsmall muted mt8">ユーザーIDを表示するには、この画面の上の「Googleでログイン」からログインしてください。</div>'}
+      : '<div class="xsmall muted mt8">ユーザーIDを表示するには、「アカウント・表示・データ」の「Googleでログイン」からログインしてください。</div>'}
   </div>`;
 }
 
@@ -141,7 +158,7 @@ function msRow(m) {
     <button class="icon-btn" data-act="del-ms" style="flex:0" aria-label="削除">✕</button></div>`;
 }
 
-function bind(root, ctx) {
+function bindGoal(root, ctx) {
   const form = root.querySelector('[data-form="settings"]');
   form.targetTime.addEventListener('input', () => {
     const t = parseDuration(form.targetTime.value);
@@ -176,6 +193,9 @@ function bind(root, ctx) {
     }
   });
 
+}
+
+function bindTraining(root, ctx) {
   const paceBox = root.querySelector('[data-form="pace"]');
   paceBox.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act="hr-zones-done"]');
@@ -190,13 +210,10 @@ function bind(root, ctx) {
     toast('保存しました');
   });
 
+}
+
+function bindData(root, ctx) {
   root.querySelector('[data-act="open-report"]').addEventListener('click', () => openWeeklyReport(ctx));
-
-  root.querySelector('[data-act="copy-uid"]')?.addEventListener('click', async () => {
-    const v = root.querySelector('[data-uid]').value;
-    try { await navigator.clipboard.writeText(v); toast('コピーしました'); } catch { root.querySelector('[data-uid]').select(); toast('選択した ID をコピーしてください'); }
-  });
-
   root.querySelector('[data-act="export"]').addEventListener('click', () => {
     const blob = new Blob([ctx.repo.exportJSON()], { type: 'application/json' });
     const a = document.createElement('a');

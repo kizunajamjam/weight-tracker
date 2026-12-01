@@ -9,9 +9,9 @@ import { renderWeight } from './ui/weight.js';
 import { renderTraining } from './ui/training.js';
 import { renderMeals } from './ui/meals.js';
 import { renderPlan } from './ui/plan.js';
-import { renderSettings } from './ui/settings.js';
+import { renderGoalSettings, renderTrainingSettings, renderLinkSettings, renderDataSettings } from './ui/settings.js';
 import { destroyIn } from './ui/charts.js';
-import { esc } from './ui/dom.js';
+import { esc, linkLabels } from './ui/dom.js';
 import { setRunCheck } from './ui/forms.js';
 import { checkEasyRun } from './core/intensity.js';
 import { trainingZones } from './core/fitness.js';
@@ -29,7 +29,7 @@ const VIEWS = {
   runs: [['ct-runs', renderTraining]],
   meals: [['ct-meals', renderMeals]],
   plan: [['ct-plan', renderPlan]],
-  settings: [['ct-settings', renderSettings]],
+  settings: [['ct-set-goal', renderGoalSettings], ['ct-set-training', renderTrainingSettings], ['ct-set-links', renderLinkSettings], ['ct-set-data', renderDataSettings]],
 };
 
 function activePage() {
@@ -56,7 +56,29 @@ function render(ctx, page = activePage()) {
   }
 }
 
+// 画面が描き直されるたびに、フォームのラベルと入力欄を結びつける（アクセシビリティ）
+let labelTimer = 0;
+new MutationObserver(() => {
+  cancelAnimationFrame(labelTimer);
+  labelTimer = requestAnimationFrame(() => document.querySelectorAll('.ct').forEach(linkLabels));
+}).observe(document.body, { childList: true, subtree: true });
+
+// 設定のグループの開閉を覚える（端末ごと）
+function restoreSettingGroups() {
+  const KEY = 'wt-setting-groups';
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { saved = {}; }
+  document.querySelectorAll('#page-settings details.set-group').forEach((d) => {
+    if (d.dataset.group in saved) d.open = saved[d.dataset.group];
+    d.addEventListener('toggle', () => {
+      saved[d.dataset.group] = d.open;
+      try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* 保存できなくても続行 */ }
+    });
+  });
+}
+
 function start() {
+  restoreSettingGroups();
   if (!WT) { console.error('WT bridge not found'); return; }
   let repo;
   try {

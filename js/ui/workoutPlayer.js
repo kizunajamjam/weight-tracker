@@ -115,7 +115,7 @@ export function clearProgress(key) {
 
 /** 声の設定（開始画面に出す） */
 export function voiceOptionsHtml(opts) {
-  return `<label class="row small mt8"><input type="checkbox" data-voice-opt="voice" ${opts.voice ? 'checked' : ''} style="width:auto"> 声で案内する（オフならビープ音だけ）</label>
+  return `<label class="row small mt8"><input type="checkbox" data-voice-opt="voice" ${opts.voice ? 'checked' : ''}> 声で案内する（オフならビープ音だけ）</label>
     <div class="row wrap small mt4"><span>話す速さ</span>${VOICE_RATES.map((r) => `<button type="button" class="chip-btn ${opts.rate === r.key ? 'on' : ''}" data-voice-rate="${r.key}">${r.label}</button>`).join('')}
       <button type="button" class="chip-btn" data-voice-test>🔈 声のテスト</button></div>`;
 }
@@ -189,7 +189,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
         <li>マナーモードだと音が出ないことがあります。音量も確認してください</li>
       </ul>`}
       ${voiceOptionsHtml(opts)}
-      ${!simple && maxSetsOf > 2 ? `<label class="row small mt4"><input type="checkbox" data-wp-opt="less" ${opts.maxSets ? 'checked' : ''} style="width:auto"> 今日は2セット（2周）にする</label>` : ''}
+      ${!simple && maxSetsOf > 2 ? `<label class="row small mt4"><input type="checkbox" data-wp-opt="less" ${opts.maxSets ? 'checked' : ''}> 今日は2セット（2周）にする</label>` : ''}
       ${simple ? '' : `<div class="field mt8"><span class="lbl">進め方</span>
         <div class="seg seg-col">
           <button type="button" data-wp-mode="" class="${opts.interval ? '' : 'on'}">回数とテンポ（メニューの回数・休憩）</button>
