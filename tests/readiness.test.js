@@ -119,3 +119,21 @@ test('カロリー赤字は減量計画のペースに連動（上限・先行�
   assert.equal(planDeficit({ milestones: ms, date: '2027-01-25' }).kcal, 0, '維持の期間');
   assert.equal(planDeficit({ milestones: [], date: '2026-12-01' }), null);
 });
+
+test('減量が速くても、自分で決めた計画どおりなら注意だけ', () => {
+  const runs = [];
+  const onPlan = assessReadiness({ runs, today: '2026-12-10', weightLossPctPerWeek: 1.5, plannedLossPctPerWeek: 1.5 });
+  assert.ok(onPlan.reasons.some((r) => r.tone === 'muted' && /計画どおり/.test(r.text)));
+  const over = assessReadiness({ runs, today: '2026-12-10', weightLossPctPerWeek: 2.2, plannedLossPctPerWeek: 1.5 });
+  assert.ok(over.reasons.some((r) => r.tone === 'warn' && /速すぎ/.test(r.text)));
+});
+
+test('練習・試合の翌朝やカーボローディング中の体重増は、糖質と水分だと知らせる', async () => {
+  const { weightBlip } = await import('../js/core/summary.js');
+  const weights = { '2026-12-05': { weight: 68 }, '2026-12-06': { weight: 68.1 }, '2026-12-07': { weight: 67.9 }, '2026-12-08': { weight: 68.0 }, '2026-12-09': { weight: 68.8 } };
+  const base = { weights, runs: [], settings: { race: { date: '2027-01-31' } } };
+  const plan = [{ date: '2026-12-08', type: 'threshold', distanceKm: 10 }];
+  assert.match(weightBlip({ ...base, planSessions: plan }, '2026-12-09'), /糖質と水分/);
+  assert.equal(weightBlip({ ...base, planSessions: [] }, '2026-12-09'), null, 'きつい練習の翌日でなければ出さない');
+  assert.match(weightBlip({ ...base, planSessions: [], settings: { race: { date: '2026-12-10' } } }, '2026-12-09'), /カーボローディング/);
+});

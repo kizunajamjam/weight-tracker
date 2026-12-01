@@ -131,7 +131,25 @@ export function planWeightAt(milestones, date) {
   return ms[ms.length - 1].weight;
 }
 
-/** ユーザー希望の計画（例: 1か月 -4.5kg → 1か月 -1.0kg）からマイルストーンを生成 */
+/** 希望の計画の説明（例: 「1か月 -5kg → 維持」） */
+export function desiredPlanLabel(steps) {
+  return steps.map((st, i) => (st.lossKg > 0 ? `${i ? '' : `${st.months}か月 `}-${st.lossKg}kg` : '維持')).join(' → ');
+}
+
+/** 計画上の、その日から1週間の減量ペース（体重に対する %/週）。計画がなければ null */
+export function planRatePctAt(milestones, date) {
+  const now = planWeightAt(milestones, date);
+  if (now == null) return null;
+  const next = planWeightAt(milestones, addDays(date, 7));
+  return Math.round(((now - next) / now) * 1000) / 10;
+}
+
+/** 減量が速いが、自分で決めた計画どおりのペースか（計画 +0.3%/週 まで） */
+export function onPlanFast(actualPct, plannedPct) {
+  return actualPct != null && plannedPct != null && actualPct > 0.8 && actualPct <= plannedPct + 0.3;
+}
+
+/** ユーザー希望の計画（例: 1か月 -5kg → 維持）からマイルストーンを生成 */
 export function buildDesiredPlan(startDate, startWeight, steps) {
   const ms = [{ date: startDate, weight: round1(startWeight) }];
   let date = startDate, w = startWeight, months = 0;

@@ -14,13 +14,14 @@ export const DEFAULT_SETTINGS = Object.freeze({
     targetWeight: 65.0,
     defaultStartWeight: 70.0,
   },
-  // 減量計画（ユーザー希望値: 最初の1か月 -4.5kg、次の1か月 -1.0kg）
+  // 減量計画（ユーザー希望値: 最初の1か月 -5.0kg（水分を含む）、その後は大会まで維持）
   // milestones は起動時（移行時）に開始日・開始体重から生成する
   weightPlan: {
     desiredSteps: [
-      { months: 1, lossKg: 4.5 },
-      { months: 1, lossKg: 1.0 },
+      { months: 1, lossKg: 5.0 },
+      { months: 1, lossKg: 0 },
     ],
+    desiredVersion: 2,  // 希望値を変えたら上げる（希望の計画を使っている人の計画を作り直す）
     milestones: [],     // [{ date, weight }]
     source: 'desired',  // 'desired' | 'safe' | 'custom'
   },

@@ -20,9 +20,22 @@ test('初回: 空の state を作り、最新体重から希望の減量計画�
   const st = new MemStorage();
   const s = loadState(st, '2026-11-30', weightsFromRecords(RECORDS));
   assert.equal(s.schemaVersion, SCHEMA_VERSION);
-  assert.deepEqual(s.settings.weightPlan.milestones.map((m) => m.weight), [70.2, 65.7, 64.7]);
+  assert.deepEqual(s.settings.weightPlan.milestones.map((m) => m.weight), [70.2, 65.2, 65.2]);
   const saved = JSON.parse(st.getItem(STATE_KEY));
   assert.equal(saved.weights, undefined, '体重は保存しない（records が正）');
+});
+
+test('希望値が変わったら、希望の計画だけ同じ開始日・開始体重で作り直す（安全・カスタムはそのまま）', () => {
+  const old = (source) => ({ schemaVersion: SCHEMA_VERSION, runs: [], planSessions: [], settings: { weightPlan: {
+    desiredSteps: [{ months: 1, lossKg: 4.5 }, { months: 1, lossKg: 1.0 }], source,
+    milestones: [{ date: '2026-11-25', weight: 70.0 }, { date: '2026-12-25', weight: 65.5 }, { date: '2027-01-25', weight: 64.5 }] } } });
+  const a = migrate(old('desired'), '2026-12-01');
+  assert.ok(a.changed);
+  assert.deepEqual(a.state.settings.weightPlan.milestones, [{ date: '2026-11-25', weight: 70 }, { date: '2026-12-25', weight: 65 }, { date: '2027-01-25', weight: 65 }]);
+  assert.equal(a.state.settings.weightPlan.desiredSteps[0].lossKg, 5);
+  const c = migrate(old('custom'), '2026-12-01');
+  assert.equal(c.state.settings.weightPlan.milestones[1].weight, 65.5, 'カスタムは変えない');
+  assert.equal(migrate(a.state, '2026-12-02').changed, false, '2回目は何もしない');
 });
 
 test('既存の体重記録（weight_records）には触れない', () => {

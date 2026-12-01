@@ -49,7 +49,7 @@ function morningCard(vm) {
   if (w != null) {
     return `<div class="card slim"><div class="row between">
         <span class="small">⚖️ 今朝 <strong>${fmtKg(w)}kg</strong>${r ? ` · ${esc(recoverySummary(r))}` : ''}</span>
-        <button class="link" data-act="edit-checkin">${r ? '編集' : '体調も記録'}</button></div>${g}</div>`;
+        <button class="link" data-act="edit-checkin">${r ? '編集' : '体調も記録'}</button></div>${vm.weight.blip ? `<div class="xsmall muted mt4">💧 ${esc(vm.weight.blip)}</div>` : ''}${g}</div>`;
   }
   return `<div class="card slim">
     <form class="row" data-form="quick-weight" novalidate>
@@ -76,7 +76,7 @@ function summaryCard(vm, ctx) {
       <span class="sum-ico">${icon}</span><span class="sum-label">${label}</span><span class="sum-val">${value}</span>${extra}<span class="sum-arrow">›</span></div>`;
   const rows = [
     row('graph', '⚖️', '体重', w.avg7 ? `${fmtKg(w.avg7.avg)}kg <span class="muted">· 目標まで ${w.remaining > 0 ? `${fmtKg(w.remaining)}kg` : '達成'}</span>` : '<span class="muted">記録なし</span>',
-      rate ? toneChip(rate.tone, rate.label) : ''),
+      w.onPlanFast ? toneChip('warn', '計画どおり') : rate ? toneChip(rate.tone, rate.label) : ''),
     row('plan', '🏃', '今週', `${wk.actualKm} / ${wk.targetKm}km <span class="muted">· ${wk.actualRuns}回</span>`,
       `<span class="mini-prog"><span style="width:${Math.min(100, wk.pct ?? 0)}%"></span></span>`),
     row('meals', '🍚', '食事', `${n.totals.kcal.toLocaleString()} / ${n.targets.kcal.toLocaleString()}kcal <span class="muted">· P ${Math.round(n.totals.protein)}/${n.targets.protein}g</span>`),

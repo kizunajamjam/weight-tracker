@@ -18,7 +18,7 @@ export const READINESS_LEVELS = Object.freeze({
  * @param {number|null} [p.weightLossPctPerWeek] 減量ペース（%/週）
  * @param {object} [p.recovery] 毎日のコンディション { 'YYYY-MM-DD': { sleepHours, sleepQuality, fatigue, soreness, painLevel, painLocation, condition } }
  */
-export function assessReadiness({ runs, today, weightLossPctPerWeek = null, recovery = {}, garminDaily = null }) {
+export function assessReadiness({ runs, today, weightLossPctPerWeek = null, plannedLossPctPerWeek = null, recovery = {}, garminDaily = null }) {
   const reasons = [];
   let level = 'good';
   const raise = (lv) => { if (lv === 'rest' || (lv === 'caution' && level === 'good')) level = lv; };
@@ -75,7 +75,9 @@ export function assessReadiness({ runs, today, weightLossPctPerWeek = null, reco
   // 減量ペース
   // 減量ペースは注意喚起のみ（これだけで練習を軽くする判定にはしない）
   if (weightLossPctPerWeek != null && weightLossPctPerWeek > 1.0) {
-    reasons.push({ tone: 'warn', text: '減量ペースが速すぎます。エネルギー不足は疲労・怪我の原因になります。' });
+    // 自分で決めた計画どおりなら、注意だけ（計画より速いときは警告）
+    if (plannedLossPctPerWeek != null && weightLossPctPerWeek <= plannedLossPctPerWeek + 0.3) reasons.push({ tone: 'muted', text: '減量は計画どおり（速めのペース）。きつい練習の日の糖質は削らないようにしましょう。' });
+    else reasons.push({ tone: 'warn', text: '減量ペースが速すぎます。エネルギー不足は疲労・怪我の原因になります。' });
   }
 
   // 毎日のコンディション記録（今日の分。なければ昨日の分）

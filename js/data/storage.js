@@ -109,8 +109,19 @@ export function migrate(current, today, weights = {}) {
     state = step(state);
     changed = true;
   }
+  // 希望の減量計画の版（補完の前に読む。補完すると新しい版で埋まるため）
+  const desiredVer = state.settings?.weightPlan?.desiredVersion ?? 1;
   // 設定・コレクションの不足を補完（項目追加に強くする）
   state.settings = deepMergeDefaults(state.settings, DEFAULT_SETTINGS);
+  // 希望値が変わったら、希望の計画を使っている人だけ同じ開始日・開始体重で作り直す（安全・カスタムの計画はそのまま）。
+  // どの端末でも同じ結果になるため、同期の更新時刻は進めない
+  const wp = state.settings.weightPlan;
+  if (desiredVer < DEFAULT_SETTINGS.weightPlan.desiredVersion) {
+    wp.desiredSteps = clone(DEFAULT_SETTINGS.weightPlan.desiredSteps);
+    if (wp.source === 'desired' && wp.milestones?.length) wp.milestones = buildDesiredPlan(wp.milestones[0].date, wp.milestones[0].weight, wp.desiredSteps);
+    wp.desiredVersion = DEFAULT_SETTINGS.weightPlan.desiredVersion;
+    changed = true;
+  }
   for (const k of ['runs', 'planSessions', 'meals', 'mealPresets', 'strength']) if (!Array.isArray(state[k])) state[k] = [];
   if (!state.recovery || typeof state.recovery !== 'object') state.recovery = {};
   if (!state.stretchLog || typeof state.stretchLog !== 'object' || Array.isArray(state.stretchLog)) state.stretchLog = {};

@@ -3,7 +3,7 @@
 // 来週に向けたポイントを作る。
 
 import { addDays, dateRange, weekStart } from './date.js';
-import { toSeries, windowAverage, planWeightAt, classifyLossRate, RATE_LEVELS } from './weight.js';
+import { toSeries, windowAverage, planWeightAt, classifyLossRate, RATE_LEVELS, planRatePctAt, onPlanFast } from './weight.js';
 import { weekPlanSummary, phaseFor, effectiveSession } from './plan.js';
 import { SKIP_REASONS, PLAN_TYPES } from './config.js';
 import { intensityBalance } from './intensity.js';
@@ -43,6 +43,7 @@ export function buildWeeklyReview(state, anyDate, today, nutritionOf = null) {
     avg: wThis ? r1(wThis.avg) : null, n: wThis?.n ?? 0, change, lossPct,
     level: lossPct != null ? classifyLossRate(lossPct) : null,
     planned: planned != null ? r1(planned) : null,
+    onPlan: onPlanFast(lossPct, planRatePctAt(s.weightPlan.milestones, from)),
     vsPlan: wThis && planned != null ? r1(wThis.avg - planned) : null,
   };
 
@@ -110,7 +111,8 @@ export function reviewPoints(rv) {
   const p = [];
   const add = (prio, tone, text) => p.push({ prio, tone, text });
   if (rv.recovery.painDays >= 2) add(10, 'danger', `痛み・違和感の記録が${rv.recovery.painDays}回ありました。来週は強度を落とし、続くようなら受診を。`);
-  if (rv.weight.level === 'too_fast') add(9, 'danger', `体重が1週間で ${-rv.weight.change}kg 減りました（${rv.weight.lossPct}%）。速すぎるので、ラン前後の糖質を増やしましょう。`);
+  if (rv.weight.level === 'too_fast' && rv.weight.onPlan) add(5, 'warn', `体重は ${-rv.weight.change}kg 減で計画どおりです（${rv.weight.lossPct}%/週・速めのペース）。ポイント練習とロング走の日は糖質を削らず、練習の質を守りましょう。`);
+  else if (rv.weight.level === 'too_fast') add(9, 'danger', `体重が1週間で ${-rv.weight.change}kg 減りました（${rv.weight.lossPct}%）。速すぎるので、ラン前後の糖質を増やしましょう。`);
   else if (rv.weight.level === 'gain') add(6, 'warn', `体重が ${rv.weight.change}kg 増えました。間食や脂質の多い食事を見直しましょう。`);
   else if (rv.weight.level === 'good' || rv.weight.level === 'slow') add(2, 'good', `体重は ${RATE_LEVELS[rv.weight.level].label}（${rv.weight.change}kg）。この調子で。`);
   if (rv.recovery.hrv != null && rv.recovery.hrvPrev != null && rv.recovery.hrv < rv.recovery.hrvPrev * 0.9) add(8, 'warn', `HRV が前週より下がっています（${rv.recovery.hrvPrev}→${rv.recovery.hrv}ms）。疲労がたまっているサインです。来週の前半は軽めに。`);
