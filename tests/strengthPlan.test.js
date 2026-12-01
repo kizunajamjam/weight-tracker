@@ -10,11 +10,13 @@ const RACE = '2027-01-31';
 const gen = () => generatePlan({ startDate: '2026-11-30', raceDate: RACE, racePaceSec: 256, weekdays: DEFAULT_SETTINGS.training.weekdays });
 const HARD = ['interval', 'threshold', 'long', 'race', 'soccer'];
 
-test('基礎期は週2回（A: 脚・B: 股関節）、大会週はなし', () => {
+test('週3回（A: 脚・B: 股関節・C: 減量サーキット）、調整期は1回、大会週はなし', () => {
   const plan = gen();
   const w = weekStrengthPlan(plan, '2026-12-14', RACE); // 強化期
-  assert.equal(w.length, 2);
-  assert.deepEqual(w.map((x) => x.menu.key), ['buildA', 'buildB']);
+  assert.equal(w.length, 3);
+  assert.deepEqual(w.map((x) => x.menu.key), ['buildA', 'buildB', 'circuitC']);
+  assert.equal(w[2].date, '2026-12-20', 'C はロング走の翌日の休養日（日曜）');
+  assert.equal(weekStrengthPlan(plan, '2027-01-04', RACE)[2].menu.key, 'circuitLight', '特異期は軽め');
   assert.equal(weekStrengthPlan(plan, '2026-11-30', RACE)[0].menu.key, 'baseA');
   assert.equal(strengthTargetFor(plan, '2027-01-25', RACE), 0, '大会週は筋トレなし');
   assert.equal(strengthTargetFor(plan, '2027-01-18', RACE), 1, '調整期は1回');
@@ -29,7 +31,8 @@ test('脚の筋トレはポイント練習の日に。きつい練習・試合�
       const same = plan.filter((s) => s.date === date).map((s) => s.type);
       assert.ok(!same.includes('soccer') && !same.includes('race'), `${date} 試合・大会の日`);
       if (menu.key.endsWith('A')) assert.ok(!next.some((t) => HARD.includes(t)), `${date} ${menu.key} の翌日が ${next}`);
-      else assert.ok(!next.includes('soccer') && !next.includes('race'), `${date} B の翌日が試合`);
+      else if (menu.key.endsWith('B')) assert.ok(!next.includes('soccer') && !next.includes('race'), `${date} B の翌日が試合`);
+      else assert.ok(!next.includes('soccer') && addDays(date, 1) !== RACE, `${date} C の翌日が試合・大会`);
     }
   }
   assert.equal(strengthPlanOn(plan, '2026-12-15', RACE)?.key, 'buildA', '火曜の閾値走の日に A');
@@ -39,6 +42,9 @@ test('A と B は2日以上あける', () => {
   const plan = gen();
   for (let ws = '2026-11-30'; ws < '2027-01-18'; ws = addDays(ws, 7)) {
     const w = weekStrengthPlan(plan, ws, RACE);
-    if (w.length === 2) assert.ok(Math.abs(Date.parse(w[1].date) - Date.parse(w[0].date)) >= 2 * 864e5, ws);
+    const a = w.find((x) => x.menu.key.endsWith('A'));
+    const b = w.find((x) => x.menu.key.endsWith('B'));
+    if (a && b) assert.ok(Math.abs(Date.parse(b.date) - Date.parse(a.date)) >= 2 * 864e5, ws);
+    assert.equal(new Set(w.map((x) => x.date)).size, w.length, `${ws} 同じ日に2つ入れない`);
   }
 });

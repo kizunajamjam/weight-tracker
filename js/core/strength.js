@@ -28,6 +28,7 @@ export const EXERCISES = Object.freeze([
   { id: 'sideplank', name: 'サイドプランク', category: 'core', unit: 'sec' },
   { id: 'deadbug', name: 'デッドバグ', category: 'core', unit: 'reps' },
   { id: 'birddog', name: 'バードドッグ', category: 'core', unit: 'reps' },
+  { id: 'mountainclimber', name: 'マウンテンクライマー', category: 'core', unit: 'sec' },
   { id: 'pushup', name: 'プッシュアップ', category: 'upper', unit: 'reps' },
   { id: 'invrow', name: '斜め懸垂（インバーテッドロウ）', category: 'upper', unit: 'reps' },
   { id: 'pikepushup', name: 'パイクプッシュアップ', category: 'upper', unit: 'reps' },

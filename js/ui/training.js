@@ -50,7 +50,7 @@ function renderStrength(root, ctx) {
       ${plan.map((p) => `<div class="list-item"><div class="main"><div class="title">${esc(formatMD(p.date))} ${esc(p.menu.title)} <span class="muted small">約${p.menu.minutes}分</span></div>
         <div class="meta">${p.menu.items.map((it) => exerciseLink(it, ` ${it.sets}×${it.reps}${it.unit === 'sec' ? '秒' : '回'}`)).join(' / ')}</div></div>
         ${ss.some((x) => x.date === p.date) ? toneChip('good', '✅') : ''}</div>`).join('') || '<div class="small muted">今週は筋トレなし（大会に向けて休む週です）。ストレッチだけ続けましょう。</div>'}
-      <div class="xsmall muted mt8">脚の筋トレはポイント練習の日（走った後）に入れて、ジョグの日を楽なまま保ちます。きつい練習・試合の前日には脚の筋トレを入れません。</div>
+      <div class="xsmall muted mt8">A（脚）はポイント練習の日の走った後、B（股関節・体幹）は休養日、C（減量サーキット）はロング走の翌日などの休養日に入れています。きつい練習・試合の前日には脚の筋トレを入れません。C は上半身・体幹が中心のサーキットで、筋肉を落とさずに脂肪を減らすためのものです。</div>
     </div>
     <div class="card"><div class="card-title">部位ごとの最終実施日（2週間以内）</div>
       ${Object.entries(STRENGTH_CATEGORIES).map(([k, label]) => `<div class="row between list-item"><span>${esc(label)}</span>
