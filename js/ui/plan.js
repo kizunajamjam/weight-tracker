@@ -30,13 +30,13 @@ export function renderPlan(root, ctx) {
     </div>
     ${ui.view === 'week' ? weekView(ctx, today) : ui.view === 'month' ? monthView(ctx, today) : '<div data-review></div>'}
     ${ui.view === 'review' ? '' : soccerCard(ctx, today)}
-    <div class="card">
-      <div class="card-title">計画について</div>
-      <div class="small">主練習は週4回（ポイント練習1・ジョグ2・ロング走1）＋余裕がある週は任意の短いランを1回。ハードな練習が連日にならないよう配置しています。
+    <details class="card more">
+      <summary class="small">計画について・再生成</summary>
+      <div class="small mt8">主練習は週4回（ポイント練習1・ジョグ2・ロング走1）＋余裕がある週は任意の短いランを1回。ハードな練習が連日にならないよう配置しています。
       痛みや強い疲労があるときは、ホーム画面の「調整を適用」で軽くするか休みましょう。</div>
       <div class="btn-row"><button class="btn btn-ghost btn-sm" data-act="regen">計画を再生成</button></div>
       <div class="xsmall muted mt4">再生成しても、過去・記録済み・手動で編集した予定は残ります。</div>
-    </div>`;
+    </details>`;
 
   root.querySelector('[data-seg="view"]') && bindSeg(root.querySelector('[data-seg="view"]'), (v) => { ui.view = v || 'week'; renderPlan(root, ctx); });
   // 同じ要素に描き直すことがあるため、addEventListener ではなく onclick で1つだけにする

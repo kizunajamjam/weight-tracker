@@ -153,9 +153,37 @@
 .ct .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .ct .sheet-head h2 { font-size: 16px; }
 
-/* ナビ（7タブ）— 既存の nav をスマホ幅に収める */
-nav.nav-tabs-many button { padding: 14px 0; font-size: 12.5px; min-width: 0; letter-spacing: -0.02em; }
-@media (max-width: 360px) { nav.nav-tabs-many button { font-size: 11px; } }
+/* ---- PWA のレイアウト: 上のバー（ページ名＋設定）と下のタブ ---- */
+header.topbar {
+  position: sticky; top: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: calc(env(safe-area-inset-top) + 8px) 16px 8px;
+  background: var(--card); border-bottom: 1px solid var(--border);
+}
+.topbar-title { font-size: 17px; font-weight: 800; color: var(--text); letter-spacing: .02em; }
+.topbar-btn { background: none; border: none; color: var(--text2); width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 12px; cursor: pointer; }
+.topbar-btn.active { color: var(--text); background: var(--input-bg); }
+.topbar-btn .tab-ico { width: 24px; height: 24px; }
+nav.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 150;
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  background: var(--card); border-top: 1px solid var(--border); border-bottom: none; box-shadow: none;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+nav.tabbar button {
+  max-width: none; padding: 8px 0 6px; border: none; border-bottom: none; background: transparent;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  font-size: 10.5px; font-weight: 700; color: var(--text3);
+}
+nav.tabbar button.active { color: var(--text); border-bottom: none; }
+nav.tabbar .tab-ico { width: 24px; height: 24px; }
+.page { padding-bottom: calc(84px + env(safe-area-inset-bottom)) !important; }
+#toast { bottom: calc(84px + env(safe-area-inset-bottom)) !important; }
+/* 使い方（設定の中） */
+details.guide-item { border-bottom: 1px solid var(--border); padding: 10px 0; }
+details.guide-item:last-child { border-bottom: none; }
+details.guide-item summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--text); }
+details.guide-item .guide-text { margin-top: 8px; }
 
 /* 栄養のバー・食事 */
 .ct .nbar { margin-bottom: 6px; }
@@ -181,3 +209,26 @@ nav.nav-tabs-many button { padding: 14px 0; font-size: 12.5px; min-width: 0; let
 .ct details.st-routine:last-child { border-bottom: none; }
 .ct details.st-routine summary { font-size: 14px; }
 .ct .seg.compact button { font-size: 12px; }
+#toast { transition: transform .3s, opacity .3s; }
+#toast:not(.show) { opacity: 0; pointer-events: none; }
+
+/* ---- ホーム（すっきり版） ---- */
+.ct .hero-line { display: flex; align-items: center; gap: 10px; margin: 2px 4px 12px; }
+.ct .hero-days { font-size: 15px; flex: 1; }
+.ct .hero-days strong { font-family: 'Outfit', sans-serif; font-size: 24px; font-weight: 800; }
+.ct .card.slim { padding-top: 12px; padding-bottom: 12px; }
+.ct .card.slim input[type="number"] { padding: 9px 12px; font-size: 17px; }
+.ct .sum-row { display: flex; align-items: center; gap: 8px; padding: 11px 0; border-bottom: 1px solid var(--border); cursor: pointer; min-height: 44px; }
+.ct .sum-row:last-of-type { border-bottom: none; }
+.ct .sum-ico { width: 22px; text-align: center; }
+.ct .sum-label { font-size: 12px; font-weight: 700; color: var(--text2); width: 52px; flex-shrink: 0; }
+.ct .sum-val { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct .sum-val .muted { font-weight: 500; }
+.ct .sum-arrow { color: var(--text3); }
+.ct .mini-prog { width: 46px; height: 6px; border-radius: 3px; background: var(--progress-track); overflow: hidden; flex-shrink: 0; }
+.ct .mini-prog > span { display: block; height: 100%; background: var(--accent); }
+.ct .chip-btn { border: 1px solid var(--border); background: var(--card2); color: var(--text); border-radius: 20px; padding: 3px 10px; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit; }
+.ct details.card > summary { cursor: pointer; font-weight: 700; color: var(--text2); list-style: none; }
+.ct details.card > summary::-webkit-details-marker { display: none; }
+
+.ct .nowrap { white-space: nowrap; }

@@ -1,4 +1,4 @@
-// 大会・減量計画・バックアップの設定（「計画」タブ下部に表示）
+// 大会・減量計画・連携・バックアップの設定（右上の⚙ の画面に表示）
 import { esc, showErrors, toast, fmtKg } from './dom.js';
 import { validateSettings } from '../core/validation.js';
 import { parseDuration, fmtDuration, fmtPace } from '../core/running.js';
@@ -13,7 +13,6 @@ export function renderSettings(root, ctx) {
   const ms = s.weightPlan.milestones;
   const ev = evaluatePlan(ms, { targetWeight: s.body.targetWeight });
   root.innerHTML = `
-    <div class="section-title">設定</div>
     <form class="card" data-form="settings" novalidate>
       <div class="card-title">大会・目標</div>
       <div class="field"><label>大会日</label><input type="date" name="raceDate" value="${esc(s.race.date)}"><div class="err" data-err="raceDate"></div></div>
@@ -21,7 +20,7 @@ export function renderSettings(root, ctx) {
         <div class="xsmall muted" data-pace>目標ペース ${fmtPace(s.race.targetTimeSec / s.race.distanceKm)}/km</div></div>
       <div class="field"><label>1日の目標カロリー赤字 (kcal)</label><input type="number" name="deficitKcal" inputmode="numeric" step="50" value="${esc(s.nutrition.deficitKcal)}"><div class="err" data-err="deficitKcal"></div>
         <div class="xsmall muted">目安 300〜500kcal。糖質の下限は練習内容に応じて自動で確保します。</div></div>
-      <div class="xsmall muted mb8">身長 ${esc(s.body.heightCm)}cm · 目標体重 ${fmtKg(s.body.targetWeight)}kg（「入力」タブの目標設定で変更できます）</div>
+      <div class="xsmall muted mb8">身長 ${esc(s.body.heightCm)}cm · 目標体重 ${fmtKg(s.body.targetWeight)}kg（この画面の「体重の目標」で変更できます）</div>
       <button class="btn btn-primary btn-block" type="submit">保存</button>
     </form>
 
@@ -102,7 +101,7 @@ function garminCard(ctx) {
     <div class="mt8"><a class="link" href="${GARMIN_GUIDE}" target="_blank" rel="noopener">設定手順を見る ›</a></div>
     ${uid ? `<div class="field mt8"><label>あなたのユーザーID（GitHub の FIREBASE_UID に登録）</label>
         <div class="row"><input type="text" readonly value="${esc(uid)}" data-uid class="grow"><button class="btn btn-ghost btn-sm" data-act="copy-uid">コピー</button></div></div>`
-      : '<div class="xsmall muted mt8">ユーザーIDを表示するには、「入力」タブで Google ログインしてください。</div>'}
+      : '<div class="xsmall muted mt8">ユーザーIDを表示するには、この画面の上の「Googleでログイン」からログインしてください。</div>'}
   </div>`;
 }
 

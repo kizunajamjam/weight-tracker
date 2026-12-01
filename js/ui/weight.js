@@ -5,7 +5,7 @@ import { weightSummary } from '../core/summary.js';
 import { RATE_LEVELS, movingAverage, planWeightAt, evaluatePlan, suggestSafePlan, buildDesiredPlan, periodSummaries } from '../core/weight.js';
 import { formatShort, formatYMD, dateRange, addDays } from '../core/date.js';
 
-const ui = { range: 'plan', period: 'week' };
+const ui = { range: 'plan', period: 'week', open: false };
 
 export function renderWeight(root, ctx) {
   const today = ctx.today();
@@ -13,19 +13,20 @@ export function renderWeight(root, ctx) {
   const w = weightSummary(state, today);
   const s = state.settings;
   root.innerHTML = `
-    <div class="section-title">減量の分析（7日平均・計画・予測）</div>
-    ${summaryCard(w)}
-    <div class="card">
-      <div class="card-title">体重推移 ${segHtml('range', [{ value: '4w', label: '4週' }, { value: 'plan', label: '計画' }, { value: 'all', label: '全期間' }], ui.range)}</div>
-      <div class="chart"><canvas id="ct-weight-chart"></canvas></div>
-      <div class="xsmall muted mt4">● 日々の体重（水分などで ±1kg 程度は変動します） ━ 7日平均 ┅ 計画 ― 目標</div>
-    </div>
-    ${forecastCard(w, s)}
-    ${planCard(ctx, w, today)}
-    <div class="card">
-      <div class="card-title">減量実績 ${segHtml('period', [{ value: 'week', label: '週' }, { value: 'month', label: '月' }], ui.period)}</div>
-      ${periodTable(w.series)}
-    </div>
+    ${paceCard(w, s)}
+    <details class="card more" data-details ${ui.open ? 'open' : ''}>
+      <summary class="small">くわしく（7日平均のグラフ・減量計画・週ごとの実績）</summary>
+      <div class="mt12">
+        <div class="card-title">体重推移 ${segHtml('range', [{ value: '4w', label: '4週' }, { value: 'plan', label: '計画' }, { value: 'all', label: '全期間' }], ui.range)}</div>
+        <div class="chart"><canvas id="ct-weight-chart"></canvas></div>
+        <div class="xsmall muted mt4">● 日々の体重（水分などで ±1kg ほど変動） ━ 7日平均 ┅ 計画 ― 目標</div>
+      </div>
+      <div class="mt12">${planCard(ctx, w, today)}</div>
+      <div class="mt12">
+        <div class="card-title">減量実績 ${segHtml('period', [{ value: 'week', label: '週' }, { value: 'month', label: '月' }], ui.period)}</div>
+        ${periodTable(w.series)}
+      </div>
+    </details>
   `;
   root.querySelectorAll('[data-seg]').forEach((seg) => bindSeg(seg, (v) => { ui[seg.dataset.seg] = v; renderWeight(root, ctx); }));
   root.onclick = (e) => {
@@ -40,31 +41,24 @@ export function renderWeight(root, ctx) {
       }
     }
   };
-  drawChart(ctx, w, today);
+  const det = root.querySelector('[data-details]');
+  det.addEventListener('toggle', () => { ui.open = det.open; if (det.open) drawChart(ctx, w, today); });
+  if (det.open) drawChart(ctx, w, today);
 }
 
-function summaryCard(w) {
+/** 減量ペースと予測を1枚に（日々の体重ではなく7日平均と2週間の傾向で判断） */
+function paceCard(w, s) {
   const rate = w.rateLevel ? RATE_LEVELS[w.rateLevel] : null;
-  return `<div class="card">
-    <div class="stats">
-      <div class="stat"><div class="lbl">最新（${w.latest ? esc(formatShort(w.latest.date)) : '-'}）</div><div class="val">${fmtKg(w.latest?.weight)}<span class="unit">kg</span></div></div>
-      <div class="stat"><div class="lbl">直近7日平均</div><div class="val">${fmtKg(w.avg7?.avg)}<span class="unit">kg</span></div><div class="sub">${w.weekChange != null ? `前週比 ${signed(w.weekChange)}kg` : ''}</div></div>
-      <div class="stat"><div class="lbl">今日の計画体重</div><div class="val">${fmtKg(w.planned)}<span class="unit">kg</span></div><div class="sub">${w.vsPlan != null ? `平均との差 ${signed(w.vsPlan)}kg` : ''}</div></div>
-      <div class="stat"><div class="lbl">目標 ${fmtKg(w.target)}kg まで</div><div class="val">${w.remaining != null ? (w.remaining > 0 ? fmtKg(w.remaining) : '達成') : '--'}${w.remaining > 0 ? '<span class="unit">kg</span>' : ''}</div><div class="sub">7日平均から算出</div></div>
-    </div>
-    ${rate ? `<div class="notice tone-${rate.tone}"><strong>減量ペース: ${esc(rate.label)}</strong>（直近2週 ${signed(w.trend.kgPerWeek, 2)}kg/週 · 体重の ${w.trend.pctPerWeek}%/週）<br>${esc(rate.message)}</div>` : '<div class="xsmall muted mt8">直近2週間に4回以上記録すると減量ペースを評価します。</div>'}
-  </div>`;
-}
-
-function forecastCard(w, s) {
   const f = w.forecast;
-  if (!f) return '';
-  return `<div class="card"><div class="card-title">予測（現在のペースが続いた場合）</div>
-    <div class="stats">
-      <div class="stat"><div class="lbl">大会日（${esc(formatYMD(s.race.date))}）</div><div class="val">${fmtKg(f.weightAtRace)}<span class="unit">kg</span></div></div>
-      <div class="stat"><div class="lbl">目標 ${fmtKg(w.target)}kg 到達</div><div class="val" style="font-size:16px">${f.reachDate ? esc(formatYMD(f.reachDate)) : '見込みなし'}</div></div>
+  return `<div class="card">
+    <div class="card-title">減量ペース ${rate ? toneChip(rate.tone, rate.label) : ''}</div>
+    <div class="row wrap small">
+      <span>7日平均 <strong>${fmtKg(w.avg7?.avg)}kg</strong>${w.weekChange != null ? `（前週比 ${signed(w.weekChange)}）` : ''}</span>
+      <span>目標まで <strong>${w.remaining != null ? (w.remaining > 0 ? `${fmtKg(w.remaining)}kg` : '達成') : '--'}</strong></span>
     </div>
-    ${f.weightAtRace < w.target - 1 ? '<div class="notice tone-warn">このペースだと大会時に目標を大きく下回ります。減量しすぎは走力低下につながるため、摂取量を少し増やしましょう。</div>' : ''}
+    ${rate ? `<div class="xsmall muted mt4">直近2週 ${signed(w.trend.kgPerWeek, 2)}kg/週（体重の ${w.trend.pctPerWeek}%）· ${esc(rate.message)}</div>` : '<div class="xsmall muted mt4">2週間ほど記録すると、減量ペースを評価します。</div>'}
+    ${f ? `<div class="small mt8">このペースなら大会日 <strong>${fmtKg(f.weightAtRace)}kg</strong> · 目標到達 ${f.reachDate ? esc(formatYMD(f.reachDate)) : '見込みなし'}</div>` : ''}
+    ${f && f.weightAtRace < w.target - 1 ? '<div class="notice tone-warn">減量しすぎは走力低下につながるため、摂取量を少し増やしましょう。</div>' : ''}
   </div>`;
 }
 
@@ -82,7 +76,7 @@ function planCard(ctx, w, today) {
   }).join('');
   const warnings = ev.warnings.map((x) => `<div class="notice tone-${x.tone}">${esc(x.text)}</div>`).join('');
   const needsSafe = ev.level === 'too_fast' || ev.level === 'fast';
-  return `<div class="card">
+  return `<div>
     <div class="card-title">減量計画 ${toneChip('muted', sourceLabel)}</div>
     <table class="tbl"><thead><tr><th>期間</th><th>体重</th><th>ペース</th><th>評価</th></tr></thead><tbody>${rows}</tbody></table>
     ${warnings}
@@ -91,7 +85,7 @@ function planCard(ctx, w, today) {
       ${safe.reachesTarget ? '目標体重に安全に到達できます。' : `残り ${fmtKg(safe.weightAtRace - s.body.targetWeight)}kg は大会後に無理なく落とすことをおすすめします。`}
       <div class="btn-row"><button class="btn btn-sm btn-primary" data-act="use-safe" data-ms='${esc(JSON.stringify(safe.milestones))}'>この計画に切り替える</button></div></div>` : ''}
     ${s.weightPlan.source !== 'desired' ? `<div class="mt8"><button class="link" data-act="use-desired" data-ms='${esc(JSON.stringify(desired))}'>希望の計画（1か月 -4.5kg → -1.0kg）に戻す</button></div>` : ''}
-    <div class="xsmall muted mt8">計画の数値は「計画」タブ下部の設定で個別に編集できます。希望値は目安であり、体調や走力を優先してください。</div>
+    <div class="xsmall muted mt8">計画の数値は右上の⚙（設定）で個別に編集できます。希望値は目安であり、体調や走力を優先してください。</div>
   </div>`;
 }
 

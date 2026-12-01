@@ -25,7 +25,7 @@ Garmin Connect のデータ（ラン・睡眠・HRV・安静時心拍・Body Bat
 3. 表示されたキーをコピーする（一度しか表示されません）
 4. GitHub の「New repository secret」で、Name `GARMIN_API_KEY`、Secret にキーを貼り付けて保存する
 
-期限が切れると、アプリの「計画」タブ下部の「Garmin 連携」に「キーが無効か期限切れ」と表示されます。キーを作り直し、同じ名前の Secret を「Update」で更新してください。
+期限が切れると、アプリの右上の⚙（設定）の「Garmin 連携」に「キーが無効か期限切れ」と表示されます。キーを作り直し、同じ名前の Secret を「Update」で更新してください。
 
 ### 2. FIREBASE_SERVICE_ACCOUNT（Firestore への書き込み専用アカウント）
 
@@ -43,8 +43,8 @@ Garmin Connect のデータ（ラン・睡眠・HRV・安静時心拍・Body Bat
 
 ### 3. FIREBASE_UID
 
-1. アプリの「入力」タブで Google ログインする
-2. 「計画」タブの下部「Garmin 連携」にある「あなたのユーザーID」の「コピー」を押す
+1. アプリの右上の⚙（設定）で Google ログインする
+2. 同じ画面の「Garmin 連携」にある「あなたのユーザーID」の「コピー」を押す
 3. GitHub の「New repository secret」で、Name `FIREBASE_UID`、Secret に貼り付けて保存する
 
 ## 初回の実行（過去30日分の取り込み）

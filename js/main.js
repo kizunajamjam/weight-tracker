@@ -28,7 +28,8 @@ const VIEWS = {
   graph: [['ct-weight', renderWeight]],
   runs: [['ct-runs', renderTraining]],
   meals: [['ct-meals', renderMeals]],
-  plan: [['ct-plan', renderPlan], ['ct-settings', renderSettings]],
+  plan: [['ct-plan', renderPlan]],
+  settings: [['ct-settings', renderSettings]],
 };
 
 function activePage() {
