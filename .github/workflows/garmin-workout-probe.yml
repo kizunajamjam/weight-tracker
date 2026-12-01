@@ -1,0 +1,24 @@
+# Garmin に練習メニューを書き込めるかの確認（手動実行のみ）。テスト用のワークアウトを作ってすぐ消す。
+name: Garmin workout probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: github.repository == 'kizunajamjam/weight-tracker'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Probe
+        run: node scripts/garmin-workout-probe.mjs
+        env:
+          TZ: Asia/Tokyo
+          GARMIN_API_KEY: ${{ secrets.GARMIN_API_KEY }}
