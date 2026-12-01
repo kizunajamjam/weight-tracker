@@ -76,6 +76,7 @@ export function mapActivity(a) {
     vo2max: int(num(pick(a, 'vO2MaxValue', 'vo2MaxValue'))),
     // 心拍ゾーンごとの時間（秒）: [Z1, Z2, Z3, Z4, Z5]
     hrZones: hrZonesOf(a),
+    eventType: pick(a, 'eventType.typeKey') ?? null, // 'race' ならレース
   };
 }
 
@@ -197,7 +198,7 @@ const RUN_PLAN_TYPES = ['easy', 'recovery', 'long', 'threshold', 'interval', 'ra
  * @param {{ type: string, distanceKm: number } | null} planned その日の計画（調整後）
  */
 export function inferRunType(act, planned = null) {
-  if (/race|レース|大会/i.test(act.name || '')) return 'race';
+  if (act.eventType === 'race' || /race|レース|大会/i.test(act.name || '')) return 'race';
   if (planned && RUN_PLAN_TYPES.includes(planned.type) && planned.distanceKm > 0) {
     const ratio = act.distanceKm / planned.distanceKm;
     if (ratio >= 0.6 && ratio <= 1.6) return planned.type;

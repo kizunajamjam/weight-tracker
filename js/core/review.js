@@ -80,8 +80,8 @@ export function buildWeeklyReview(state, anyDate, today, nutritionOf = null) {
   }
 
   // 走力（週の始めと終わりの推定）
-  const fitNow = estimateFitness({ runs: state.runs, garminDaily: g, asOf: end, maxHrOverride: s.training?.maxHr ?? null });
-  const fitPrev = estimateFitness({ runs: state.runs, garminDaily: g, asOf: addDays(from, -1), maxHrOverride: s.training?.maxHr ?? null });
+  const fitNow = estimateFitness({ runs: state.runs, asOf: end });
+  const fitPrev = estimateFitness({ runs: state.runs, asOf: addDays(from, -1) });
   const fitness = fitNow ? { halfTimeSec: fitNow.halfTimeSec, changeSec: fitPrev ? fitNow.halfTimeSec - fitPrev.halfTimeSec : null } : null;
 
   // 来週の主な予定

@@ -73,16 +73,16 @@ function paceText(range) {
   return range ? `${fmtPace(range[0])}〜${fmtPace(range[1])}/km` : '';
 }
 
-/** 今の実力（推定）。Garmin の VO2max だけの理論値は参考表示にとどめる */
+/** 今の実力（実際に全力で走った記録をハーフに換算） */
 function fitnessLine(tz) {
   const f = tz.fitness;
-  if (!f) return '';
-  if (f.confidence === 'theory') {
-    return `<div class="xsmall muted mt8">参考: Garmin の VO2max（${f.garminVo2}）からの理論値はハーフ ${fmtDuration(f.halfTimeSec)}。走り込みが少ない時期は実際より速く出やすいため、心拍つきのラン（20分以上）が3回たまったら、実際の走りから推定します。</div>`;
+  if (!f) {
+    return '<div class="xsmall muted mt8">今の実力: まだ全力の記録がありません。レースや5kmのタイムトライアルを「レース」、またはきつさ8以上で記録すると、ハーフのタイムに換算して表示します。</div>';
   }
-  return `<div class="small mt8">今の実力（推定）: ハーフ <strong>${fmtDuration(f.halfTimeSec)}</strong>（${fmtPace(f.racePaceSec)}/km）
+  const b = f.basedOn;
+  return `<div class="small mt8">今の実力: ハーフ換算 <strong>${fmtDuration(f.halfTimeSec)}</strong>（${fmtPace(f.racePaceSec)}/km）
       ${tz.gapSec > 0 ? `<span class="xsmall muted">目標まであと ${tz.gapSec}秒/km</span>` : toneChip('good', '目標ペース到達')}</div>
-    ${tz.adaptive && tz.gapSec > 0 ? '<div class="xsmall muted">練習のペースは今の実力に合わせて少し遅めにしています（毎週月曜に更新）</div>' : ''}`;
+    <div class="xsmall muted">${esc(formatShort(b.date))} の ${b.distanceKm}km ${fmtDuration(b.durationSec)} から換算${tz.adaptive && tz.gapSec > 0 ? '。練習のペースは実力に合わせて少し遅めにしています' : ''}</div>`;
 }
 
 function trainingCard(vm) {

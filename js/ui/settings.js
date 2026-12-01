@@ -59,18 +59,14 @@ function paceCard(ctx) {
   const row = (label, z) => (z ? `<tr><td>${label}</td><td>${fmtPace(z[0])}〜${fmtPace(z[1])}/km</td></tr>` : '');
   return `<div class="card" data-form="pace">
     <div class="card-title">練習ペースの基準</div>
-    ${f ? `<div class="small">${f.confidence === 'theory' ? '参考（Garmin の VO2max からの理論値）' : '今の実力（推定）'}: ハーフ <strong>${fmtDuration(f.halfTimeSec)}</strong>（${fmtPace(f.racePaceSec)}/km・VDOT ${f.vdot}）</div>
-      ${f.confidence === 'theory' ? '<div class="xsmall muted">理論値は実際より速く出やすいため、練習ペースには使いません。心拍つきのラン（20分以上）が3回たまると、実際の走りから推定します。</div>' : ''}
-      <div class="xsmall muted">${[f.garminVo2 != null ? `Garmin の VO2max ${f.garminVo2}` : '', f.hrVo2 != null ? `心拍とペースから ${f.hrVo2}（${f.hrRuns}回分）` : ''].filter(Boolean).join(' · ')}${f.hrMax ? ` · 最大心拍 ${f.hrMax}` : ''} · ${esc(formatShort(tz.asOf))} までのデータ</div>`
-      : '<div class="small muted">まだ推定できません。Garmin の VO2max か、心拍つきのラン（20分以上）が3回以上あると推定します。それまでは目標タイムからペースを計算します。</div>'}
+    ${f ? `<div class="small">今の実力: ハーフ換算 <strong>${fmtDuration(f.halfTimeSec)}</strong>（${fmtPace(f.racePaceSec)}/km）</div>
+      <div class="xsmall muted">${esc(formatShort(f.basedOn.date))} の ${f.basedOn.distanceKm}km ${fmtDuration(f.basedOn.durationSec)}（直近8週の全力の記録 ${f.count}回のうち最高）から換算 · ${esc(formatShort(tz.asOf))} までのデータ</div>`
+      : '<div class="small muted">まだ全力の記録がありません。レースや5kmのタイムトライアルを種類「レース」、またはきつさ8以上で記録すると、ハーフのタイムに換算します。それまでは目標タイムからペースを計算します。</div>'}
     <table class="tbl mt8"><tbody>
       ${row('ジョグ', tz.zones.easy)}${row('ロング走', tz.zones.long)}${row('閾値走', tz.zones.threshold)}${row('インターバル', tz.zones.interval)}${row('大会ペース', tz.zones.race)}
     </tbody></table>
-    <label class="row small mt8"><input type="checkbox" name="adaptivePace" ${t.adaptivePace !== false ? 'checked' : ''}> 練習ペースを今の実力に合わせる（おすすめ）</label>
+    <label class="row small mt8"><input type="checkbox" name="adaptivePace" ${t.adaptivePace !== false ? 'checked' : ''}> 実力が目標より遅いときは練習ペースを遅めにする（おすすめ）</label>
     <div class="xsmall muted">今の実力が目標より遅いときだけ、練習ペースを遅めにします（目標タイム ${fmtDuration(ctx.repo.state.settings.race.targetTimeSec)} のペースより速くはしません）。大会ペース走は常に目標ペースです。</div>
-    <div class="field mt8"><label>最大心拍（任意。分かる場合のみ）</label>
-      <div class="row"><input type="number" name="maxHr" inputmode="numeric" min="120" max="230" value="${esc(t.maxHr ?? '')}" placeholder="${f?.hrMax ?? '例: 190'}" style="max-width:140px"><button class="btn btn-ghost btn-sm" data-act="save-pace">保存</button></div>
-      <div class="err" data-err="maxHr"></div></div>
   </div>`;
 }
 
@@ -152,18 +148,10 @@ function bind(root, ctx) {
   });
 
   const paceBox = root.querySelector('[data-form="pace"]');
-  const savePace = () => {
-    const raw = paceBox.querySelector('[name="maxHr"]').value.trim();
-    const maxHr = raw === '' ? null : Number(raw);
-    if (maxHr != null && !(Number.isInteger(maxHr) && maxHr >= 120 && maxHr <= 230)) {
-      paceBox.querySelector('[data-err="maxHr"]').textContent = '120〜230 の整数で入力してください';
-      return;
-    }
-    ctx.repo.updateSettings({ training: { adaptivePace: paceBox.querySelector('[name="adaptivePace"]').checked, maxHr } });
+  paceBox.querySelector('[name="adaptivePace"]').addEventListener('change', () => {
+    ctx.repo.updateSettings({ training: { adaptivePace: paceBox.querySelector('[name="adaptivePace"]').checked } });
     toast('保存しました');
-  };
-  paceBox.querySelector('[name="adaptivePace"]').addEventListener('change', savePace);
-  paceBox.querySelector('[data-act="save-pace"]').addEventListener('click', savePace);
+  });
 
   root.querySelector('[data-act="copy-uid"]')?.addEventListener('click', async () => {
     const v = root.querySelector('[data-uid]').value;
