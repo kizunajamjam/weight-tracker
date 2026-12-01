@@ -6,7 +6,8 @@ import { renderStretchTab } from './stretch.js';
 import { openStrengthForm, strengthLine, openCheckinForm, recoverySummary, garminDailyLine } from './careForms.js';
 import { recoveryWithGarmin } from '../core/summary.js';
 import { stepsFor, stepsSummary } from '../core/health.js';
-import { STRENGTH_CATEGORIES, WEEKLY_STRENGTH_TARGET, strengthWeekSummary, categoryLastDone, strengthAdvice } from '../core/strength.js';
+import { STRENGTH_CATEGORIES, strengthWeekSummary, categoryLastDone, strengthAdvice } from '../core/strength.js';
+import { weekStrengthPlan } from '../core/strengthPlan.js';
 import { assessReadiness, READINESS_LEVELS } from '../core/readiness.js';
 import { addDays, formatMD, formatShort, dateRange } from '../core/date.js';
 
@@ -30,7 +31,9 @@ function renderStrength(root, ctx) {
   const ss = ctx.repo.state.strength;
   const week = strengthWeekSummary(ss, today);
   const last = categoryLastDone(ss, today);
-  const advice = strengthAdvice(ss, today);
+  const plan = weekStrengthPlan(ctx.repo.state.planSessions, today, ctx.repo.state.settings.race.date);
+  const WEEKLY_STRENGTH_TARGET = Math.max(1, plan.length);
+  const advice = strengthAdvice(ss, today, plan.length);
   const list = [...ss].filter((s) => s.date <= today).reverse();
   root.innerHTML = `
     <button class="btn btn-primary btn-block mb8" data-act="add">＋ 筋トレを記録</button>
@@ -41,6 +44,12 @@ function renderStrength(root, ctx) {
       </div>
       <div class="prog ${week.count >= WEEKLY_STRENGTH_TARGET ? 'green' : ''}"><div style="width:${Math.min(100, (week.count / WEEKLY_STRENGTH_TARGET) * 100)}%"></div></div>
       ${advice.map((a) => `<div class="notice tone-${a.tone}">${esc(a.text)}</div>`).join('')}
+    </div>
+    <div class="card"><div class="card-title">今週の予定</div>
+      ${plan.map((p) => `<div class="list-item"><div class="main"><div class="title">${esc(formatMD(p.date))} ${esc(p.menu.title)} <span class="muted small">約${p.menu.minutes}分</span></div>
+        <div class="meta">${p.menu.items.map((it) => `${esc(it.name)} ${it.sets}×${it.reps}${it.unit === 'sec' ? '秒' : '回'}`).join(' / ')}</div></div>
+        ${ss.some((x) => x.date === p.date) ? toneChip('good', '✅') : ''}</div>`).join('') || '<div class="small muted">今週は筋トレなし（大会に向けて休む週です）。ストレッチだけ続けましょう。</div>'}
+      <div class="xsmall muted mt8">脚の筋トレはポイント練習の日（走った後）に入れて、ジョグの日を楽なまま保ちます。きつい練習・試合の前日には脚の筋トレを入れません。</div>
     </div>
     <div class="card"><div class="card-title">部位ごとの最終実施日（2週間以内）</div>
       ${Object.entries(STRENGTH_CATEGORIES).map(([k, label]) => `<div class="row between list-item"><span>${esc(label)}</span>

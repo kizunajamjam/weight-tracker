@@ -85,3 +85,22 @@ test('コンディションのバリデーション', () => {
   assert.ok(validateRecovery({ date: '2026-12-01', fatigue: 6 }).errors.fatigue);
   assert.equal(validateRecovery({ date: '2026-12-01', painLevel: 0, painLocation: 'knee' }).value.painLocation, null);
 });
+
+test('カロリー赤字はきつい練習の日に小さく、休養日に大きく', async () => {
+  const s = (await import('../js/core/config.js')).DEFAULT_SETTINGS.nutrition;
+  const rest = dailyTargets({ weightKg: 70, session: null, settings: s });
+  const thr = dailyTargets({ weightKg: 70, session: { type: 'threshold', distanceKm: 10 }, settings: s });
+  assert.ok(rest.estimatedDeficit > thr.estimatedDeficit, `休養日 ${rest.estimatedDeficit} / ポイント練習 ${thr.estimatedDeficit}`);
+  assert.ok(thr.estimatedDeficit <= 300, `ポイント練習の日 ${thr.estimatedDeficit}`);
+});
+
+test('食事のポイント: 前日・当日・カーボローディング', async () => {
+  const { fuelingTips } = await import('../js/core/nutrition.js');
+  const longDay = fuelingTips({ dayType: 'long', session: { type: 'long', distanceKm: 18 }, tomorrow: null, daysToRace: 20 });
+  assert.match(longDay[0], /ジェル/);
+  assert.ok(longDay.some((t) => /30分以内/.test(t)));
+  const before = fuelingTips({ dayType: 'rest', session: null, tomorrow: { type: 'long' }, daysToRace: 20 });
+  assert.match(before[0], /夕食は主食/);
+  assert.match(fuelingTips({ dayType: 'race', session: null, tomorrow: null, daysToRace: 2 })[0], /カーボローディング/);
+  assert.match(fuelingTips({ dayType: 'rest', session: null, tomorrow: null, daysToRace: 20 })[0], /休養日/);
+});

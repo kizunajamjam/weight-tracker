@@ -247,7 +247,7 @@ function readItems(root) {
   });
 }
 
-export function openStrengthForm(ctx, { session = null, date = null } = {}) {
+export function openStrengthForm(ctx, { session = null, date = null, items = null, note = '' } = {}) {
   const today = ctx.today();
   const d = session?.date ?? date ?? today;
   const prev = lastSession(ctx.repo.state.strength, today);
@@ -256,10 +256,10 @@ export function openStrengthForm(ctx, { session = null, date = null } = {}) {
     ${session ? '' : `<div class="field"><span class="lbl">メニューから入力</span><div class="seg">
       ${TEMPLATES.map((t) => `<button type="button" data-tpl="${t.id}">${esc(t.name)}</button>`).join('')}
       ${prev ? '<button type="button" data-tpl="prev">前回と同じ</button>' : ''}</div></div>`}
-    <div data-items>${(session?.items ?? TEMPLATES[0].items).map(itemRow).join('')}</div>
+    <div data-items>${(session?.items ?? items ?? TEMPLATES[0].items).map(itemRow).join('')}</div>
     <div class="err small" data-err="items"></div>
     <button type="button" class="btn btn-ghost btn-sm mt8" data-act="add-item">＋ 種目を追加</button>
-    <div class="field mt12"><label>メモ</label><input type="text" name="note" maxlength="200" value="${esc(session?.note ?? '')}" placeholder="例: 20分・膝の調子良好"><div class="err" data-err="note"></div></div>
+    <div class="field mt12"><label>メモ</label><input type="text" name="note" maxlength="200" value="${esc(session?.note ?? note)}" placeholder="例: 20分・膝の調子良好"><div class="err" data-err="note"></div></div>
     <div class="btn-row">
       ${session ? '<button type="button" class="btn btn-danger" data-act="delete">削除</button>' : ''}
       <button type="submit" class="btn btn-primary">${session ? '更新' : '記録'}</button>

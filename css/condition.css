@@ -235,3 +235,8 @@ details.guide-item .guide-text { margin-top: 8px; }
 
 /* 体重タブ: 使わない表示（達成率・統計・ストーリーズ用）は隠す */
 #page-graph #achievement-card, #page-graph #stats-area, #page-graph .btn-story { display: none !important; }
+
+/* 練習の流れ */
+.ct .wsteps { margin-top: 6px; }
+.ct .wsteps summary { cursor: pointer; color: var(--muted, #64748b); }
+.ct .wstep { padding: 2px 0 2px 4px; line-height: 1.5; }

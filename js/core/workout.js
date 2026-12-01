@@ -1,7 +1,6 @@
-// 時計（Garmin Connect のワークアウト）に入れる手順（純粋関数）
-// 計画の練習を、ウォームアップ・本練習・くり返し・クールダウンの手順に分解して表示する。
-// Garmin Connect アプリ →「トレーニングと計画」→「ワークアウト」→「作成」→「ランニング」で同じ順に入れると、
-// 時計がペースの合図をしてくれる。
+// 練習の流れ（純粋関数）
+// ポイント練習・大会ペースを含むロング走を、ウォームアップ・本練習・くり返し・クールダウンの手順に分解し、
+// 走る前にアプリで確認できるようにする（Garmin へは送れないため、画面に表示するだけ）。
 
 import { diffDays } from './date.js';
 import { WEEK_BLOCKS, weeksBeforeRace, effectiveSession } from './plan.js';
@@ -63,7 +62,7 @@ export function workoutSteps(session, raceDate, zones) {
   const key = workoutKeyFor(session, raceDate);
   if (!key) return null;
   const km = effectiveSession(session).distanceKm || 0;
-  const fmtSec = (s) => (s % 60 ? `${Math.floor(s / 60)}分${s % 60}秒` : s >= 60 ? `${s / 60}分` : `${s}秒`);
+  const fmtSec = (s) => (s < 60 ? `${s}秒` : s % 60 ? `${Math.floor(s / 60)}分${s % 60}秒` : `${s / 60}分`);
   const fmtDist = (d) => (d < 1 ? `${Math.round(d * 1000)}m` : `${Math.round(d * 10) / 10}km`);
   const one = (st) => {
     const len = st.lap ? 'ラップボタンで終了' : st.dist != null ? fmtDist(st.dist) : fmtSec(st.time);

@@ -3,7 +3,9 @@ import { diffDays, addDays } from './date.js';
 import { toSeries, latestEntry, windowAverage, currentTrend, classifyLossRate, forecast, planWeightAt } from './weight.js';
 import { weekPlanSummary, sessionsOn, effectiveSession, sessionStatus, phaseFor, weeksBeforeRace } from './plan.js';
 import { assessReadiness, suggestAdjustment } from './readiness.js';
-import { dailyTargets } from './nutrition.js';
+import { dailyTargets, fuelingTips } from './nutrition.js';
+import { strengthPlanOn, strengthTargetFor } from './strengthPlan.js';
+import { workoutSteps } from './workout.js';
 import { mealsOn, sumNutrients, evaluateIntake, intakeAdvice } from './meals.js';
 import { strengthWeekSummary, strengthAdvice } from './strength.js';
 import { stepsSummary } from './health.js';
@@ -54,7 +56,13 @@ export function buildDashboard(state, today) {
   const week = weekPlanSummary(state.planSessions, state.runs, today, today);
   const lastRun = [...state.runs].filter((r) => r.date <= today).at(-1) ?? null;
   const nutrition = nutritionDay(state, today, today);
-  const strength = { week: strengthWeekSummary(state.strength, today), today: state.strength.filter((x) => x.date === today), advice: strengthAdvice(state.strength, today) };
+  const strengthTarget = strengthTargetFor(state.planSessions, today, s.race.date);
+  const strength = {
+    week: strengthWeekSummary(state.strength, today), today: state.strength.filter((x) => x.date === today),
+    advice: strengthAdvice(state.strength, today, strengthTarget), target: strengthTarget,
+    plan: strengthPlanOn(state.planSessions, today, s.race.date),
+  };
+  const tz = trainingZones(state, today);
   return {
     today,
     race: { ...s.race, daysToRace, phase: phaseFor(today, s.race.date), weeksBefore: weeksBeforeRace(today, s.race.date) },
@@ -62,8 +70,9 @@ export function buildDashboard(state, today) {
     recovery: state.recovery[today] ?? null,
     garminToday: state.garmin?.data?.daily?.[today] ?? null,
     steps: stepsSummary(state, today),
-    tz: trainingZones(state, today),
-    tooHard: recentTooHard(state.runs, { garminActivities: state.garmin?.data?.activities ?? [], tz: trainingZones(state, today), today }),
+    tz,
+    workout: training.session ? workoutSteps(training.session, s.race.date, tz.zones) : null,
+    tooHard: recentTooHard(state.runs, { garminActivities: state.garmin?.data?.activities ?? [], tz, today }),
   };
 }
 
@@ -77,13 +86,17 @@ export function nutritionDay(state, date, today) {
   const weightKg = windowAverage(series, date, 7)?.avg ?? latestEntry(series, date)?.weight ?? s.body.defaultStartWeight;
   const sessions = sessionsOn(state.planSessions, date);
   const session = effectiveSession(sessions.find((x) => !x.optional) ?? sessions[0] ?? null);
-  const targets = dailyTargets({ weightKg, session, daysToRace: diffDays(date, s.race.date), settings: s.nutrition });
+  const daysToRace = diffDays(date, s.race.date);
+  const targets = dailyTargets({ weightKg, session, daysToRace, settings: s.nutrition });
+  const tmr = sessionsOn(state.planSessions, addDays(date, 1));
+  const tomorrow = effectiveSession(tmr.find((x) => !x.optional) ?? tmr[0] ?? null);
+  const tips = fuelingTips({ dayType: targets.dayType, session, tomorrow, daysToRace });
   const meals = mealsOn(state.meals, date);
   const totals = sumNutrients(meals);
   // その日が終わったか、夕食まで記録済みなら「確定」として不足も判定する
   const complete = date < today || meals.some((m) => m.slot === 'dinner');
   const evals = evaluateIntake(totals, targets, { complete });
-  return { date, targets, totals, meals, complete, evals, advice: meals.length ? intakeAdvice(evals, targets.dayType, { complete }) : [] };
+  return { date, targets, totals, meals, complete, evals, tips, advice: meals.length ? intakeAdvice(evals, targets.dayType, { complete }) : [] };
 }
 
 /** 手入力の体調記録に、Garmin の睡眠時間を補った版（手入力を優先） */

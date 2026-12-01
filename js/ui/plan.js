@@ -7,9 +7,12 @@ import { weekPlanSummary, sessionStatus, effectiveSession, STATUS_LABELS, phaseF
 import { fmtPace } from '../core/running.js';
 import { trainingZones, paceRangeFor } from '../core/fitness.js';
 import { describeChanges } from '../core/soccer.js';
+import { workoutSteps } from '../core/workout.js';
+import { weekStrengthPlan, STRENGTH_MENUS } from '../core/strengthPlan.js';
+import { stepsHtml, strengthPlanHtml } from './planExtras.js';
 import { addDays, diffDays, weekStart, formatShort, formatMD, dowJa, dayOfWeek, monthStart, daysInMonth, addMonths } from '../core/date.js';
 
-const ui = { view: 'week', anchor: null, month: null, tz: null, soccerMsg: null };
+const ui = { view: 'week', anchor: null, month: null, tz: null, soccerMsg: null, raceDate: null };
 
 /** 他の画面から表示を切り替える（例: ホームの「先週の振り返り」） */
 export function setPlanView(view) { ui.view = view; }
@@ -20,6 +23,7 @@ export function renderPlan(root, ctx) {
   ui.month ??= monthStart(today);
   const s = ctx.repo.state.settings;
   ui.tz = trainingZones(ctx.repo.state, today);
+  ui.raceDate = s.race.date;
   const wb = weeksBeforeRace(ui.view === 'week' ? ui.anchor : today, s.race.date);
   root.innerHTML = `
     <div class="row between mb8">
@@ -79,6 +83,12 @@ function onClick(e, root, ctx, today) {
     case 'mprev': ui.month = addMonths(ui.month, -1); return renderPlan(root, ctx);
     case 'mnext': ui.month = addMonths(ui.month, 1); return renderPlan(root, ctx);
     case 'day': return openDaySheet(ctx, date, today);
+    case 'strength-done': case 'strength-edit': {
+      const menu = STRENGTH_MENUS[el.dataset.menu];
+      if (!menu) return;
+      if (act === 'strength-edit') return openStrengthForm(ctx, { date: today, items: menu.items, note: menu.title });
+      ctx.repo.addStrengthFromMenu(menu, today); toast('筋トレを記録しました'); return;
+    }
     case 'import-soccer': {
       const text = root.querySelector('[data-soccer-paste]')?.value ?? '';
       const r = ctx.repo.importSoccer(text);
@@ -144,6 +154,9 @@ function dayContent(ctx, date, today) {
   const dayRuns = runs.filter((r) => r.date === date);
   const parts = sessions.map((s) => sessionBlock(s, dayRuns, date, today));
   if (!sessions.length) parts.push('<div class="small muted">休養日</div>');
+  const menu = weekStrengthPlan(planSessions, date, ctx.repo.state.settings.race.date).find((x) => x.date === date)?.menu;
+  const strengthDone = ctx.repo.state.strength.some((x) => x.date === date);
+  if (menu && !strengthDone) parts.push(date === today ? strengthPlanHtml(menu) : strengthPlanHtml(menu, { compact: true }));
   if (dayRuns.length) parts.push(`<div class="mt4">${dayRuns.map(runLine).join('')}</div>`);
   const daySt = ctx.repo.state.strength.filter((x) => x.date === date);
   if (daySt.length) parts.push(`<div class="mt4">${daySt.map(strengthLine).join('')}</div>`);
@@ -168,6 +181,7 @@ function sessionBlock(s, dayRuns, date, today) {
       ${tone ? toneChip(tone, `${lbl.icon} ${lbl.label}`) : ''}</div>
     ${(() => { const pr = paceRangeFor(e, ui.tz); return pr ? `<div class="xsmall muted">${fmtPace(pr[0])}〜${fmtPace(pr[1])}/km</div>` : ''; })()}
     ${e.detail ? `<div class="xsmall">${esc(e.detail)}</div>` : ''}
+    ${st === 'planned' || st === 'missed' ? stepsHtml(workoutSteps(s, ui.raceDate, ui.tz?.zones), { open: date === today }) : ''}
     ${s.scaledFrom ? `<div class="xsmall muted">今週の実績に合わせて ${s.scaledFrom}km → ${e.distanceKm}km</div>` : ''}
     ${s.moved ? `<div class="xsmall muted">⚽ サッカーのため ${esc(formatMD(s.moved.from))} から${s.moved.eased ? '変更' : '移動'}</div>` : ''}
     ${s.adjustment?.applied ? `<div class="xsmall muted">体調に合わせて調整（元: ${esc(s.title)} ${s.distanceKm}km） <button class="link" data-act="revert" data-id="${s.id}">戻す</button></div>` : ''}

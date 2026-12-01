@@ -4,6 +4,8 @@
 
 // 糖質の下限（g/kg）。軽い練習 3〜5、中程度（約1時間）5〜7 という一般的な目安から設定
 const CARB_FLOOR_G_PER_KG = { rest: 3, easy: 4, quality: 5, long: 6, race: 8 };
+// カロリー赤字の配分。きつい練習の日は練習の質を守るため赤字を半分に、休養日は少し多めに（週の合計はほぼ同じ）
+const DEFICIT_FACTOR = { rest: 1.2, easy: 1, quality: 0.5, long: 0.5, race: 0 };
 
 export const DAY_TYPE_LABELS = Object.freeze({
   rest: '休養日', easy: 'ジョグの日', quality: 'ポイント練習の日', long: 'ロング走の日', race: '大会前・大会日',
@@ -32,7 +34,7 @@ export function dailyTargets({ weightKg, session, daysToRace = Infinity, setting
   const km = session && session.type !== 'rest' ? session.distanceKm || 0 : 0;
   const maintenance = weightKg * settings.maintenanceKcalPerKg;
   const runKcal = weightKg * km * 1.0; // ランニングの消費 ≒ 体重 × 距離
-  const deficit = dayType === 'race' ? 0 : settings.deficitKcal;
+  const deficit = Math.round(settings.deficitKcal * DEFICIT_FACTOR[dayType]);
 
   const protein = Math.round(weightKg * settings.proteinGPerKg);
   const fat = Math.round(weightKg * settings.fatGPerKg);
@@ -47,4 +49,36 @@ export function dailyTargets({ weightKg, session, daysToRace = Infinity, setting
     estimatedDeficit: Math.round(maintenance + runKcal - kcal),
     carbFloorApplied: carbs === carbFloor && kcalBudget - protein * 4 - fat * 9 < carbFloor * 4,
   };
+}
+
+/**
+ * その日の食事のポイント（大事な順に最大3つ）
+ * @param {object} p
+ * @param {string} p.dayType dayTypeFor の結果
+ * @param {object|null} p.session 今日の予定（調整後）
+ * @param {object|null} p.tomorrow 明日の予定（調整後）
+ * @param {number} p.daysToRace 大会までの日数
+ */
+export function fuelingTips({ dayType, session, tomorrow, daysToRace }) {
+  const tips = [];
+  const t = session?.type;
+  const nt = tomorrow?.type;
+  if (daysToRace === 0) {
+    tips.push('大会の3時間前までに、おにぎり・餅・バナナなど消化のよい糖質で朝食を。食べ慣れたものだけにしましょう。');
+    tips.push('スタート15〜30分前にジェルかバナナ半分。レース中は 10km 付近の給水で水を少し。');
+    return tips;
+  }
+  if (daysToRace >= 1 && daysToRace <= 2) {
+    tips.push(`カーボローディング（大会${daysToRace}日前）: ごはん・麺・餅・パンを多めに、脂っこいもの・食物繊維の多いもの（生野菜・きのこ）は控えめに。`);
+    tips.push('体重が 1kg ほど増えますが、筋肉にためた糖質と水分です。減量の失敗ではありません。');
+    return tips;
+  }
+  if (t === 'long' && (session.distanceKm ?? 0) >= 15) tips.push('75分以上走るので、ジェル1個か飴を持って、40〜50分ごとに補給を。走る前にもおにぎりかバナナを1つ。');
+  else if (t === 'long' || t === 'interval' || t === 'threshold' || t === 'race') tips.push('走る30〜60分前にバナナかおにぎり半分。空腹のままきつい練習をしないように。');
+  if (t === 'soccer') tips.push('試合の2〜3時間前に糖質中心の食事を。ハーフタイムにバナナやゼリーで補給を。');
+  if (['long', 'interval', 'threshold', 'race', 'soccer'].includes(t)) tips.push('終わったら30分以内に、ソイプロテイン＋おにぎりなど「糖質＋タンパク質」を。回復が早くなります。');
+  if (['long', 'interval', 'threshold', 'race', 'soccer'].includes(nt)) tips.push(`明日は${nt === 'soccer' ? '試合' : 'きつい練習'}なので、夕食は主食（ごはん）をしっかり。脂っこいものは控えめに。`);
+  if (dayType === 'rest' && !tips.length) tips.push('休養日は主食を控えめに、野菜・タンパク質を多めに。ここで減量を進めましょう。');
+  if (dayType === 'easy' && !tips.length) tips.push('ジョグの日は普段どおり。主食は1食あたり茶碗1杯が目安です。');
+  return tips.slice(0, 3);
 }

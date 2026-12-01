@@ -68,6 +68,7 @@ export function intakeBars(day, { keys = NUTRIENTS.map((n) => n.key) } = {}) {
 function intakeCard(day) {
   return `<div class="card">
     <div class="card-title">栄養の目標と実績 ${toneChip('muted', DAY_TYPE_LABELS[day.targets.dayType])}</div>
+    ${day.tips?.length ? `<div class="notice tone-info" style="margin-top:0">${day.tips.map((t) => `🍚 ${esc(t)}`).join('<br>')}</div>` : ''}
     ${intakeBars(day)}
     ${day.advice.map((a) => `<div class="notice tone-${a.tone}">${esc(a.text)}</div>`).join('')}
     ${!day.meals.length ? '<div class="xsmall muted mt8">下の「＋ 追加」から、よく食べるメニューをタップするだけで記録できます。</div>' : ''}

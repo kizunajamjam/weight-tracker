@@ -543,6 +543,11 @@ export class Repo {
   }
 
   // ---------- 筋トレ ----------
+  /** 予定のメニューをそのまま記録 */
+  addStrengthFromMenu(menu, date) {
+    return this.addStrength({ date, items: menu.items, note: menu.title });
+  }
+
   addStrength(input) {
     const res = validateStrength(input, { today: this.today() });
     if (!res.ok) throw new ValidationError(res.errors);

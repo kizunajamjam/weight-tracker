@@ -66,10 +66,10 @@ export function categoryLastDone(sessions, today, days = 14) {
 }
 
 /** 筋トレについての提案 */
-export function strengthAdvice(sessions, today) {
+export function strengthAdvice(sessions, today, target = WEEKLY_STRENGTH_TARGET) {
   const out = [];
   const week = strengthWeekSummary(sessions, today);
-  if (week.count < WEEKLY_STRENGTH_TARGET) out.push({ tone: 'muted', text: `今週の筋トレ ${week.count}/${WEEKLY_STRENGTH_TARGET}回。休養日やジョグの日に20〜30分で十分です。` });
+  if (target > 0 && week.count < target) out.push({ tone: 'muted', text: `今週の筋トレ ${week.count}/${target}回。予定の日に20〜30分で十分です。` });
   const last = categoryLastDone(sessions, today);
   const missing = ['hamstring', 'hip'].filter((c) => !last[c]).map((c) => STRENGTH_CATEGORIES[c]);
   if (missing.length && sessions.length) out.push({ tone: 'warn', text: `${missing.join('・')}を2週間やっていません。肉離れ・膝や股関節の痛みの予防に効果的です。` });

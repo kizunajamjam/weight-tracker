@@ -10,7 +10,8 @@ import { PLAN_TYPES } from '../core/config.js';
 import { RATE_LEVELS } from '../core/weight.js';
 import { READINESS_LEVELS } from '../core/readiness.js';
 import { STATUS_LABELS } from '../core/plan.js';
-import { WEEKLY_STRENGTH_TARGET } from '../core/strength.js';
+import { STRENGTH_MENUS } from '../core/strengthPlan.js';
+import { stepsHtml, strengthPlanHtml } from './planExtras.js';
 import { paceRangeFor } from '../core/fitness.js';
 import { openCheckinForm, recoverySummary, garminDailyLine, openStrengthForm, strengthLine, openQuickAdd, guessSlot } from './careForms.js';
 import { setTrainingTab } from './training.js';
@@ -110,11 +111,8 @@ function trainingCard(vm) {
       ${e.detail && e.detail !== e.title ? `<div class="small muted mt4">${esc(e.detail)}</div>` : ''}
       <div class="small mt4">今日はランなし。試合前は動的ストレッチでしっかり温め、終わったら補食（糖質＋タンパク質）を。</div>`;
   } else if (!s || e.type === 'rest') {
-    const needStrength = vm.strength.week.count < WEEKLY_STRENGTH_TARGET && !vm.strength.today.length && readiness.level !== 'rest';
     body = `<div class="mid">🛌 休養日</div>
-      <div class="small muted mt4">ストレッチ・睡眠を優先。${s?.adjustment?.applied ? '（体調に合わせて休養に変更済み）' : ''}</div>
-      ${needStrength ? `<div class="notice tone-ok">💪 今日は筋トレ（20〜30分）がおすすめです（今週 ${vm.strength.week.count}/${WEEKLY_STRENGTH_TARGET}回）。
-        <div class="btn-row"><button class="btn btn-sm btn-primary" data-act="record-strength">筋トレを記録</button></div></div>` : ''}`;
+      <div class="small muted mt4">ストレッチ・睡眠を優先。${s?.adjustment?.applied ? '（体調に合わせて休養に変更済み）' : ''}</div>`;
   } else {
     const t = PLAN_TYPES[e.type];
     const st = STATUS_LABELS[training.status];
@@ -123,6 +121,7 @@ function trainingCard(vm) {
       <div class="row mt4"><span class="big">${e.distanceKm}</span><span class="unit">km</span>
         ${paceRangeFor(e, vm.tz) ? `<span class="small muted" style="margin-left:8px">${paceText(paceRangeFor(e, vm.tz))}</span>` : ''}</div>
       ${e.detail ? `<div class="small mt4">${esc(e.detail)}</div>` : ''}
+      ${stepsHtml(vm.workout)}
       ${s.optional ? '<div class="xsmall muted mt4">任意の練習です。疲れていれば休みましょう。</div>' : ''}`;
   }
   let adj = '';
@@ -148,13 +147,17 @@ function trainingCard(vm) {
   const easyToday = s && ['easy', 'recovery', 'long'].includes(e.type) && training.status === 'planned';
   const hardNote = vm.tooHard && easyToday
     ? `<div class="notice tone-warn">前回の${PLAN_TYPES[vm.tooHard.run.type]?.short ?? ''}（${esc(formatShort(vm.tooHard.run.date))}）は${esc(vm.tooHard.check.text.split('。')[0])}。今日は会話できるペースを意識しましょう。</div>` : '';
+  // 筋トレの予定（体調が悪い日・目標回数に達した週は出さない）
+  const st = vm.strength;
+  const strengthHtml = st.plan && !st.today.length && readiness.level !== 'rest' && st.week.count < st.target ? strengthPlanHtml(st.plan) : '';
+  const tip = vm.nutrition.tips?.[0] ? `<div class="xsmall muted mt8">🍚 ${esc(vm.nutrition.tips[0])}</div>` : '';
   const done = training.runsToday.length || vm.strength.today.length
     ? `<div class="mt8">${training.runsToday.map(runLine).join('')}${vm.strength.today.map(strengthLine).join('')}</div>` : '';
   const others = training.others.length ? `<div class="xsmall muted mt8">ほかの予定: ${training.others.map((o) => esc(o.title)).join('、')}</div>` : '';
   return `<div class="card hero" style="border-color:${s && e.type !== 'rest' ? PLAN_TYPES[e.type].color : 'var(--border)'}">
     <div class="card-title">今日のトレーニング <span class="chip tone-${rl.tone}">${rl.icon} ${esc(rl.label)}</span></div>
     ${readiness.level !== 'good' && topReason(readiness) ? `<div class="xsmall" style="color:var(--tone-${rl.tone}-fg);margin:-4px 0 8px">${esc(topReason(readiness).text.split('。')[0])}</div>` : ''}
-    ${body}${hardNote}${adj}${actions}${done}${others}
+    ${body}${hardNote}${adj}${actions}${strengthHtml}${done}${others}${tip}
     ${vm.stretchHtml ?? ''}</div>`;
 }
 
@@ -177,6 +180,12 @@ function bind(root, ctx, vm) {
     else if (act === 'edit-checkin') openCheckinForm(ctx, vm.today);
     else if (act === 'open-stretch') openStretchSheet(ctx, vm.today);
     else if (act === 'record-strength') openStrengthForm(ctx, {});
+    else if (act === 'strength-done' || act === 'strength-edit') {
+      const menu = STRENGTH_MENUS[e.target.closest('[data-act]').dataset.menu];
+      if (!menu) return;
+      if (act === 'strength-edit') openStrengthForm(ctx, { date: vm.today, items: menu.items, note: menu.title });
+      else { ctx.repo.addStrengthFromMenu(menu, vm.today); toast('筋トレを記録しました'); }
+    }
     else if (act === 'goto-strength') { setTrainingTab('strength'); window.WT?.showPage('runs'); }
     else if (act === 'add-meal') openQuickAdd(ctx, { date: vm.today, slot: guessSlot() });
     else if (act === 'soy') {

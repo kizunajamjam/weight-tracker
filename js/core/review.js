@@ -7,7 +7,8 @@ import { toSeries, windowAverage, planWeightAt, classifyLossRate, RATE_LEVELS } 
 import { weekPlanSummary, phaseFor, effectiveSession } from './plan.js';
 import { SKIP_REASONS, PLAN_TYPES } from './config.js';
 import { intensityBalance } from './intensity.js';
-import { strengthWeekSummary, WEEKLY_STRENGTH_TARGET } from './strength.js';
+import { strengthWeekSummary } from './strength.js';
+import { strengthTargetFor } from './strengthPlan.js';
 import { stretchStreak } from './stretch.js';
 import { stepsFor } from './health.js';
 import { estimateFitness, realisticGoal } from './fitness.js';
@@ -55,6 +56,7 @@ export function buildWeeklyReview(state, anyDate, today, nutritionOf = null) {
   // 強度・筋トレ・ストレッチ
   const intensity = intensityBalance(state.runs, state.garmin?.data?.activities ?? [], to, 7);
   const strength = strengthWeekSummary(state.strength ?? [], from).count;
+  const strengthTarget = strengthTargetFor(state.planSessions, from, s.race.date);
   const stretchDays = stretchStreak(state.stretchLog, dateRange(from, to));
 
   // 回復（睡眠は手入力を優先し、なければ Garmin）
@@ -98,7 +100,7 @@ export function buildWeeklyReview(state, anyDate, today, nutritionOf = null) {
   };
 
   const goal = fitNow ? realisticGoal(fitNow, s.race.targetTimeSec, Math.floor(diffDays(today, s.race.date) / 7)) : null;
-  const review = { from, to, complete, weight, plan, skipped, soccer, intensity, strength, stretchDays, recovery, meals, fitness, next, goal, goalTimeSec: s.race.targetTimeSec };
+  const review = { from, to, complete, weight, plan, skipped, soccer, intensity, strength, stretchDays, recovery, meals, fitness, next, goal, strengthTarget, goalTimeSec: s.race.targetTimeSec };
   review.points = reviewPoints(review);
   return review;
 }
@@ -119,7 +121,8 @@ export function reviewPoints(rv) {
   if (rv.intensity && rv.intensity.easy < 75) add(7, 'warn', `楽な強度（Z1〜2）が ${rv.intensity.easy}% でした。ジョグをもっとゆっくりにして 75% 以上を目指しましょう。`);
   if (rv.recovery.sleep != null && rv.recovery.sleep < 6.5) add(7, 'warn', `平均睡眠が ${rv.recovery.sleep} 時間でした。7時間以上を目標に。回復と減量の両方に効きます。`);
   if (rv.meals.loggedDays >= 2 && rv.meals.protein < 90) add(5, 'warn', `タンパク質が目標の ${rv.meals.protein}% でした。ソイプロテインや鶏むね肉・卵で補いましょう。`);
-  if (rv.strength < WEEKLY_STRENGTH_TARGET) add(4, 'muted', `筋トレは ${rv.strength}/${WEEKLY_STRENGTH_TARGET}回。休養日に20〜30分入れましょう。`);
+  const st = rv.strengthTarget ?? 2;
+  if (st > 0 && rv.strength < st) add(4, 'muted', `筋トレは ${rv.strength}/${st}回。予定の日に20〜30分入れましょう（ホームと計画に出ます）。`);
   if (rv.stretchDays < 4) add(3, 'muted', `ストレッチは ${rv.stretchDays}日でした。ラン後の8分だけでも続けましょう。`);
   if (rv.fitness?.changeSec != null && rv.fitness.changeSec <= -30) add(5, 'good', `推定タイムが ${Math.round(-rv.fitness.changeSec / 60 * 10) / 10}分 縮みました！`);
   if (rv.goal) add(6, 'ok', `今の実力はハーフ換算 ${fmtDuration(rv.fitness.halfTimeSec)}。目標の ${fmtDuration(rv.goalTimeSec)} まで km あたり約${rv.goal.gapSecPerKm}秒です。まずは ${fmtDuration(rv.goal.timeSec)} 前後を現実的な目標にし、調子が上がれば目標を狙いましょう。`);

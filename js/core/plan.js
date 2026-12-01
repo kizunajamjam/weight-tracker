@@ -46,7 +46,7 @@ const RACE_WEEK = Object.freeze({
 });
 
 /** 計画のひな形を変えたら上げる（既存の計画を、未着手の分だけ作り直す） */
-export const PLAN_TEMPLATE_VERSION = 2;
+export const PLAN_TEMPLATE_VERSION = 3;
 
 const TITLE = { easy: 'イージージョグ', recovery: 'リカバリーラン', long: 'ロング走', threshold: '閾値走', interval: 'インターバル', race: '大会', rest: '休養日' };
 
@@ -70,6 +70,12 @@ export function phaseFor(date, raceDate) {
   return w === 0 ? '大会週' : blockFor(w).phase;
 }
 
+/** 大会当日のペース配分（イーブンペース。5km ごとの通過タイム） */
+export function raceDayDetail(racePaceSec) {
+  const at = (km) => { const t = Math.round(racePaceSec * km); const h = Math.floor(t / 3600); const m = Math.floor((t % 3600) / 60); const s = t % 60; return `${h ? `${h}:${String(m).padStart(2, '0')}` : m}:${String(s).padStart(2, '0')}`; };
+  return `本番。目標ペース ${fmtPace(racePaceSec)}/km の一定ペース。通過の目安: 5km ${at(5)}・10km ${at(10)}・15km ${at(15)}・ゴール ${at(21.0975)}。最初の 2km は興奮で速くなりやすいので、目標より少し遅いくらいで。15km から余力があれば上げる`;
+}
+
 /**
  * startDate〜raceDate の練習計画を生成する。
  * 休養日は明示的なセッションとして持たない（予定がない日 = 休養日）。
@@ -87,7 +93,7 @@ export function generatePlan({ startDate, raceDate, racePaceSec, weekdays }) {
 
   for (let d = startDate; d <= raceDate; d = addDays(d, 1)) {
     const rel = diffDays(raceDate, d);
-    if (rel === 0) { push(d, 'race', 21.1, '大会', `本番。目標ペース ${fmtPace(racePaceSec)}/km`); continue; }
+    if (rel === 0) { push(d, 'race', 21.1, '大会', raceDayDetail(racePaceSec)); continue; }
     const wb = weeksBeforeRace(d, raceDate);
     if (wb === 0) {
       const s = RACE_WEEK[rel];
