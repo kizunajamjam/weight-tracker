@@ -293,3 +293,18 @@ html, body, * { touch-action: manipulation; }
 .ct .wp-stage .breath-text { position: relative; color: #fff; font-weight: 800; font-size: 15px; text-shadow: 0 1px 3px rgba(0,0,0,.35); }
 .ct .wp-stage.paused *, .ct .wp-stage.paused { animation-play-state: paused !important; }
 .ct [data-wp-how] { color: var(--text2, #475569); min-height: 1em; }
+
+/* 棒人間 */
+.ct .wp-stage { gap: 6px; }
+.ct .wp-stage .sf { width: 126px; height: 104px; overflow: visible; }
+.ct .wp-stage .sf .sf-near { stroke: var(--text, #111); stroke-width: 3.4; stroke-linecap: round; }
+.ct .wp-stage .sf .sf-far { stroke: var(--text2, #94a3b8); stroke-width: 3.4; stroke-linecap: round; opacity: .6; }
+.ct .wp-stage .sf .sf-head { fill: var(--text, #111); }
+.ct .wp-stage .sf .sf-ground { stroke: var(--border, #e5e7eb); stroke-width: 1.5; }
+.ct .wp-stage .sf .sf-prop { fill: var(--progress-track, #e2e8f0); }
+.ct .wp-ind.small { width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; }
+.ct .wp-ind.small .ring { width: 64px; height: 64px; }
+.ct .wp-ind.small .breath { width: 64px; height: 64px; }
+.ct .wp-ind.small .breath-ball { inset: 4px; }
+.ct .wp-ind.small .breath-text { font-size: 12px; }
+.ct .wp-ind.small .tempo-track { display: none; } /* 棒人間が動きを見せるので、テンポのボールは出さない */

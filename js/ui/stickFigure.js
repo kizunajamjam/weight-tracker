@@ -1,0 +1,160 @@
+// 棒人間のアニメーション（筋トレ・ストレッチの音声ガイド用）
+//
+// 横から見た棒人間。右（+x）を向いている。角度の決め方:
+//   t（胴体）: 真上から、前（右）に倒れる向きがプラス。90 なら頭が右で横向き、-90 なら頭が左
+//   腕・脚: 真下から、前（右）に回る向きがプラス（[上の骨, 下の骨]、どちらも絶対角度）
+//   足先 f: 真下から（90 なら前向きで床に平ら）
+// ポーズは anchor（どの関節をどこに置くか）で位置を決める。2つのポーズを補間して動かす。
+
+const L = { torso: 28, neck: 8, head: 6, upper: 13, fore: 13, thigh: 17, shin: 17, foot: 5 };
+const GROUND = 90;
+const rad = (d) => (d * Math.PI) / 180;
+const limb = (p, ang, len) => [p[0] + Math.sin(rad(ang)) * len, p[1] + Math.cos(rad(ang)) * len];
+
+/** 腰を (0,0) としたときの各関節 */
+function joints(p) {
+  const H = [0, 0];
+  const S = [Math.sin(rad(p.t)) * L.torso, -Math.cos(rad(p.t)) * L.torso];
+  const head = [Math.sin(rad(p.t)) * (L.torso + L.neck), -Math.cos(rad(p.t)) * (L.torso + L.neck)];
+  const arms = p.arms.map(([a1, a2]) => { const e = limb(S, a1, L.upper); return [e, limb(e, a2, L.fore)]; });
+  const legs = p.legs.map(([l1, l2, f = 90]) => { const k = limb(H, l1, L.thigh); const a = limb(k, l2, L.shin); return [k, a, limb(a, f, L.foot)]; });
+  return { H, S, head, arms, legs };
+}
+
+const POINT = {
+  hip: (j) => j.H, shoulder: (j) => j.S, head: (j) => j.head,
+  hand0: (j) => j.arms[0][1], hand1: (j) => j.arms[1][1],
+  knee0: (j) => j.legs[0][0], knee1: (j) => j.legs[1][0],
+  ankle0: (j) => j.legs[0][1], ankle1: (j) => j.legs[1][1],
+  toe0: (j) => j.legs[0][2], toe1: (j) => j.legs[1][2],
+};
+
+/** ポーズ → 画面上の関節の位置 */
+export function layout(p) {
+  const j = joints(p);
+  const [ax, ay] = p.at ?? [60, GROUND];
+  const ref = POINT[p.anchor ?? 'ankle0'](j);
+  const dx = ax - ref[0]; const dy = ay - ref[1];
+  const mv = (q) => [q[0] + dx, q[1] + dy];
+  return { H: mv(j.H), S: mv(j.S), head: mv(j.head), arms: j.arms.map((a) => a.map(mv)), legs: j.legs.map((l) => l.map(mv)), props: p.props ?? [] };
+}
+
+/** 2つのポーズの間（k: 0〜1） */
+export function lerpPose(a, b, k) {
+  const n = (x, y) => x + (y - x) * k;
+  const pair = (A, B) => A.map((v, i) => (Array.isArray(v) ? pair(v, B[i]) : n(v, B[i] ?? v)));
+  return { ...a, t: n(a.t, b.t), arms: pair(a.arms, b.arms), legs: pair(a.legs.map((l) => [l[0], l[1], l[2] ?? 90]), b.legs.map((l) => [l[0], l[1], l[2] ?? 90])), at: pair(a.at ?? [60, GROUND], b.at ?? [60, GROUND]), anchor: k < 0.5 ? a.anchor : b.anchor, props: a.props };
+}
+
+const f1 = (v) => Math.round(v * 10) / 10;
+const line = (a, b, cls) => `<line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" class="${cls}"/>`;
+
+/** SVG の中身（viewBox 0 0 120 100） */
+export function figureSvg(p) {
+  const g = layout(p);
+  const props = g.props.map((r) => `<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" rx="2" class="sf-prop"/>`).join('');
+  const far = [line(g.H, g.legs[1][0], 'sf-far'), line(g.legs[1][0], g.legs[1][1], 'sf-far'), line(g.legs[1][1], g.legs[1][2], 'sf-far'),
+    line(g.S, g.arms[1][0], 'sf-far'), line(g.arms[1][0], g.arms[1][1], 'sf-far')].join('');
+  const near = [line(g.H, g.S, 'sf-near'), line(g.H, g.legs[0][0], 'sf-near'), line(g.legs[0][0], g.legs[0][1], 'sf-near'), line(g.legs[0][1], g.legs[0][2], 'sf-near'),
+    line(g.S, g.arms[0][0], 'sf-near'), line(g.arms[0][0], g.arms[0][1], 'sf-near')].join('');
+  return `<line x1="4" y1="${GROUND + 1.5}" x2="116" y2="${GROUND + 1.5}" class="sf-ground"/>${props}${far}${near}<circle cx="${f1(g.head[0])}" cy="${f1(g.head[1])}" r="${L.head}" class="sf-head"/>`;
+}
+
+// ---------------- ポーズ ----------------
+// 省略形: P(t, [腕0, 腕1], [脚0, 脚1], anchor, at, props)
+const P = (t, arms, legs, anchor = 'ankle0', at = [60, GROUND], props) => ({ t, arms, legs, anchor, at, props });
+const STAND = P(0, [[8, 8], [-8, -8]], [[2, 2], [-2, -2]], 'ankle0', [62, GROUND]);
+const BENCH = [[28, 72, 26, 18]];
+const BOX = [[62, 76, 26, 14]];
+
+/** 筋トレ: { top, bottom }。テンポの「下ろす」で bottom へ、「上げる」で top へ。hold だけの種目は top を表示 */
+export const STRENGTH_POSES = {
+  squat: { top: P(0, [[85, 88], [80, 85]], [[0, 0], [0, 0]], 'ankle0', [62, GROUND]), bottom: P(40, [[95, 95], [90, 92]], [[82, -22], [82, -22]], 'ankle0', [62, GROUND]) },
+  bulgarian: { top: P(8, [[2, 2], [-4, -4]], [[6, 0], [-29, -94, -90]], 'ankle0', [78, GROUND], BENCH), bottom: P(14, [[4, 4], [-2, -2]], [[78, -6], [-11, -151, -90]], 'ankle0', [78, GROUND], BENCH) },
+  lunge: { top: STAND, bottom: P(0, [[10, 10], [-10, -10]], [[80, 0], [-18, -88, 0]], 'ankle0', [78, GROUND]) },
+  stepup: { top: P(0, [[10, 10], [-10, -10]], [[0, 0], [-8, 20]], 'ankle0', [74, 76], BOX), bottom: P(18, [[20, 20], [-15, -15]], [[72, -4], [-6, -6]], 'ankle0', [74, 76], BOX) },
+  calf: { top: P(0, [[6, 6], [-6, -6]], [[0, 0, 150], [0, 0, 150]], 'hip', [58, 51], [[58, 86, 30, 6]]), bottom: P(0, [[6, 6], [-6, -6]], [[0, 0, 100], [0, 0, 100]], 'hip', [58, 55], [[58, 86, 30, 6]]) },
+  hipbridge: { top: P(-112, [[60, 60], [55, 55]], [[108, 14, 90], [104, 12, 90]], 'hip', [50, 76]), bottom: P(-90, [[90, 90], [88, 88]], [[130, 24], [126, 22]], 'hip', [50, 87]) },
+  slhipbridge: { top: P(-112, [[60, 60], [55, 55]], [[108, 14, 90], [100, 100, 180]], 'hip', [50, 76]), bottom: P(-90, [[90, 90], [88, 88]], [[130, 24], [130, 110, 180]], 'hip', [50, 87]) },
+  clamshell: { top: P(-90, [[-150, -40], [90, 90]], [[130, 50], [165, 50]], 'hip', [62, 86]), bottom: P(-90, [[-150, -40], [90, 90]], [[130, 50], [132, 52]], 'hip', [62, 86]) },
+  monsterwalk: { top: P(10, [[20, 40], [-10, 20]], [[30, -5], [-20, -10]], 'ankle0', [72, GROUND]), bottom: P(10, [[20, 40], [-10, 20]], [[15, -10], [-5, -18]], 'ankle0', [66, GROUND]) },
+  copenhagen: { top: P(-80, [[0, 90], [10, 90]], [[100, 90, 90], [100, 90, 90]], 'shoulder', [30, 78], [[78, 72, 30, 18]]), bottom: P(-100, [[0, 90], [10, 90]], [[95, 80, 90], [70, 60, 90]], 'shoulder', [30, 80], [[78, 72, 30, 18]]) },
+  nordic: { top: P(0, [[10, 20], [5, 15]], [[0, -90, 0], [0, -90, 0]], 'knee0', [60, 88]), bottom: P(55, [[110, 120], [105, 115]], [[-55, -90, 0], [-55, -90, 0]], 'knee0', [60, 88]) },
+  slrdl: { top: P(0, [[5, 5], [-5, -5]], [[0, 0], [-6, 10]], 'ankle0', [62, GROUND]), bottom: P(85, [[175, 180], [178, 182]], [[-6, -6], [-95, -95, -10]], 'ankle0', [62, GROUND]) },
+  legcurl: { top: P(-112, [[60, 60], [55, 55]], [[108, 14, 90], [104, 12, 90]], 'shoulder', [24, 86]), bottom: P(-104, [[60, 60], [55, 55]], [[100, 100, 180], [98, 98, 180]], 'shoulder', [24, 86]) },
+  plank: { top: P(-100, [[0, -90], [5, -90]], [[80, 80, 0], [80, 80, 0]], 'shoulder', [30, 76]) },
+  sideplank: { top: P(-102, [[0, -90], [-170, -170]], [[80, 80, 90], [82, 82, 90]], 'shoulder', [32, 76]) },
+  deadbug: { top: P(-90, [[-180, -180], [-170, -170]], [[180, 90], [175, 90]], 'hip', [62, 87]), bottom: P(-90, [[-125, -120], [-180, -175]], [[180, 90], [100, 100, 180]], 'hip', [62, 87]) },
+  birddog: { top: P(-90, [[0, 0], [5, 5]], [[0, 90, 90], [5, 90, 90]], 'hand0', [30, GROUND]), bottom: P(-90, [[0, 0], [-90, -90]], [[0, 90, 90], [92, 92, 0]], 'hand0', [30, GROUND]) },
+  pushup: { top: P(-104, [[0, 0], [4, 4]], [[78, 78, 0], [78, 78, 0]], 'hand0', [30, GROUND]), bottom: P(-96, [[50, -45], [52, -43]], [[84, 84, 0], [84, 84, 0]], 'hand0', [30, GROUND]) },
+  invrow: { top: P(-100, [[-170, -170], [-165, -165]], [[80, 80, 180], [80, 80, 180]], 'hand0', [34, 62], [[14, 60, 50, 4]]), bottom: P(-94, [[-170, -170], [-165, -165]], [[86, 86, 180], [86, 86, 180]], 'hand0', [34, 62], [[14, 60, 50, 4]]) },
+  pikepushup: { top: P(-130, [[-20, -20], [-18, -18]], [[25, 25, 90], [27, 27, 90]], 'ankle0', [92, GROUND]), bottom: P(-150, [[40, -40], [42, -38]], [[28, 28, 90], [30, 30, 90]], 'ankle0', [92, GROUND]) },
+  mountainclimber: { top: P(-104, [[0, 0], [4, 4]], [[78, 78, 0], [-70, 20, 0]], 'hand0', [30, GROUND]), bottom: P(-104, [[0, 0], [4, 4]], [[-70, 20, 0], [78, 78, 0]], 'hand0', [30, GROUND]) },
+};
+
+/** ストレッチ: 名前のキーワード → [始めのポーズ, 終わりのポーズ]（同じなら静止） */
+const S = {
+  calfWall: P(20, [[150, 150], [145, 145]], [[20, 0], [-30, -30]], 'ankle0', [70, GROUND], [[96, 20, 4, 70]]),
+  calfBent: P(20, [[150, 150], [145, 145]], [[20, 0], [-20, -40]], 'ankle0', [70, GROUND], [[96, 20, 4, 70]]),
+  ham: P(78, [[15, 15], [10, 10]], [[28, 28, 150], [-6, 0]], 'ankle1', [54, GROUND]),
+  quad: P(0, [[15, 15], [-30, 150]], [[0, 0], [-15, 165, 180]], 'ankle0', [62, GROUND]),
+  hipFlexor: P(-6, [[5, 5], [-5, -5]], [[75, 5], [-30, -90, 0]], 'ankle0', [78, GROUND]),
+  fig4: P(-90, [[80, 80], [100, 100]], [[140, 60], [150, -10]], 'hip', [50, 87]),
+  cat: P(-96, [[0, 0], [5, 5]], [[0, 90, 90], [5, 90, 90]], 'hand0', [30, GROUND]),
+  cow: P(-84, [[0, 0], [5, 5]], [[0, 90, 90], [5, 90, 90]], 'hand0', [30, GROUND]),
+  sit: P(-10, [[60, 70], [50, 60]], [[90, 90, 180], [85, 85, 180]], 'hip', [40, 86]),
+  sitReach: P(45, [[85, 90], [80, 88]], [[90, 90, 180], [85, 85, 180]], 'hip', [40, 86]),
+  child: P(100, [[92, 90], [94, 90]], [[59, -90, -90], [57, -90, -90]], 'knee0', [52, 88]),
+  supine: P(-90, [[90, 90], [88, 88]], [[90, 90, 180], [92, 92, 180]], 'hip', [62, 87]),
+  supineTowel: P(-90, [[-150, -160], [-145, -155]], [[180, 180, 270], [92, 92, 180]], 'hip', [62, 87]),
+  kneeDrop: P(-90, [[-90, -90], [90, 90]], [[130, 24], [100, 40]], 'hip', [56, 87]),
+  butterfly: P(-90, [[90, 90], [88, 88]], [[150, 30], [120, 40]], 'hip', [56, 87]),
+  legsWall: P(-90, [[90, 90], [88, 88]], [[180, 180, 270], [178, 178, 270]], 'hip', [78, 87], [[90, 10, 4, 80]]),
+  swingA: P(0, [[30, 60], [-20, -10]], [[0, 0], [-40, -30]], 'ankle0', [62, GROUND]),
+  swingB: P(0, [[30, 60], [-20, -10]], [[0, 0], [60, 40]], 'ankle0', [62, GROUND]),
+  kneeCircle: P(0, [[30, 60], [-20, -10]], [[0, 0], [100, 0]], 'ankle0', [62, GROUND]),
+  runA: P(12, [[-40, 60], [40, 110]], [[25, -20], [-30, -60]], 'ankle0', [64, GROUND]),
+  runB: P(12, [[40, 110], [-40, 60]], [[-30, -60], [25, -20]], 'ankle1', [64, GROUND]),
+  sumoA: P(5, [[40, 80], [35, 75]], [[35, 0], [-35, 0]], 'hip', [60, 58]),
+  sumoB: P(10, [[50, 90], [45, 85]], [[70, 0], [-70, 0]], 'hip', [60, 66]),
+  sideA: P(0, [[20, 40], [-10, 20]], [[25, -5], [-25, 5]], 'hip', [60, 57]),
+  sideB: P(0, [[20, 40], [-10, 20]], [[10, 0], [-10, 0]], 'hip', [64, 57]),
+  stand: STAND,
+  ball: P(10, [[40, 90], [30, 80]], [[60, -30], [10, 40, 90]], 'ankle0', [56, GROUND]),
+};
+
+const STRETCH_RULES = [
+  [/ふくらはぎ（膝を曲げて）|ヒラメ/, ['calfBent', 'calfBent']],
+  [/ふくらはぎをほぐす|足裏/, ['ball', 'ball']],
+  [/ふくらはぎ|カーフ/, ['calfWall', 'calfWall']],
+  [/タオル/, ['supineTowel', 'supineTowel']],
+  [/ハムストリングス/, ['ham', 'ham']],
+  [/太もも前/, ['quad', 'quad']],
+  [/股関節の前|腸腰筋/, ['hipFlexor', 'hipFlexor']],
+  [/4の字|お尻/, ['fig4', 'fig4']],
+  [/キャット/, ['cat', 'cow']],
+  [/ワールド|ランジ/, ['stand', 'hipFlexor']],
+  [/90\/90|開脚|内転筋/, ['sit', 'sitReach']],
+  [/チャイルド/, ['child', 'child']],
+  [/膝倒し|ひねり/, ['supine', 'kneeDrop']],
+  [/合せき/, ['butterfly', 'butterfly']],
+  [/壁に上げる/, ['legsWall', 'legsWall']],
+  [/腹式呼吸/, ['supine', 'supine']],
+  [/レッグスイング/, ['swingA', 'swingB']],
+  [/股関節回し/, ['swingA', 'kneeCircle']],
+  [/足首回し/, ['calf', 'calf']],
+  [/ジョグ|ダッシュ/, ['runA', 'runB']],
+  [/シコ|相撲/, ['sumoA', 'sumoB']],
+  [/サイドステップ|クロスステップ/, ['sideA', 'sideB']],
+];
+
+/** ストレッチの種目名 → [始め, 終わり]（分からなければ立ち姿） */
+export function stretchPoses(name) {
+  const hit = STRETCH_RULES.find(([re]) => re.test(name));
+  if (!hit) return [STAND, STAND];
+  return hit[1].map((k) => (k === 'calf' ? STRENGTH_POSES.calf.top : S[k]));
+}
+
+export const ALL_STRETCH_KEYS = Object.keys(S);
+export const STAND_POSE = STAND;
+export { S as STRETCH_POSE_LIB };

@@ -7,6 +7,7 @@
 import { esc, toast } from './dom.js';
 import { buildTimeline, timelineSec, repPosition, INTERVAL_PRESETS, resumeTimeline } from '../core/workoutSession.js';
 import { STRENGTH_MENUS } from '../core/strengthPlan.js';
+import { figureSvg, lerpPose, STRENGTH_POSES, stretchPoses, STAND_POSE } from './stickFigure.js';
 
 let audio = null;
 
@@ -166,6 +167,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
   document.addEventListener('visibilitychange', onVis);
 
   const close = () => {
+    cancelAnimationFrame(raf);
     clearInterval(timer); timer = null; releaseLock();
     try { speechSynthesis.cancel(); } catch { /* なし */ }
     document.removeEventListener('visibilitychange', onVis);
@@ -241,23 +243,62 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
   // reps: ボールがテンポに合わせて上下 / hold（ストレッチ）: 呼吸の円（4秒吸って6秒吐く）/ ほか: 残り時間のリング
   const R = 44;
   const CIRC = 2 * Math.PI * R;
+  // 棒人間のポーズ: 筋トレは種目の top/bottom、ストレッチは種目名から。休憩は立ち姿
+  const posesFor = (st) => {
+    if (st.kind === 'rest') return { a: STAND_POSE, b: STAND_POSE };
+    if (st.exerciseId && STRENGTH_POSES[st.exerciseId]) { const p = STRENGTH_POSES[st.exerciseId]; return { a: p.top, b: p.bottom ?? p.top, strength: true }; }
+    if (st.how) { const [a, b] = stretchPoses(st.title); return { a, b }; }
+    return null;
+  };
+  let figPoses = null;
   const renderStage = (st) => {
     const stage = el('stage');
     if (!stage) return;
     stage.className = 'wp-stage';
     const how = el('how');
     if (how) how.textContent = st.how && st.kind !== 'rest' ? st.how : '';
-    if (st.kind === 'reps') {
-      stage.innerHTML = '<div class="tempo-track"><div class="tempo-ball" data-ball></div></div>';
-      stage.classList.add('is-reps');
-    } else if (st.kind === 'hold' && st.breathe) {
-      stage.innerHTML = '<div class="breath"><div class="breath-ball"></div><div class="breath-text" data-breath>吸って</div></div>';
-      stage.classList.add('is-breath');
-    } else {
-      stage.innerHTML = `<svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${R}" class="ring-bg"/><circle cx="50" cy="50" r="${R}" class="ring-fg ${st.kind}" data-ring stroke-dasharray="${CIRC}" stroke-dashoffset="0"/></svg>${st.move ? '<div class="move-dot"></div>' : ''}`;
-      stage.classList.add('is-ring');
-    }
+    figPoses = posesFor(st);
+    const fig = figPoses ? '<svg class="sf" viewBox="0 0 120 100" aria-hidden="true" data-fig></svg>' : '';
+    let ind;
+    if (st.kind === 'reps') ind = '<div class="tempo-track"><div class="tempo-ball" data-ball></div></div>';
+    else if (st.kind === 'hold' && st.breathe) ind = '<div class="breath"><div class="breath-ball"></div><div class="breath-text" data-breath>吸って</div></div>';
+    else ind = `<svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${R}" class="ring-bg"/><circle cx="50" cy="50" r="${R}" class="ring-fg ${st.kind}" data-ring stroke-dasharray="${CIRC}" stroke-dashoffset="0"/></svg>`;
+    stage.innerHTML = `${fig}<div class="wp-ind ${fig ? 'small' : ''}">${ind}</div>`;
+    drawFigure();
   };
+
+  // 棒人間を今の時間に合わせて描く（requestAnimationFrame で滑らかに）
+  const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
+  const drawFigure = () => {
+    const svg = body.querySelector('[data-fig]');
+    const st = steps[idx];
+    if (!svg || !st || !figPoses) return;
+    const now = pausedAt ?? performance.now();
+    const elapsed = Math.max(0, (now - stepStart) / 1000);
+    const { a, b } = figPoses;
+    let pose = a;
+    if (st.kind === 'reps') {
+      const pos = repPosition(st, elapsed);
+      const ph = st.tempo[pos.phase];
+      const k = ease(1 - pos.phaseLeft / ph.sec);
+      if (ph.tone === 'down') pose = lerpPose(a, b, k);
+      else if (ph.tone === 'up') pose = lerpPose(b, a, k);
+      else {
+        // 止める: 直前の動きの終わりの姿勢のまま
+        const prev = [...st.tempo.slice(0, pos.phase)].reverse().find((t) => t.tone !== 'hold') ?? [...st.tempo].reverse().find((t) => t.tone !== 'hold');
+        pose = prev?.tone === 'up' ? a : b;
+      }
+    } else if (st.kind === 'hold' && (st.move || (st.interval && a !== b))) {
+      // 動く種目・インターバル: 2つの姿勢を行き来する
+      const period = st.interval ? 3 : 2.5;
+      pose = lerpPose(a, b, (1 - Math.cos((elapsed / period) * 2 * Math.PI)) / 2);
+    } else if (st.kind === 'hold') {
+      pose = b;
+    }
+    svg.innerHTML = figureSvg(pose);
+  };
+  let raf = 0;
+  const loop = () => { drawFigure(); raf = requestAnimationFrame(loop); };
   const updateStage = (st, elapsed, pos) => {
     const ring = body.querySelector('[data-ring]');
     if (ring) ring.setAttribute('stroke-dashoffset', String(CIRC * Math.min(1, elapsed / st.sec)));
@@ -337,6 +378,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
   };
 
   const finish = () => {
+    cancelAnimationFrame(raf);
     clearInterval(timer); timer = null; releaseLock();
     if (progressKey) clearProgress(progressKey);
     beep('end', 300); setTimeout(() => beep('go', 400), 320);
@@ -379,6 +421,8 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
       startStep(0);
       timer = setInterval(tick, 100);
       tick();
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(loop);
     } else if (act === 'pause') {
       if (pausedAt == null) pause(); else resume();
     } else if (act === 'skip') {

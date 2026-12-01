@@ -89,7 +89,7 @@ await page.click('.wplayer [data-wp="start"]');
 await page.waitForSelector('.wplayer [data-wp-title]:has-text("ブルガリアンスクワット")');
 await page.click('.wplayer [data-wp="skip"]'); // 準備を飛ばして1セット目へ
 await page.waitForSelector('.wplayer [data-wp-big]:has-text("/8回")');
-await page.waitForSelector('.wplayer .tempo-ball');
+await page.waitForSelector('.wplayer svg.sf .sf-head', { state: 'attached' }); // 棒人間
 await page.waitForTimeout(400);
 await shot('01c-strength-guide');
 for (let i = 0; i < 80 && !(await page.$('.wplayer [data-wp="record"]')); i++) await page.click('.wplayer [data-wp="skip"]');
