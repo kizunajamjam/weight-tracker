@@ -364,6 +364,9 @@ recovery:    { 'YYYY-MM-DD': { sleepHours, sleepQuality, fatigue, soreness, pain
 - 大会前の準備（ペース配分・カーボローディングの献立・チェックリスト）
 - 入力の削減（チェックインの「いつもどおり」、食事のセットメニュー）
 - 同期を記録単位のマージにする（2台でオフライン編集した場合の取りこぼし防止）
+- 【大会後に検討】iOS アプリ化（今の Web アプリを Capacitor などで包む）。休憩タイマーのライブアクティビティ（ロック画面・ダイナミックアイランド）、
+  休憩終了の通知、ヘルスケアから歩数・ラン（Nike 含む）の直接取り込み、画面を消しても続く音声ガイドが目的。
+  決めること: Mac の有無（なければ GitHub Actions の macOS ＋ TestFlight）、Apple Developer Program（年 99 ドル）を払うか。
 
 ## テスト
 
