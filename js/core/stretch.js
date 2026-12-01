@@ -63,6 +63,19 @@ export const ROUTINES = Object.freeze({
       { name: 'お尻（4の字）', amount: '30秒×左右', target: 'お尻', how: 'あおむけで足首を反対の膝にのせて引き寄せる' },
     ],
   },
+  bedtime: {
+    title: '寝る前のストレッチ', minutes: 8, when: '寝る前（毎日）',
+    note: '布団やマットの上で、ゆっくり呼吸しながら。強く伸ばさず「気持ちいい」くらいで。体の力が抜けて寝つきが良くなり、回復も進みます。',
+    items: [
+      { name: '腹式呼吸', amount: '1分', target: '自律神経', how: 'あおむけでお腹に手を当て、鼻から4秒吸ってお腹をふくらませ、口から6秒かけて吐く' },
+      { name: '太もも裏・ふくらはぎ（タオル）', amount: '30秒×左右', target: 'ハムストリングス・ふくらはぎ', how: 'あおむけで片足の裏にタオルをかけ、膝を伸ばしたまま脚を天井へ引き上げる' },
+      { name: 'お尻（4の字）', amount: '30秒×左右', target: 'お尻・梨状筋', how: 'あおむけで足首を反対の膝にのせ、両手で太ももを胸へ引き寄せる' },
+      { name: '膝倒し（腰のひねり）', amount: '30秒×左右', target: '腰・お尻の横', how: 'あおむけで両膝を立て、肩を床につけたまま両膝を横へ倒す' },
+      { name: '合せき', amount: '45秒', target: '内転筋・股関節', how: 'あおむけ（または座って）足の裏を合わせ、膝の力を抜いて外へ開く' },
+      { name: 'チャイルドポーズ', amount: '45秒', target: '背中・腰', how: '正座から両腕を前に伸ばしておでこを床へ。背中を丸めて深く呼吸' },
+      { name: '脚を壁に上げる', amount: '1〜2分', target: '脚のむくみ・ふくらはぎ', how: 'お尻を壁に近づけてあおむけになり、両脚を壁にあずける' },
+    ],
+  },
 });
 
 const RUN_TYPES = ['easy', 'recovery', 'long', 'threshold', 'interval', 'race', 'other'];
@@ -73,9 +86,10 @@ const RUN_TYPES = ['easy', 'recovery', 'long', 'threshold', 'interval', 'race', 
  * @param {{ ranToday?: boolean }} opts 予定がなくても走った日はラン後のメニューにする
  */
 export function routinesFor(type, { ranToday = false } = {}) {
-  if (type === 'soccer') return ['preSoccer', 'postSoccer'];
-  if (RUN_TYPES.includes(type) || ranToday) return ['preRun', 'postRun'];
-  return ['restDay'];
+  // 寝る前のストレッチは毎日
+  if (type === 'soccer') return ['preSoccer', 'postSoccer', 'bedtime'];
+  if (RUN_TYPES.includes(type) || ranToday) return ['preRun', 'postRun', 'bedtime'];
+  return ['restDay', 'bedtime'];
 }
 
 /** その日のメニューと完了状況 */
