@@ -33,6 +33,15 @@ export function zoneShares(z) {
  */
 export function checkEasyRun(run, { garminActivities = [], tz = null } = {}) {
   if (!EASY_TYPES.includes(run.type)) return null;
+  // アプリの心拍の目安（Garmin の最高心拍と安静時心拍から）があれば、それで判定する。
+  // Garmin の心拍ゾーン（Z1〜5）は時計の設定しだいで、アプリの目安とずれることがあるため
+  const hrTarget = tz?.hr?.[run.type === 'long' ? 'long' : run.type === 'recovery' ? 'recovery' : 'easy'];
+  if (hrTarget && run.avgHr) {
+    const over = run.avgHr - hrTarget[1];
+    return over > 3
+      ? { level: 'warn', by: 'hr', over, text: `平均心拍 ${run.avgHr}拍は目安（${hrTarget[0]}〜${hrTarget[1]}拍）より高め。${run.type === 'long' ? 'ロング走' : 'ジョグ'}はもう少しゆっくりで十分です` }
+      : { level: 'ok', by: 'hr', over, text: `平均心拍 ${run.avgHr}拍で目安（〜${hrTarget[1]}拍）の中。ちょうどいい強度です` };
+  }
   const sh = zoneShares(zonesForRun(run, garminActivities));
   if (sh) {
     const limit = run.type === 'long' ? 40 : 30;
@@ -54,8 +63,29 @@ export function checkEasyRun(run, { garminActivities = [], tz = null } = {}) {
 /**
  * 直近 days 日の強度のバランス（心拍ゾーンがあるランの合計時間で計算）
  */
-export function intensityBalance(runs, garminActivities, today, days = 14) {
+export function intensityBalance(runs, garminActivities, today, days = 14, hr = null) {
   const from = addDays(today, -(days - 1));
+  // アプリの心拍の目安があれば、ランごとの平均心拍で「楽・中・きつい」に分けて時間を合計する
+  if (hr) {
+    const t = { easy: 0, mid: 0, hard: 0 };
+    let n = 0;
+    for (const run of runs) {
+      if (run.date < from || run.date > today || !run.avgHr || !run.durationSec) continue;
+      const k = run.avgHr <= hr.long[1] ? 'easy' : run.avgHr < hr.threshold[0] ? 'mid' : 'hard';
+      t[k] += run.durationSec;
+      n++;
+    }
+    const total = t.easy + t.mid + t.hard;
+    if (total) {
+      const easy = r((t.easy / total) * 100); const hard = r((t.hard / total) * 100);
+      const sh = { easy, mid: 100 - easy - hard, hard, totalSec: total, by: 'avgHr', easyMax: hr.long[1], hardMin: hr.threshold[0] };
+      let advice;
+      if (easy >= 75) advice = { tone: 'good', text: '楽な強度が中心になっていて理想的です。ポイント練習の質を保ちやすい状態です。' };
+      else if (easy >= 60) advice = { tone: 'warn', text: `楽な強度（平均心拍 ${hr.long[1]}拍まで）が ${easy}% と少し少なめです。ジョグをもう少しゆっくりにしましょう（目安 75% 以上）。` };
+      else advice = { tone: 'danger', text: `楽な強度（平均心拍 ${hr.long[1]}拍まで）が ${easy}% しかありません。ジョグが速すぎると疲労が抜けず、ポイント練習の質が落ちて怪我のリスクも上がります。` };
+      return { ...sh, runs: n, days, advice };
+    }
+  }
   const z = [0, 0, 0, 0, 0];
   let n = 0;
   for (const run of runs) {

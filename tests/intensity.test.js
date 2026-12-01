@@ -39,3 +39,17 @@ test('2週間のバランスと直近の速すぎたジョグ', () => {
   assert.equal(recentTooHard(runs, { today: '2026-12-05' }), null, '3日より前は対象外');
   assert.equal(intensityBalance([], [], '2026-12-01'), null);
 });
+
+test('アプリの心拍の目安があれば、平均心拍で判定する（Garmin のゾーンより優先）', () => {
+  const hr = { recovery: [119, 140], easy: [133, 149], long: [136, 154], threshold: [163, 173], interval: [171, 181], race: [165, 174] };
+  const tz = { hr, zones: {} };
+  const run = { type: 'easy', avgHr: 147, durationSec: 2400, distanceKm: 6, garmin: { hrZones: [0, 60, 2000, 340, 0] } };
+  const ok = checkEasyRun(run, { tz });
+  assert.equal(ok.level, 'ok', 'Garmin では Z3 が多くても、アプリの目安内なら OK');
+  assert.equal(checkEasyRun({ ...run, avgHr: 158 }, { tz }).level, 'warn');
+  const runs = [{ ...run, date: '2026-12-01' }, { ...run, date: '2026-12-02', avgHr: 168, durationSec: 1200 }];
+  const b = intensityBalance(runs, [], '2026-12-02', 14, hr);
+  assert.equal(b.by, 'avgHr');
+  assert.equal(b.easy, 67);
+  assert.equal(b.hard, 33);
+});

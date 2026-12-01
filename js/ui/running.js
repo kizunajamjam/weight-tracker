@@ -9,6 +9,7 @@ import {
 } from '../core/running.js';
 import { weekPlanSummary } from '../core/plan.js';
 import { intensityBalance } from '../core/intensity.js';
+import { trainingZones } from '../core/fitness.js';
 import { formatShort, addDays, monthKey } from '../core/date.js';
 
 const ui = { paceFilter: 'all', listLimit: 20 };
@@ -42,7 +43,7 @@ export function renderRunning(root, ctx) {
       <div class="mb8 hscroll">${segHtml('pace', filters, ui.paceFilter)}</div>
       <div class="chart sm"><canvas id="run-pace"></canvas></div>
       <div class="xsmall muted mt4">上にいくほど速い · 点線は目標ペース ${fmtPace(goal / settings.race.distanceKm)}/km</div></div>
-    ${balanceHtml(intensityBalance(past, ctx.repo.state.garmin?.data?.activities ?? [], today))}
+    ${balanceHtml(intensityBalance(past, ctx.repo.state.garmin?.data?.activities ?? [], today, 14, trainingZones(ctx.repo.state, today).hr))}
     <div class="card"><div class="card-title">練習内容の割合（直近4週・距離）</div>${breakdownHtml(runsBetween(past, addDays(today, -27), today))}</div>
     <div class="card"><div class="card-title">ベスト記録（平均ペース）</div>
       <table class="tbl"><tbody>
@@ -78,9 +79,13 @@ export function renderRunning(root, ctx) {
 function balanceHtml(b) {
   if (!b) return '';
   const seg = (pct, color, label) => (pct > 0 ? `<div style="width:${pct}%;background:${color}" title="${label}"></div>` : '');
+  const lbl = b.by === 'avgHr'
+    ? [`楽（〜${b.easyMax}拍）`, '中', `きつい（${b.hardMin}拍〜）`]
+    : ['楽（Z1〜2）', '中（Z3）', 'きつい（Z4〜5）'];
   return `<div class="card"><div class="card-title">強度のバランス（直近2週・心拍）</div>
-    <div style="display:flex;height:14px;border-radius:7px;overflow:hidden">${seg(b.easy, '#22c55e', 'Z1〜2')}${seg(b.mid, '#f59e0b', 'Z3')}${seg(b.hard, '#ef4444', 'Z4〜5')}</div>
-    <div class="row wrap mt8 xsmall"><span>🟩 楽（Z1〜2）${b.easy}%</span><span>🟧 中（Z3）${b.mid}%</span><span>🟥 きつい（Z4〜5）${b.hard}%</span><span class="muted">${b.runs}回分</span></div>
+    <div style="display:flex;height:14px;border-radius:7px;overflow:hidden">${seg(b.easy, '#22c55e', lbl[0])}${seg(b.mid, '#f59e0b', lbl[1])}${seg(b.hard, '#ef4444', lbl[2])}</div>
+    <div class="row wrap mt8 xsmall"><span>🟩 ${lbl[0]} ${b.easy}%</span><span>🟧 ${lbl[1]} ${b.mid}%</span><span>🟥 ${lbl[2]} ${b.hard}%</span><span class="muted">${b.runs}回分</span></div>
+    ${b.by === 'avgHr' ? '<div class="xsmall muted mt4">ランごとの平均心拍を、アプリの心拍の目安で分けています（時計の心拍ゾーンとは区切りが違うことがあります）。</div>' : ''}
     <div class="notice tone-${b.advice.tone}">${esc(b.advice.text)}</div></div>`;
 }
 

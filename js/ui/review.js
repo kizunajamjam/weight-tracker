@@ -53,7 +53,7 @@ export function renderReview(root, ctx) {
       <div class="stats three">
         ${stat('距離', `${rv.plan.actualKm}<span class="unit">km</span>`, `予定 ${rv.plan.targetKm}km`)}
         ${stat('達成率', rv.plan.pct != null ? `${rv.plan.pct}<span class="unit">%</span>` : '--', `ラン ${rv.plan.actualRuns}回`)}
-        ${stat('楽な強度', rv.intensity ? `${rv.intensity.easy}<span class="unit">%</span>` : '--', rv.intensity ? 'Z1〜2（目安75%以上）' : '心拍データなし')}
+        ${stat('楽な強度', rv.intensity ? `${rv.intensity.easy}<span class="unit">%</span>` : '--', rv.intensity ? `${rv.intensity.by === 'avgHr' ? `平均心拍 ${rv.intensity.easyMax}拍まで` : 'Z1〜2'}（目安75%以上）` : '心拍データなし')}
       </div>
       <div class="row wrap small mt8"><span>💪 筋トレ ${rv.strength}回</span><span>🧘 ストレッチ ${rv.stretchDays}日</span>${rv.soccer ? `<span>⚽ サッカー ${rv.soccer}回</span>` : ''}</div>
       ${rv.skipped.length ? `<div class="xsmall muted mt8">中止: ${rv.skipped.map((x) => `${esc(formatShort(x.date))} ${esc(x.title)}（${esc(x.reason)}）`).join('、')}</div>` : ''}

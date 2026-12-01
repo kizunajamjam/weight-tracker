@@ -11,7 +11,7 @@ import { strengthWeekSummary } from './strength.js';
 import { strengthTargetFor } from './strengthPlan.js';
 import { stretchStreak } from './stretch.js';
 import { stepsFor } from './health.js';
-import { estimateFitness, realisticGoal } from './fitness.js';
+import { estimateFitness, realisticGoal, trainingZones } from './fitness.js';
 import { fmtDuration } from './running.js';
 import { diffDays } from './date.js';
 
@@ -55,7 +55,7 @@ export function buildWeeklyReview(state, anyDate, today, nutritionOf = null) {
   const soccer = state.planSessions.filter((x) => x.date >= from && x.date <= to && x.type === 'soccer').length;
 
   // 強度・筋トレ・ストレッチ
-  const intensity = intensityBalance(state.runs, state.garmin?.data?.activities ?? [], to, 7);
+  const intensity = intensityBalance(state.runs, state.garmin?.data?.activities ?? [], to, 7, trainingZones(state, end).hr);
   const strength = strengthWeekSummary(state.strength ?? [], from).count;
   const strengthTarget = strengthTargetFor(state.planSessions, from, s.race.date);
   const stretchDays = stretchStreak(state.stretchLog, dateRange(from, to));
@@ -120,7 +120,7 @@ export function reviewPoints(rv) {
     if (rv.plan.pct < 60) add(7, 'warn', `練習の達成率は ${rv.plan.pct}% でした。来週は無理に取り戻さず、予定どおりこなすことを優先しましょう。`);
     else if (rv.plan.pct >= 90) add(3, 'good', `練習は予定どおり（${rv.plan.actualKm}km / ${rv.plan.targetKm}km）。来週は ${rv.next.targetKm}km の予定です。`);
   }
-  if (rv.intensity && rv.intensity.easy < 75) add(7, 'warn', `楽な強度（Z1〜2）が ${rv.intensity.easy}% でした。ジョグをもっとゆっくりにして 75% 以上を目指しましょう。`);
+  if (rv.intensity && rv.intensity.easy < 75) add(7, 'warn', `楽な強度（${rv.intensity.by === 'avgHr' ? `平均心拍 ${rv.intensity.easyMax}拍まで` : 'Z1〜2'}）が ${rv.intensity.easy}% でした。ジョグをもっとゆっくりにして 75% 以上を目指しましょう。`);
   if (rv.recovery.sleep != null && rv.recovery.sleep < 6.5) add(7, 'warn', `平均睡眠が ${rv.recovery.sleep} 時間でした。7時間以上を目標に。回復と減量の両方に効きます。`);
   if (rv.meals.loggedDays >= 2 && rv.meals.protein < 90) add(5, 'warn', `タンパク質が目標の ${rv.meals.protein}% でした。ソイプロテインや鶏むね肉・卵で補いましょう。`);
   const st = rv.strengthTarget ?? 2;
