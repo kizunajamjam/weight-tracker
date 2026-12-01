@@ -1,4 +1,4 @@
-const CACHE = 'weight-tracker-v7';
+const CACHE = 'weight-tracker-v8';
 // オフラインでも起動できるよう、初回にアプリ本体を保存しておく
 const LOCAL = [
   './',
@@ -6,6 +6,8 @@ const LOCAL = [
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
+  './apple-touch-icon.png',
+  './icon.svg',
   './css/condition.css',
   './js/main.js',
   './js/core/config.js',
