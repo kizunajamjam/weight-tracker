@@ -42,8 +42,18 @@ export async function main(env = process.env) {
   if (!tr.ok) throw new HttpError('garmin token', tr.status);
   const token = (await tr.text()).trim();
 
-  const list = await call(token, 'GET', '/workout-service/workouts?start=0&limit=1');
-  log(`read workouts: HTTP ${list.status}`);
+  // どの窓口が使えるかを、読み取りだけで確かめる（ステータスのみ）
+  const t = env.TODAY || todayStr();
+  const [y, m] = t.split('-').map(Number);
+  const hosts = ['', 'https://connectapi.garmin.com', 'https://connect.garmin.com/modern/proxy'];
+  const paths = [
+    '/workout-service/workouts?start=0&limit=1', '/workout-service/workouts', `/calendar-service/year/${y}/month/${m - 1}`,
+    '/trainingplan-service/trainingplan/plans', '/workout-service/workout/0',
+  ];
+  for (const h of hosts) for (const pth of paths) {
+    let st; try { st = (await fetch((h || base()) + pth, { headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, NK: 'NT' }, signal: AbortSignal.timeout(15000) })).status; } catch (e) { st = e.name; }
+    log(`GET ${h ? new URL(h).host : 'personal'} ${pth.split('?')[0]}: ${st}`);
+  }
   const created = await call(token, 'POST', '/workout-service/workout', TEST_WORKOUT);
   log(`create workout: HTTP ${created.status} [${created.keys}]`);
   const id = created.json?.workoutId;
