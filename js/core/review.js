@@ -55,7 +55,8 @@ export function buildWeeklyReview(state, anyDate, today, nutritionOf = null) {
   const soccer = state.planSessions.filter((x) => x.date >= from && x.date <= to && x.type === 'soccer').length;
 
   // 強度・筋トレ・ストレッチ
-  const intensity = intensityBalance(state.runs, state.garmin?.data?.activities ?? [], to, 7, trainingZones(state, end).hr);
+  const hrT = trainingZones(state, end).hr; // 心拍の基準が確かなときだけ
+  const intensity = hrT ? intensityBalance(state.runs, state.garmin?.data?.activities ?? [], to, 7, hrT) : null;
   const strength = strengthWeekSummary(state.strength ?? [], from).count;
   const strengthTarget = strengthTargetFor(state.planSessions, from, s.race.date);
   const stretchDays = stretchStreak(state.stretchLog, dateRange(from, to));

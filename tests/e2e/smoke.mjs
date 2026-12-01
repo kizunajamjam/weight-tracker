@@ -356,10 +356,19 @@ await page.waitForSelector('#ct-runs .garmin-mark');
 await nav('settings');
 await page.waitForSelector('#ct-settings >> text=Garmin 連携');
 await page.waitForSelector('#ct-settings >> text=同期中');
-await page.waitForSelector('#ct-settings >> text=最大心拍 186'); // 心拍の目安（Garmin の最高心拍と安静時心拍から）
+// 全力の記録がない間は、心拍の基準は「まだ決まっていない」（判定や時計の設定には使わない）
+await page.waitForSelector('#ct-settings >> text=心拍の基準はまだ決まっていません');
+assert.equal(await page.$('#ct-settings th:has-text("心拍")'), null);
+// タイムトライアル（レース・心拍つき）が届くと、乳酸閾値の心拍を基準にゾーンが決まる
+await page.evaluate(() => {
+  const d = JSON.parse(localStorage.getItem('wt-garmin') || 'null')?.data ?? window.__conditionRepo.garmin.data;
+  const data = { ...d, activities: [...d.activities, { id: '558', date: '2026-12-02', startTimeLocal: '2026-12-02 06:30:00', typeKey: 'running', eventType: 'race', name: '5km TT', distanceKm: 5.0, durationSec: 1320, movingSec: 1320, avgHr: 176, maxHr: 186 }] };
+  window.__fakeEmitRemote({ garminData: JSON.stringify(data), garminSyncedAt: '2026-12-03T00:40:00.000Z', garminError: null });
+});
+await page.waitForSelector('#ct-settings >> text=乳酸閾値の心拍（LTHR）167拍');
 await page.waitForSelector('#ct-settings th:has-text("心拍")');
-await page.click('#ct-settings summary:has-text("時計の心拍ゾーン")');
-await page.waitForSelector('#ct-settings >> text=最大心拍を 186');
+// 時計の設定がまだなら最初から開いている
+await page.waitForSelector('#ct-settings >> text=Z1 125・Z2 142・Z3 150・Z4 159・Z5 167');
 await page.waitForSelector('#ct-settings [data-uid]');
 assert.equal(await page.inputValue('#ct-settings [data-uid]'), 'u1');
 await page.locator('#ct-settings >> text=Garmin 連携').scrollIntoViewIfNeeded();
@@ -372,7 +381,7 @@ await page.fill('#input-weight', '69.6');
 await page.click('#page-graph button:has-text("記録する")');
 await page.waitForFunction(() => window.__fake.doc.records.some((r) => r.date === '2026-12-02'));
 doc = await page.evaluate(() => window.__fake.doc);
-assert.equal(JSON.parse(doc.condition).runs.length, 3, '体重を保存しても condition が残る（手入力2件＋Garmin 1件）');
+assert.equal(JSON.parse(doc.condition).runs.length, 4, '体重を保存しても condition が残る（手入力2件＋Garmin 2件）');
 
 // 9a) iPhone ヘルスケアの歩数（ショートカット → GitHub Actions が書き込む healthData）
 await page.evaluate(() => window.__fakeEmitRemote({ healthData: JSON.stringify({ version: 1, steps: { '2026-12-02': 9876, '2026-12-01': 8000 } }), healthSyncedAt: '2026-12-02T14:30:00.000Z' }));

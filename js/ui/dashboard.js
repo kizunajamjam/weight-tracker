@@ -31,12 +31,23 @@ export function renderDashboard(root, ctx) {
   vm.strengthRecord = vm.strength.plan ? ctx.repo.strengthForMenu(today, vm.strength.plan.key) : null;
   root.innerHTML = `
     ${heroHtml(vm)}
+    ${hrZonesNotice(vm, ctx)}
     ${trainingCard(vm)}
     ${morningCard(vm)}
     ${summaryCard(vm, ctx)}
   `;
   bind(root, ctx, vm);
   maybeShowWeeklyReport(ctx);
+}
+
+/** 心拍ゾーン（アプリ全体の基準）が新しくなったら、時計の設定を合わせるよう知らせる */
+function hrZonesNotice(vm, ctx) {
+  const m = vm.tz?.hrModel;
+  if (!m || !m.confirmed || ctx.repo.state.meta.hrZonesSeen === m.signature) return '';
+  const first = !ctx.repo.state.meta.hrZonesSeen;
+  return `<div class="card slim"><div class="small">⌚ ${first ? `あなたの心拍の基準が決まりました（乳酸閾値の心拍 ${m.lthr.lthr}拍）。時計の心拍ゾーンを、アプリと同じにしましょう` : `心拍の基準が新しくなりました（乳酸閾値の心拍 ${m.lthr.lthr}拍）。時計の心拍ゾーンも合わせてください`}。
+    <div class="xsmall muted mt4">Z1 ${m.zones[0].from}・Z2 ${m.zones[1].from}・Z3 ${m.zones[2].from}・Z4 ${m.zones[3].from}・Z5 ${m.zones[4].from}（各ゾーンの下限）</div>
+    <div class="btn-row"><button class="btn btn-sm btn-primary" data-act="goto-hr-zones">入れ方を見る</button><button class="btn btn-sm btn-ghost" data-act="hr-zones-done" data-sig="${m.signature}">時計に入れた</button></div></div></div>`;
 }
 
 function heroHtml({ race, today }) {
@@ -194,6 +205,8 @@ function bind(root, ctx, vm) {
     else if (act === 'open-stretch') openStretchSheet(ctx, vm.today);
     else if (act === 'record-strength') openStrengthForm(ctx, {});
     else if (act === 'exercise-how') openExerciseGuide(e.target.closest('[data-act]').dataset.ex);
+    else if (act === 'goto-hr-zones') window.WT?.showPage('settings');
+    else if (act === 'hr-zones-done') { ctx.repo.markHrZonesSeen(e.target.closest('[data-act]').dataset.sig); toast('時計の心拍ゾーンを設定済みにしました'); }
     else if (act === 'run-guide') openRunGuide(s, vm.race.date, vm.tz.zones, { hr: vm.tz.hr, onRecord: () => openRunForm(ctx, { session: s }) });
     else if (act === 'strength-guide') startStrengthGuide(ctx, e.target.closest('[data-act]').dataset.menu, vm.today);
     else if (act === 'strength-item') {

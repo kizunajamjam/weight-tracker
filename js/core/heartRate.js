@@ -8,16 +8,6 @@
 
 import { addDays } from './date.js';
 
-/** 練習の種類ごとの、予備心拍数に対する割合 [下, 上] */
-export const HR_RESERVE = Object.freeze({
-  recovery: [0.5, 0.65],
-  easy: [0.6, 0.72],
-  long: [0.62, 0.75],
-  threshold: [0.82, 0.89],
-  interval: [0.88, 0.95],
-  race: [0.83, 0.9],
-});
-
 const plausible = (v) => Number.isFinite(v) && v >= 120 && v <= 225;
 
 /**
@@ -42,24 +32,81 @@ export function hrBasis(state, today) {
   return { maxHr: best.v, restHr: Math.round(rest), maxDate: best.date };
 }
 
-/** 種類ごとの心拍の目安（拍/分）{ easy: [lo, hi], ... }。基準がなければ null */
-export function hrZones(basis) {
-  if (!basis) return null;
-  const hrr = basis.maxHr - basis.restHr;
-  return Object.fromEntries(Object.entries(HR_RESERVE).map(([k, [a, b]]) => [k, [Math.round(basis.restHr + hrr * a), Math.round(basis.restHr + hrr * b)]]));
+/** 種類ごとの心拍の目安（拍/分）{ easy: [lo, hi], ... }。ゾーンから作る（アプリ全体で同じ区切り）。基準がなければ null */
+export function hrZones(basis, lthr = null) {
+  const z = zonesFor(basis, lthr);
+  return z ? targetsFromZones(z) : null;
 }
 
 export const fmtHr = (r) => (r ? `${r[0]}〜${r[1]}拍` : '');
 
-/**
- * 時計（Garmin）の心拍ゾーンを、アプリの目安と同じ区切りにするための値（拍/分）。
- * 予備心拍数の割合で: Z1 50〜60%（回復）/ Z2 60〜75%（ジョグ・ロング走）/ Z3 75〜82%（中間）/ Z4 82〜89%（閾値）/ Z5 89%〜（インターバル）
- * → 時計の「Z1〜2」＝アプリの「楽」、Z4 以上＝「きつい」になる
- */
+// ---------------- 心拍ゾーン（アプリと時計で同じものを使う） ----------------
+//
+// 基準は2通り。目標達成にはより正確なほうを使う:
+//  1. 乳酸閾値の心拍（LTHR）がわかれば、それを基準にする（閾値走・大会ペースの強さを一番正確に表せる）
+//     ゾーン（Friel のランニング用）: Z1 〜84% / Z2 85〜89% / Z3 90〜94% / Z4 95〜99% / Z5 100%〜（LTHR に対して）
+//  2. わからなければ、予備心拍数（最大心拍と安静時心拍）で: Z1 50〜60% / Z2 60〜75% / Z3 75〜82% / Z4 82〜89% / Z5 89%〜
+// 練習の目安はゾーンから: リカバリー＝Z1、ジョグ・ロング走＝Z2、閾値走＝Z4、インターバル＝Z5、大会ペース＝Z3〜Z4 の前半
+
 export const ZONE_HRR = Object.freeze([0.5, 0.6, 0.75, 0.82, 0.89]);
-export function garminZones(basis) {
+export const ZONE_LTHR = Object.freeze([0.75, 0.85, 0.9, 0.95, 1.0]);
+
+/**
+ * 乳酸閾値の心拍（LTHR）の推定。直近120日の「レース」（タイムトライアルを含む）の平均心拍から。
+ * 全力で走り続けた時間が短いほど平均心拍は LTHR より高くなるので、時間で補正する（Friel の 30分テスト: 20分の平均×0.95 ≒ LTHR）
+ * @returns {null | { lthr, date, distanceKm }}
+ */
+export function estimateLthr(state, today, basis) {
+  const from = addDays(today, -119);
+  let best = null;
+  for (const r of state.runs ?? []) {
+    if (r.type !== 'race' || !r.avgHr || !r.durationSec || r.date < from || r.date > today) continue;
+    const min = r.durationSec / 60;
+    if (min < 15 || min > 120) continue;
+    const f = min <= 25 ? 0.95 : min <= 45 ? 0.97 : 1.0;
+    const v = Math.round(r.avgHr * f);
+    if (!best || v > best.lthr) best = { lthr: v, date: r.date, distanceKm: r.distanceKm };
+  }
+  if (!best) return null;
+  // ありえない値（最大心拍に近すぎる・低すぎる）は使わない
+  if (basis && (best.lthr > basis.maxHr - 3 || best.lthr < basis.restHr + (basis.maxHr - basis.restHr) * 0.7)) return null;
+  return best;
+}
+
+/** ゾーン [{ zone, from, to }]×5 */
+export function zonesFor(basis, lthr = null) {
   if (!basis) return null;
-  const hrr = basis.maxHr - basis.restHr;
-  const lo = ZONE_HRR.map((f) => Math.round(basis.restHr + hrr * f));
+  const lo = lthr
+    ? ZONE_LTHR.map((f) => Math.round(lthr * f))
+    : ZONE_HRR.map((f) => Math.round(basis.restHr + (basis.maxHr - basis.restHr) * f));
   return lo.map((v, i) => ({ zone: i + 1, from: v, to: i < 4 ? lo[i + 1] - 1 : basis.maxHr }));
+}
+
+/** ゾーンから、練習の種類ごとの目安 */
+export function targetsFromZones(z) {
+  const r = (a) => [a.from, a.to];
+  return {
+    recovery: r(z[0]), easy: r(z[1]), long: r(z[1]),
+    threshold: r(z[3]), interval: r(z[4]),
+    race: [z[2].from, Math.round((z[3].from + z[3].to) / 2)],
+  };
+}
+
+/** 時計（Garmin）に入れる心拍ゾーン。アプリと同じ */
+export function garminZones(basis, lthr = null) {
+  return zonesFor(basis, lthr);
+}
+
+/**
+ * アプリ全体で使う心拍のモデル（目安・判定・時計の設定のすべてがこれを使う）
+ * @returns {null | { method: 'lthr'|'hrr', basis, lthr, zones, targets, signature }}
+ */
+export function hrModel(state, today) {
+  const basis = hrBasis(state, today);
+  if (!basis) return null;
+  const lt = estimateLthr(state, today, basis);
+  const zones = zonesFor(basis, lt?.lthr ?? null);
+  // 確かな基準: LTHR（全力の記録の心拍）があるとき。予備心拍数だけでは、記録された最高心拍が本当の最大より低いことが多い
+  // （全力で走ったことがない・サッカーで時計を付けていない）ので「仮」とし、判定や時計の設定には使わない
+  return { method: lt ? 'lthr' : 'hrr', confirmed: !!lt, basis, lthr: lt, zones, targets: targetsFromZones(zones), signature: zones.map((z) => z.from).join('-') };
 }

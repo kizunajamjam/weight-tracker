@@ -33,7 +33,7 @@ test('週の振り返り: 体重・練習・強度・回復をまとめる', () 
   assert.equal(rv.plan.actualKm, 27);
   assert.equal(rv.plan.targetKm, 18, '先週の実績がないので、走り始めの上限 18km に合わせる');
   assert.equal(rv.plan.pct, 150);
-  assert.ok(rv.intensity.easy > 70);
+  assert.equal(rv.intensity, null, '心拍の基準（全力の記録の心拍）がまだないので、心拍での強度は出さない');
   assert.equal(rv.recovery.sleep, 6.1);
   assert.equal(rv.stretchDays, 1);
   assert.equal(rv.next.from, '2026-12-07');

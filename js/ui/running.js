@@ -43,7 +43,12 @@ export function renderRunning(root, ctx) {
       <div class="mb8 hscroll">${segHtml('pace', filters, ui.paceFilter)}</div>
       <div class="chart sm"><canvas id="run-pace"></canvas></div>
       <div class="xsmall muted mt4">上にいくほど速い · 点線は目標ペース ${fmtPace(goal / settings.race.distanceKm)}/km</div></div>
-    ${balanceHtml(intensityBalance(past, ctx.repo.state.garmin?.data?.activities ?? [], today, 14, trainingZones(ctx.repo.state, today).hr))}
+    ${(() => {
+      // 心拍の基準が確かになってから（全力の記録の心拍から）、心拍で強度のバランスを出す
+      const hr = trainingZones(ctx.repo.state, today).hr;
+      return hr ? balanceHtml(intensityBalance(past, ctx.repo.state.garmin?.data?.activities ?? [], today, 14, hr))
+        : '<div class="card"><div class="card-title">強度のバランス（心拍）</div><div class="small muted">タイムトライアルかレースを心拍つきで記録すると、あなたの心拍の基準（乳酸閾値の心拍）がわかり、ここに強度のバランスが出ます。それまでは、ジョグはペースの目安と「会話できるか」で判断してください。</div></div>';
+    })()}
     <div class="card"><div class="card-title">練習内容の割合（直近4週・距離）</div>${breakdownHtml(runsBetween(past, addDays(today, -27), today))}</div>
     <div class="card"><div class="card-title">ベスト記録（平均ペース）</div>
       <table class="tbl"><tbody>

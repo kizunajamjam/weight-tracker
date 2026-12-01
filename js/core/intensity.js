@@ -38,11 +38,12 @@ export function checkEasyRun(run, { garminActivities = [], tz = null } = {}) {
   const hrTarget = tz?.hr?.[run.type === 'long' ? 'long' : run.type === 'recovery' ? 'recovery' : 'easy'];
   if (hrTarget && run.avgHr) {
     const over = run.avgHr - hrTarget[1];
-    return over > 3
+    return over > 0
       ? { level: 'warn', by: 'hr', over, text: `平均心拍 ${run.avgHr}拍は目安（${hrTarget[0]}〜${hrTarget[1]}拍）より高め。${run.type === 'long' ? 'ロング走' : 'ジョグ'}はもう少しゆっくりで十分です` }
       : { level: 'ok', by: 'hr', over, text: `平均心拍 ${run.avgHr}拍で目安（〜${hrTarget[1]}拍）の中。ちょうどいい強度です` };
   }
-  const sh = zoneShares(zonesForRun(run, garminActivities));
+  // 心拍の基準がまだ確かでないときは、時計のゾーン（設定しだいでずれる）は使わず、ペースで判定する（練習の目安と同じ物差し）
+  const sh = tz?.zones?.[run.type] ? null : zoneShares(zonesForRun(run, garminActivities));
   if (sh) {
     const limit = run.type === 'long' ? 40 : 30;
     const over = sh.mid + sh.hard;

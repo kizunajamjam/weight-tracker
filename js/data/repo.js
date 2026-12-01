@@ -584,6 +584,12 @@ export class Repo {
   }
 
   // ---------- 筋トレ ----------
+  /** 時計の心拍ゾーンを、今のアプリのゾーンに合わせたことを記録 */
+  markHrZonesSeen(signature) {
+    this.state.meta.hrZonesSeen = signature;
+    this.persist();
+  }
+
   /** その日の、予定のメニューから記録した筋トレ（なければ null） */
   strengthForMenu(date, menuKey) {
     return this.state.strength.find((s) => s.date === date && s.menuKey === menuKey) ?? null;
