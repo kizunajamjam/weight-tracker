@@ -1,0 +1,33 @@
+# 体重の記録を1件入れて、減量計画をその日・その体重から作り直す（手動実行のみ）
+# 公開リポジトリのため、体重の値はログに出さない（スクリプトがイベントファイルから直接読む）。
+name: Rebase weight plan
+run-name: Rebase weight plan
+
+on:
+  workflow_dispatch:
+    inputs:
+      data:
+        description: '日付:体重（例: 2026-12-02:72.3）'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  rebase:
+    if: github.repository == 'kizunajamjam/weight-tracker'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Rebase
+        # 注意: inputs.data をここ（env や run）に書かないこと。ログに値が表示されてしまう
+        run: node scripts/rebase-weight-plan.mjs
+        env:
+          TZ: Asia/Tokyo
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_UID: ${{ secrets.FIREBASE_UID }}
