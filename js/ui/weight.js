@@ -33,6 +33,14 @@ export function renderWeight(root, ctx) {
     const a = e.target.closest('[data-act]');
     if (!a) return;
     const act = a.dataset.act;
+    if (act === 'rebase-plan') {
+      const ms = JSON.parse(a.dataset.ms);
+      if (confirm(`今の体重 ${fmtKg(ms[0].weight)}kg・今日から、希望の計画（${desiredPlanLabel(ctx.repo.state.settings.weightPlan.desiredSteps)}）を作り直しますか？`)) {
+        ctx.repo.setWeightPlan(ms, 'desired');
+        toast('今の体重から減量計画を作り直しました');
+      }
+      return;
+    }
     if (act === 'use-safe' || act === 'use-desired') {
       const ms = JSON.parse(a.dataset.ms);
       if (confirm(act === 'use-safe' ? '提案された安全な計画に切り替えますか？' : `希望の計画（${desiredPlanLabel(ctx.repo.state.settings.weightPlan.desiredSteps)}）に戻しますか？`)) {
@@ -86,6 +94,17 @@ function planCard(ctx, w, today) {
       減量は体重の ${safe.pctPerWeek}%/週 以内、大会前1週間は体重維持（調整期）とすると、大会時の見込みは <strong>${fmtKg(safe.weightAtRace)}kg</strong> です。
       ${safe.reachesTarget ? '目標体重に安全に到達できます。' : `残り ${fmtKg(safe.weightAtRace - s.body.targetWeight)}kg は大会後に無理なく落とすことをおすすめします。`}
       <div class="btn-row"><button class="btn btn-sm btn-primary" data-act="use-safe" data-ms='${esc(JSON.stringify(safe.milestones))}'>この計画に切り替える</button></div></div>` : ''}
+    ${(() => {
+      // 今の体重（今朝の記録 → 最新の記録）から、希望の計画を今日スタートで作り直す
+      const base = w.todayWeight ?? w.latest?.weight;
+      if (base == null) return '';
+      const rebased = buildDesiredPlan(today, base, s.weightPlan.desiredSteps);
+      const off = w.vsPlan != null && Math.abs(w.vsPlan) >= 1;
+      return off
+        ? `<div class="notice tone-warn">今の体重が計画より ${signed(w.vsPlan)}kg ずれています。計画の出発点（${esc(formatShort(ms[0]?.date ?? today))}・${fmtKg(ms[0]?.weight)}kg）が実際と合っていない可能性があります。
+            <div class="btn-row"><button class="btn btn-sm btn-primary" data-act="rebase-plan" data-ms='${esc(JSON.stringify(rebased))}'>今の体重（${fmtKg(base)}kg）から計画を作り直す</button></div></div>`
+        : `<div class="mt8"><button class="link" data-act="rebase-plan" data-ms='${esc(JSON.stringify(rebased))}'>今の体重（${fmtKg(base)}kg）から計画を作り直す</button></div>`;
+    })()}
     ${s.weightPlan.source !== 'desired' ? `<div class="mt8"><button class="link" data-act="use-desired" data-ms='${esc(JSON.stringify(desired))}'>希望の計画（${esc(desiredPlanLabel(s.weightPlan.desiredSteps))}）に戻す</button></div>` : ''}
     <div class="xsmall muted mt8">計画の数値は右上の⚙（設定）で個別に編集できます。希望値は目安であり、体調や走力を優先してください。</div>
   </div>`;

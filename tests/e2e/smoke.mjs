@@ -277,6 +277,11 @@ await page.waitForSelector('#ct-weight >> text=この計画に切り替える');
 await shot('03-graph');
 assert.equal(await page.isVisible('text=ストーリーズ用に表示'), false, '使わない表示（ストーリーズ・達成率）は隠す');
 assert.equal(await page.isVisible('#achievement-card'), false);
+// 今の体重から減量計画を作り直す（今日スタート・希望の計画）
+await page.click('#ct-weight [data-act="rebase-plan"]');
+await page.waitForFunction(() => window.__conditionRepo.state.settings.weightPlan.milestones[0].date === '2026-12-01');
+const ms0 = await page.evaluate(() => window.__conditionRepo.state.settings.weightPlan.milestones);
+assert.equal(ms0[1].weight, Math.round((ms0[0].weight - 5) * 10) / 10, '1か月で -5kg');
 
 // 6) ラン・計画（週 / カレンダー / 中止理由 / 設定）
 await nav('runs');
