@@ -33,3 +33,21 @@ test('Repo: 完了の切り替えと、古いデータへの項目追加', () =>
   assert.equal(repo.state.stretchLog['2026-12-01'], undefined);
   assert.throws(() => repo.toggleStretch('2026-12-05', 'preRun'));
 });
+
+test('ストレッチの音声ガイド: 量を時間に。左右は自動で切り替え、じっと伸ばす種目は呼吸の案内', async () => {
+  const { parseAmount, stretchTimeline } = await import('../js/core/stretchSession.js');
+  assert.deepEqual(parseAmount('30秒×左右'), { sec: 30, sides: true, sets: 1, mode: 'hold', reps: null });
+  assert.equal(parseAmount('1〜2分').sec, 90);
+  assert.equal(parseAmount('30秒×2').sets, 2);
+  assert.equal(parseAmount('10回×左右').mode, 'move');
+  const t = stretchTimeline(ROUTINES.postRun);
+  assert.deepEqual(t.slice(0, 4).map((s) => s.kind), ['prep', 'hold', 'prep', 'hold']);
+  assert.match(t[1].sub, /右側/);
+  assert.match(t[3].sub, /左側/);
+  assert.ok(t[1].breathe);
+  assert.match(t[0].say, /壁を押し/);
+  for (const r of Object.values(ROUTINES)) {
+    const min = stretchTimeline(r).reduce((a, s) => a + s.sec, 0) / 60;
+    assert.ok(min > 3 && min < r.minutes + 3, `${r.title}: ${min.toFixed(1)}分`);
+  }
+});

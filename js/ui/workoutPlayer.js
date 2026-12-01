@@ -136,13 +136,13 @@ const fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).pad
  * @param {object} menu STRENGTH_MENUS の1つ
  * @param {{ onFinish?: () => void }} [hooks]
  */
-export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey = null } = {}) {
+export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey = null, timeline = null, simple = false, intro = null, finishLabel = '✓ 全部完了にする', finishToast = '筋トレを記録しました' } = {}) {
   const ov = document.createElement('div');
   ov.className = 'sheet-overlay ct wplayer-overlay';
   const maxSetsOf = Math.max(...menu.items.map((it) => it.sets));
   // サーキットは最初からインターバル形式（40秒運動・20秒休憩）
   const opts = { ...voicePrefs(), maxSets: null, interval: menu.format === 'circuit' ? '40-20' : null };
-  const tl = () => buildTimeline(menu, { maxSets: opts.maxSets, interval: INTERVAL_PRESETS.find((p) => p.key === opts.interval) ?? null });
+  const tl = () => (timeline ? timeline() : buildTimeline(menu, { maxSets: opts.maxSets, interval: INTERVAL_PRESETS.find((p) => p.key === opts.interval) ?? null }));
   ov.innerHTML = `<div class="sheet wplayer" role="dialog" aria-modal="true" aria-label="${esc(menu.title)}">
     <div class="sheet-head"><h2>${esc(menu.title)}</h2><button class="icon-btn" data-wp="close" aria-label="閉じる">✕</button></div>
     <div data-wp-body></div></div>`;
@@ -180,20 +180,20 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
       ${saved ? `<div class="notice tone-ok" style="margin-top:0">前回の続きがあります: <strong>${esc(saved.title)}</strong>（${esc(saved.sub ?? '')}）から
         <button class="btn btn-primary btn-block mt8" data-wp="resume">▶ 続きから再開</button>
         <div class="xsmall muted mt4">最初からやり直すときは、下の「スタート」を押してください。</div></div>` : ''}
-      <div class="small">声とビープ音で、カウントダウン・動きのテンポ・休憩を案内します。</div>
+      ${intro ?? `<div class="small">声とビープ音、動くボールで、カウントダウン・動きのテンポ・休憩を案内します。</div>
       <ul class="how-steps xsmall mt8">
-        <li>低い音＝下ろす（ゆっくり）、高い音＝上げる、中くらいの音＝止める</li>
+        <li>ボールが下がる＝下ろす（低い音）、上がる＝上げる（高い音）、止まる＝止める</li>
         <li>回数は声で数えます。休憩の残り3秒でピッ・ピッ・ピッ</li>
         <li>マナーモードだと音が出ないことがあります。音量も確認してください</li>
-      </ul>
+      </ul>`}
       ${voiceOptionsHtml(opts)}
-      ${maxSetsOf > 2 ? `<label class="row small mt4"><input type="checkbox" data-wp-opt="less" ${opts.maxSets ? 'checked' : ''} style="width:auto"> 今日は2セット（2周）にする</label>` : ''}
-      <div class="field mt8"><span class="lbl">進め方</span>
+      ${!simple && maxSetsOf > 2 ? `<label class="row small mt4"><input type="checkbox" data-wp-opt="less" ${opts.maxSets ? 'checked' : ''} style="width:auto"> 今日は2セット（2周）にする</label>` : ''}
+      ${simple ? '' : `<div class="field mt8"><span class="lbl">進め方</span>
         <div class="seg seg-col">
           <button type="button" data-wp-mode="" class="${opts.interval ? '' : 'on'}">回数とテンポ（メニューの回数・休憩）</button>
           ${INTERVAL_PRESETS.map((p) => `<button type="button" data-wp-mode="${p.key}" class="${opts.interval === p.key ? 'on' : ''}">⏱ インターバル: ${esc(p.label)}</button>`).join('')}
         </div>
-        <div class="xsmall muted mt4">インターバルは回数を数えず、時間いっぱい正しいフォームでくり返します。${menu.format === 'circuit' ? 'サーキットは1周ごとに1分休憩。' : ''}片脚の種目は右・左で1回ずつ。</div></div>
+        <div class="xsmall muted mt4">インターバルは回数を数えず、時間いっぱい正しいフォームでくり返します。${menu.format === 'circuit' ? 'サーキットは1周ごとに1分休憩。' : ''}片脚の種目は右・左で1回ずつ。</div></div>`}
       <div class="xsmall muted mt8">所要 約${total}分</div>
       <button class="btn btn-primary btn-block mt12" data-wp="start">▶ スタート</button>`;
   };
@@ -204,8 +204,10 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
       <div class="wp-sub xsmall muted" data-wp-sub></div>
       <div class="wp-title" data-wp-title></div>
       <div class="wp-phase" data-wp-phase></div>
+      <div class="wp-stage" data-wp-stage></div>
       <div class="wp-big" data-wp-big></div>
       <div class="wp-bar"><div data-wp-bar></div></div>
+      <div class="xsmall center mt4" data-wp-how></div>
       <div class="xsmall muted center mt4" data-wp-next></div>
       <div class="btn-row mt12">
         <button class="btn btn-ghost" data-wp="prev">⏮ 戻る</button>
@@ -229,9 +231,45 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
     if (progressKey && (st.kind === 'reps' || st.kind === 'hold')) {
       saveProgress({ key: progressKey, abs: st.abs ?? idx, title: st.title, sub: st.sub, maxSets: opts.maxSets, interval: opts.interval });
     }
+    renderStage(st);
     if (st.kind === 'prep') say(st.say, opts);
     else if (st.kind === 'rest') say(st.say, opts);
-    else if (st.kind === 'hold') { beep('go', 250); say('スタート', opts, { delayMs: 150 }); }
+    else if (st.kind === 'hold') { beep('go', 250); say(st.breathe ? 'スタート。ゆっくり呼吸しながら' : 'スタート', opts, { delayMs: 150 }); }
+  };
+
+  // ---------- アニメーション ----------
+  // reps: ボールがテンポに合わせて上下 / hold（ストレッチ）: 呼吸の円（4秒吸って6秒吐く）/ ほか: 残り時間のリング
+  const R = 44;
+  const CIRC = 2 * Math.PI * R;
+  const renderStage = (st) => {
+    const stage = el('stage');
+    if (!stage) return;
+    stage.className = 'wp-stage';
+    const how = el('how');
+    if (how) how.textContent = st.how && st.kind !== 'rest' ? st.how : '';
+    if (st.kind === 'reps') {
+      stage.innerHTML = '<div class="tempo-track"><div class="tempo-ball" data-ball></div></div>';
+      stage.classList.add('is-reps');
+    } else if (st.kind === 'hold' && st.breathe) {
+      stage.innerHTML = '<div class="breath"><div class="breath-ball"></div><div class="breath-text" data-breath>吸って</div></div>';
+      stage.classList.add('is-breath');
+    } else {
+      stage.innerHTML = `<svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${R}" class="ring-bg"/><circle cx="50" cy="50" r="${R}" class="ring-fg ${st.kind}" data-ring stroke-dasharray="${CIRC}" stroke-dashoffset="0"/></svg>${st.move ? '<div class="move-dot"></div>' : ''}`;
+      stage.classList.add('is-ring');
+    }
+  };
+  const updateStage = (st, elapsed, pos) => {
+    const ring = body.querySelector('[data-ring]');
+    if (ring) ring.setAttribute('stroke-dashoffset', String(CIRC * Math.min(1, elapsed / st.sec)));
+    const breath = body.querySelector('[data-breath]');
+    if (breath) breath.textContent = elapsed % 10 < 4 ? '吸って' : '吐いて';
+    const ball = body.querySelector('[data-ball]');
+    if (ball && pos && (pos.rep !== last.rep || pos.phase !== last.phase)) {
+      const ph = st.tempo[pos.phase];
+      ball.style.transition = `transform ${Math.max(0.2, pos.phaseLeft)}s ${ph.tone === 'hold' ? 'linear' : 'ease-in-out'}`;
+      if (ph.tone === 'down') ball.style.transform = 'translateY(64px)';
+      else if (ph.tone === 'up') ball.style.transform = 'translateY(0)';
+    }
   };
 
   const tick = () => {
@@ -249,6 +287,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
 
     if (st.kind === 'reps') {
       const pos = repPosition(st, elapsed);
+      updateStage(st, elapsed, pos);
       el('phase').textContent = pos.label;
       el('phase').dataset.tone = pos.tone;
       el('big').innerHTML = `${pos.rep}<span class="wp-of">/${st.reps}回</span>`;
@@ -259,6 +298,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
       }
       last = { ...last, rep: pos.rep, phase: pos.phase };
     } else {
+      updateStage(st, elapsed, null);
       el('phase').textContent = st.kind === 'prep' ? '準備' : st.kind === 'rest' ? '' : st.label ?? 'キープ';
       el('phase').dataset.tone = st.kind === 'hold' ? 'hold' : '';
       el('big').textContent = st.kind === 'rest' || st.kind === 'hold' ? fmt(secLeft) : String(secLeft);
@@ -282,6 +322,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
   const pause = () => {
     if (pausedAt != null) return;
     pausedAt = performance.now();
+    el('stage')?.classList.add('paused');
     try { speechSynthesis.cancel(); } catch { /* なし */ }
     const b = body.querySelector('[data-wp="pause"]');
     if (b) b.textContent = '▶ 再開';
@@ -290,6 +331,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
     if (pausedAt == null) return;
     stepStart += performance.now() - pausedAt;
     pausedAt = null;
+    el('stage')?.classList.remove('paused');
     const b = body.querySelector('[data-wp="pause"]');
     if (b) b.textContent = '⏸ 一時停止';
   };
@@ -300,7 +342,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
     beep('end', 300); setTimeout(() => beep('go', 400), 320);
     say('お疲れさまでした', opts);
     body.innerHTML = `<div class="center mt12"><div class="wp-big">🎉</div><div class="mid">お疲れさまでした！</div></div>
-      ${onFinish ? `<div class="xsmall muted mt8 center">${marked.size ? `${marked.size}種目を完了にしました。` : ''}飛ばした種目も含めて記録するなら↓</div><button class="btn btn-primary btn-block mt8" data-wp="record">✓ 全部完了にする</button>` : ''}
+      ${onFinish ? `<div class="xsmall muted mt8 center">${marked.size ? `${marked.size}種目を完了にしました。` : ''}${simple ? '' : '飛ばした種目も含めて記録するなら↓'}</div><button class="btn btn-primary btn-block mt8" data-wp="record">${esc(finishLabel)}</button>` : ''}
       <button class="btn btn-ghost btn-block mt8" data-wp="close">閉じる</button>`;
   };
 
@@ -351,7 +393,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
     } else if (act === 'record') {
       onFinish?.({ maxSets: opts.maxSets });
       close();
-      toast('筋トレを記録しました');
+      toast(finishToast);
     }
   });
 

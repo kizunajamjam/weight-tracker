@@ -89,6 +89,7 @@ await page.click('.wplayer [data-wp="start"]');
 await page.waitForSelector('.wplayer [data-wp-title]:has-text("ブルガリアンスクワット")');
 await page.click('.wplayer [data-wp="skip"]'); // 準備を飛ばして1セット目へ
 await page.waitForSelector('.wplayer [data-wp-big]:has-text("/8回")');
+await page.waitForSelector('.wplayer .tempo-ball');
 await page.waitForTimeout(400);
 await shot('01c-strength-guide');
 for (let i = 0; i < 80 && !(await page.$('.wplayer [data-wp="record"]')); i++) await page.click('.wplayer [data-wp="skip"]');
@@ -414,6 +415,18 @@ await page.click('.sheet [data-close]');
 await nav('runs');
 await page.click('#ct-runs [data-seg="ttab"] button[data-v="stretch"]');
 await page.waitForSelector('#ct-runs >> text=すべてのメニュー');
+// ストレッチの音声ガイド（寝る前）: 準備 → 呼吸の円 → 最後まで → 完了
+await page.locator('#ct-runs details.st-routine:has-text("寝る前のストレッチ") summary').last().click();
+await page.locator('#ct-runs [data-act="stretch-guide"][data-id="bedtime"]').last().click();
+await page.click('.wplayer [data-wp="start"]');
+await page.waitForSelector('.wplayer [data-wp-title]:has-text("腹式呼吸")');
+await page.click('.wplayer [data-wp="skip"]');
+await page.waitForSelector('.wplayer .breath-ball');
+await page.waitForTimeout(500);
+await shot('15b-stretch-guide');
+for (let i = 0; i < 40 && !(await page.$('.wplayer [data-wp="record"]')); i++) await page.click('.wplayer [data-wp="skip"]');
+await page.click('.wplayer [data-wp="record"]');
+await page.waitForFunction(() => (window.__conditionRepo.state.stretchLog['2026-12-03'] ?? []).includes('bedtime'));
 await page.click('#ct-runs [data-seg="ttab"] button[data-v="run"]');
 
 // 10) ダークテーマでも表示できる
