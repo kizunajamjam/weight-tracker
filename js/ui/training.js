@@ -53,12 +53,12 @@ function renderStrength(root, ctx) {
         <details class="mt4"><summary class="xsmall muted">メニューと順番</summary>${menuStepsHtml(p.menu)}
           <button class="btn btn-sm btn-ghost btn-block mt8" data-act="strength-guide" data-menu="${esc(p.menu.key)}">🔊 音声ガイドで始める</button></details></div>
         ${ss.some((x) => x.date === p.date) ? toneChip('good', '✅') : ''}</div>`).join('') || '<div class="small muted">今週は筋トレなし（大会に向けて休む週です）。ストレッチだけ続けましょう。</div>'}
-      <div class="xsmall muted mt8">A（脚）はポイント練習の日の走った後、B（股関節・体幹）は休養日、C（減量サーキット）はロング走の翌日などの休養日に入れています。きつい練習・試合の前日には脚の筋トレを入れません。C は上半身・体幹が中心のサーキットで、筋肉を落とさずに脂肪を減らすためのものです。</div>
+      <div class="xsmall muted mt8">A＝脚（ポイント練習の後）、B＝股関節・体幹（休養日）、C＝減量サーキット（ロング走の翌日など）。きつい練習・試合の前日に脚の筋トレはしません。</div>
     </div>
     <div class="card"><div class="card-title">部位ごとの最終実施日（2週間以内）</div>
       ${Object.entries(STRENGTH_CATEGORIES).map(([k, label]) => `<div class="row between list-item"><span>${esc(label)}</span>
         ${last[k] ? toneChip('good', formatMD(last[k])) : toneChip('muted', 'なし')}</div>`).join('')}
-      <div class="xsmall muted mt8">ランナー・サッカーには、お尻・股関節とハムストリングスの強化が怪我予防に特に効果的です。ポイント練習の前日は脚の高負荷を避けましょう。</div>
+      <div class="xsmall muted mt8">お尻・股関節・太もも裏は、ケガの予防に特に大事です。</div>
     </div>
     <div class="card"><div class="card-title">記録（タップで編集・削除）</div>
       ${list.slice(0, ui.strengthLimit).map(strengthLine).join('') || '<div class="empty-state">まだ記録がありません。<br>「ランナー基本」をタップすると、よく使う種目がまとめて入ります。</div>'}

@@ -12,6 +12,7 @@ import { renderPlan } from './ui/plan.js';
 import { renderGoalSettings, renderTrainingSettings, renderLinkSettings, renderDataSettings } from './ui/settings.js';
 import { destroyIn } from './ui/charts.js';
 import { esc, linkLabels } from './ui/dom.js';
+import { GLOSSARY } from './core/glossary.js';
 import { setRunCheck } from './ui/forms.js';
 import { checkEasyRun } from './core/intensity.js';
 import { trainingZones } from './core/fitness.js';
@@ -76,6 +77,24 @@ function restoreSettingGroups() {
     });
   });
 }
+
+// 用語の「？」をタップしたら説明を出す
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-term]');
+  if (!b) return;
+  const g = GLOSSARY[b.dataset.term];
+  if (!g) return;
+  e.stopPropagation();
+  e.preventDefault(); // ラベルの中にあってもチェックボックスを切り替えない
+  // 入力中のシート（ランの記録など）を閉じないよう、上に重ねて出す
+  const ov = document.createElement('div');
+  ov.className = 'sheet-overlay ct term-overlay';
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(g.term)}"><div class="sheet-head"><h2>${esc(g.term)}</h2><button class="icon-btn" data-term-close aria-label="閉じる">✕</button></div>
+    <div class="sheet-body"><div class="small" style="line-height:1.8">${esc(g.text)}</div><button class="btn btn-primary btn-block mt12" data-term-close>閉じる</button></div></div>`;
+  ov.addEventListener('click', (ev) => { if (ev.target === ov || ev.target.closest('[data-term-close]')) { ev.stopPropagation(); ov.remove(); } });
+  document.body.appendChild(ov);
+  ov.querySelector('[data-term-close]')?.focus();
+}, true);
 
 function start() {
   restoreSettingGroups();

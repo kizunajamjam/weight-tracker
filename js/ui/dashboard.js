@@ -12,6 +12,7 @@ import { READINESS_LEVELS } from '../core/readiness.js';
 import { STATUS_LABELS } from '../core/plan.js';
 import { STRENGTH_MENUS } from '../core/strengthPlan.js';
 import { stepsHtml, strengthPlanHtml } from './planExtras.js';
+import { termBtn, termKeyFor } from '../core/glossary.js';
 import { openExerciseGuide } from './exerciseGuide.js';
 import { startStrengthGuide } from './workoutPlayer.js';
 import { openRunGuide } from './runGuide.js';
@@ -136,7 +137,7 @@ function trainingCard(vm) {
     const t = PLAN_TYPES[e.type];
     const st = STATUS_LABELS[training.status];
     body = `<div class="row wrap"><span class="type-badge" style="background:${t.color}">${esc(t.short)}</span>
-        <span class="mid">${esc(e.title)}</span>${training.status !== 'planned' ? toneChip(training.status === 'done' ? 'good' : 'muted', `${st.icon} ${st.label}`) : ''}</div>
+        <span class="mid">${esc(e.title)}</span>${termBtn(termKeyFor(e))}${training.status !== 'planned' ? toneChip(training.status === 'done' ? 'good' : 'muted', `${st.icon} ${st.label}`) : ''}</div>
       <div class="row mt4"><span class="big">${e.distanceKm}</span><span class="unit">km</span>
         ${paceRangeFor(e, vm.tz) ? `<span class="small muted" style="margin-left:8px">${paceText(paceRangeFor(e, vm.tz))}</span>` : ''}</div>
       ${hrRangeFor(e, vm.tz) ? `<div class="xsmall muted">❤️ 心拍 ${hrRangeFor(e, vm.tz)[0]}〜${hrRangeFor(e, vm.tz)[1]}拍${['interval', 'threshold'].includes(e.type) ? '（心拍は遅れて上がるので、本数・区間の後半で届けばOK）' : ['easy', 'recovery', 'long'].includes(e.type) ? '（これより上がるならペースを落とす）' : ''}</div>` : ''}

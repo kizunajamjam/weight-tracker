@@ -10,6 +10,7 @@ import { describeChanges } from '../core/soccer.js';
 import { workoutSteps } from '../core/workout.js';
 import { weekStrengthPlan, STRENGTH_MENUS } from '../core/strengthPlan.js';
 import { stepsHtml, strengthPlanHtml } from './planExtras.js';
+import { termBtn, termKeyFor } from '../core/glossary.js';
 import { openExerciseGuide } from './exerciseGuide.js';
 import { startStrengthGuide } from './workoutPlayer.js';
 import { openRunGuide } from './runGuide.js';
@@ -215,7 +216,7 @@ function sessionBlock(s, dayRuns, date, today) {
   const canRecord = date <= today && e.type !== 'rest' && e.type !== 'soccer' && ['planned', 'missed', 'partial'].includes(st);
   return `<div class="mb8">
     <div class="row wrap"><span class="type-badge outline" style="color:${t.color};border-color:${t.color}">${esc(t.short)}</span>
-      <strong class="${st === 'skipped' ? 'strike' : ''}">${esc(e.title)}</strong>
+      <strong class="${st === 'skipped' ? 'strike' : ''}">${esc(e.title)}</strong>${termBtn(termKeyFor(e))}
       ${e.type !== 'rest' && e.type !== 'soccer' ? `<span class="small">${e.distanceKm}km</span>` : ''}
       ${tone ? toneChip(tone, `${lbl.icon} ${lbl.label}`) : ''}</div>
     ${(() => { const pr = paceRangeFor(e, ui.tz); const hr = hrRangeFor(e, ui.tz); return pr || hr ? `<div class="xsmall muted">${pr ? `${fmtPace(pr[0])}〜${fmtPace(pr[1])}/km` : ''}${pr && hr ? ' · ' : ''}${hr ? `❤️ ${hr[0]}〜${hr[1]}拍` : ''}</div>` : ''; })()}

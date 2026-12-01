@@ -79,6 +79,11 @@ await page.waitForSelector('#ct-home .card.hero >> text=ジョグ＋流し'); //
 assert.equal(await ls('weight_records'), JSON.stringify(RECORDS), '起動しただけでは既存の体重記録を変更しない');
 assert.ok((await cond()).planSessions.length > 30, '練習計画が生成される');
 await shot('01-home');
+// 用語の「？」で説明が出る
+await page.click('#ct-home .term-q');
+await page.waitForSelector('.term-overlay >> text=流し');
+await page.click('.term-overlay [data-term-close]');
+await page.waitForSelector('.term-overlay', { state: 'detached' });
 assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#ct-home button')).touchAction), 'manipulation', 'ダブルタップでズームしない');
 const smallInputs = await page.evaluate(() => [...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]), select, textarea')]
   .filter((el) => el.offsetParent && parseFloat(getComputedStyle(el).fontSize) < 16).map((el) => el.name || el.id || el.type));

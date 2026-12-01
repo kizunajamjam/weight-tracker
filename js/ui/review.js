@@ -5,6 +5,7 @@ import { nutritionDay } from '../core/summary.js';
 import { RATE_LEVELS } from '../core/weight.js';
 import { fmtDuration } from '../core/running.js';
 import { PLAN_TYPES } from '../core/config.js';
+import { termBtn } from '../core/glossary.js';
 import { addDays, weekStart, formatShort, formatMD, dayOfWeek } from '../core/date.js';
 
 const ui = { week: null };
@@ -62,8 +63,8 @@ export function renderReview(root, ctx) {
       <div class="card-title">回復</div>
       <div class="stats">
         ${stat('平均睡眠', rv.recovery.sleep != null ? `${rv.recovery.sleep}<span class="unit">時間</span>` : '--')}
-        ${stat('HRV（平均）', rv.recovery.hrv != null ? `${rv.recovery.hrv}<span class="unit">ms</span>` : '--', rv.recovery.hrvPrev != null ? `前週 ${rv.recovery.hrvPrev}ms` : '')}
-        ${stat('安静時心拍', rv.recovery.restingHr != null ? `${rv.recovery.restingHr}<span class="unit">拍</span>` : '--')}
+        ${stat(`HRV（平均）${termBtn('hrv')}`, rv.recovery.hrv != null ? `${rv.recovery.hrv}<span class="unit">ms</span>` : '--', rv.recovery.hrvPrev != null ? `前週 ${rv.recovery.hrvPrev}ms` : '')}
+        ${stat(`安静時心拍${termBtn('restingHr')}`, rv.recovery.restingHr != null ? `${rv.recovery.restingHr}<span class="unit">拍</span>` : '--')}
         ${stat('歩数（平均）', rv.recovery.steps != null ? `${rv.recovery.steps.toLocaleString()}<span class="unit">歩</span>` : '--')}
       </div>
     </div>

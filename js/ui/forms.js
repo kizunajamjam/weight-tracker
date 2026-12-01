@@ -1,5 +1,6 @@
 // 入力フォーム（ラン記録・体重・予定編集・中止理由）。各画面から共通で使う。
 import { esc, openSheet, showErrors, bindSeg, segHtml, toast } from './dom.js';
+import { termBtn } from '../core/glossary.js';
 import { RUN_TYPES, PLAN_TYPES, PAIN_LEVELS, PAIN_LOCATIONS, SKIP_REASONS } from '../core/config.js';
 import { fmtPace, paceSecPerKm, fmtDuration } from '../core/running.js';
 import { formatMD } from '../core/date.js';
@@ -47,7 +48,7 @@ export function openRunForm(ctx, { run = null, session = null, date = null } = {
           <div class="err" data-err="durationSec"></div></div>
       </div>
       <div class="small muted mb8">平均ペース: <strong data-pace>--</strong> /km</div>
-      <div class="field"><span class="lbl">きつさ (RPE 1=楽 〜 10=限界)</span>${segHtml('rpe', Array.from({ length: 10 }, (_, i) => ({ value: i + 1, label: i + 1 })), v.rpe, { compact: true, toggle: true })}<div class="err" data-err="rpe"></div></div>
+      <div class="field"><span class="lbl">きつさ (RPE 1=楽 〜 10=限界)${termBtn('rpe')}</span>${segHtml('rpe', Array.from({ length: 10 }, (_, i) => ({ value: i + 1, label: i + 1 })), v.rpe, { compact: true, toggle: true })}<div class="err" data-err="rpe"></div></div>
       <div class="field"><span class="lbl">疲労度 (1=元気 〜 5=疲労困憊)</span>${segHtml('fatigue', [1, 2, 3, 4, 5].map((n) => ({ value: n, label: n })), v.fatigue, { compact: true, toggle: true })}<div class="err" data-err="fatigue"></div></div>
       <div class="field"><span class="lbl">痛み・違和感</span>${segHtml('painLevel', PAIN_LEVELS, v.painLevel ?? 0)}
         <select name="painLocation" class="mt8" ${(v.painLevel ?? 0) > 0 ? '' : 'hidden'}>

@@ -1,5 +1,6 @@
 // 体重・減量管理画面
 import { esc, fmtKg, signed, toneChip, segHtml, bindSeg, toast } from './dom.js';
+import { termBtn } from '../core/glossary.js';
 import { renderChart, dateAxis, GRID, TICK } from './charts.js';
 import { weightSummary } from '../core/summary.js';
 import { RATE_LEVELS, movingAverage, planWeightAt, evaluatePlan, suggestSafePlan, buildDesiredPlan, periodSummaries, desiredPlanLabel } from '../core/weight.js';
@@ -62,7 +63,7 @@ function paceCard(w, s) {
   return `<div class="card">
     <div class="card-title">減量ペース ${w.onPlanFast ? toneChip('warn', '計画どおり（速め）') : rate ? toneChip(rate.tone, rate.label) : ''}</div>
     <div class="row wrap small">
-      <span>7日平均 <strong>${fmtKg(w.avg7?.avg)}kg</strong>${w.weekChange != null ? `（前週比 ${signed(w.weekChange)}）` : ''}</span>
+      <span>7日平均${termBtn('avg7')} <strong>${fmtKg(w.avg7?.avg)}kg</strong>${w.weekChange != null ? `（前週比 ${signed(w.weekChange)}）` : ''}</span>
       <span>目標まで <strong>${w.remaining != null ? (w.remaining > 0 ? `${fmtKg(w.remaining)}kg` : '達成') : '--'}</strong></span>
     </div>
     ${rate ? `<div class="xsmall muted mt4">直近2週 ${signed(w.trend.kgPerWeek, 2)}kg/週（体重の ${w.trend.pctPerWeek}%）· ${esc(w.onPlanFast ? '自分で決めた計画どおりのペースです。きつい練習の日の糖質は削らず、疲れ・痛みが続くときはペースを落としましょう。' : rate.message)}</div>` : '<div class="xsmall muted mt4">2週間ほど記録すると、減量ペースを評価します。</div>'}

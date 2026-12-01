@@ -6,6 +6,7 @@ import { evaluatePlan, RATE_LEVELS } from '../core/weight.js';
 import { formatYMD, formatShort } from '../core/date.js';
 import { trainingZones, realisticGoal } from '../core/fitness.js';
 import { openWeeklyReport } from './review.js';
+import { termBtn } from '../core/glossary.js';
 import { ValidationError } from '../data/repo.js';
 
 // 設定画面は、グループ（大会・目標・食事 / 練習 / 連携 / アカウント・表示・データ）ごとに描く（index.html の各グループの中）
@@ -25,7 +26,7 @@ export function renderGoalSettings(root, ctx) {
       <div class="field"><label class="row"><input type="checkbox" name="deficitAuto" ${s.nutrition.deficitAuto !== false ? 'checked' : ''}> 食事の目標を減量計画のペースに合わせる</label>
         <div class="xsmall muted">1日のカロリー赤字を計画の減り方から自動で決めます（上限 ${esc(s.nutrition.maxDeficitKcal ?? 700)}kcal）。</div></div>
       <div class="field"><label class="row"><input type="checkbox" name="conservative" ${s.nutrition.conservative !== false ? 'checked' : ''}> 推定の食事は悲観的に数える（おすすめ）</label>
-        <div class="xsmall muted">AI や手入力の推定は、食塩 +20%・脂質とカロリー +10%・タンパク質 −10%・炭水化物 −5% で数えます。登録メニューの値はそのまま。</div></div>
+        <div class="xsmall muted">推定（AI・手入力）は 食塩+20%・脂質とカロリー+10%・タンパク質−10%・炭水化物−5% で数えます。</div></div>
       <div class="field" data-deficit-manual ${s.nutrition.deficitAuto !== false ? 'hidden' : ''}><label>1日の目標カロリー赤字 (kcal)</label><input type="number" name="deficitKcal" inputmode="numeric" step="50" value="${esc(s.nutrition.deficitKcal)}"><div class="err" data-err="deficitKcal"></div>
         <div class="xsmall muted">目安 300〜500kcal。糖質の下限は練習内容に応じて自動で確保します。</div></div>
       <div class="xsmall muted mb8">身長 ${esc(s.body.heightCm)}cm · 目標体重 ${fmtKg(s.body.targetWeight)}kg（下の「体重の目標」で変更できます）</div>
@@ -91,10 +92,11 @@ function paceCard(ctx) {
       ${row('ジョグ', tz.zones.easy, 'easy')}${row('ロング走', tz.zones.long, 'long')}${row('閾値走', tz.zones.threshold, 'threshold')}${row('インターバル', tz.zones.interval, 'interval')}${row('大会ペース', tz.zones.race, 'race')}
     </tbody></table>
     ${tz.hrModel ? `<div class="xsmall muted mt4">${tz.hrModel.confirmed
-      ? `心拍の基準: <strong>乳酸閾値の心拍（LTHR）${tz.hrModel.lthr.lthr}拍</strong>（${esc(formatShort(tz.hrModel.lthr.date))} の全力の記録 ${tz.hrModel.lthr.distanceKm}km の平均心拍から推定）。閾値走・大会ペースの強さを一番正確に表せる基準です。練習の心拍の目安・ジョグの判定・強度のバランス・時計の設定は、すべて下の同じゾーンを使います（ジョグ・ロング走＝Z2、閾値走＝Z4、インターバル＝Z5）。`
+      ? `${termBtn('lthr')} 心拍の基準: <strong>乳酸閾値の心拍（LTHR）${tz.hrModel.lthr.lthr}拍</strong>（${esc(formatShort(tz.hrModel.lthr.date))} の全力の記録 ${tz.hrModel.lthr.distanceKm}km の平均心拍から推定）。閾値走・大会ペースの強さを一番正確に表せる基準です。練習の心拍の目安・ジョグの判定・強度のバランス・時計の設定は、すべて下の同じゾーンを使います（ジョグ・ロング走＝Z2、閾値走＝Z4、インターバル＝Z5）。`
       : `<strong>心拍の基準はまだ決まっていません。</strong>これまでの最高心拍（${tz.hrBasis.maxHr}）は全力で走ったときのものではないため、本当の最大心拍より低い可能性が高く、心拍の目安には使っていません。<br>
          タイムトライアルやレースを<strong>時計で心拍つきで記録</strong>すると、その心拍から「乳酸閾値の心拍」を出して、心拍の目安・ジョグの判定・時計の心拍ゾーンを自動で決めます。それまでは、ペースの目安と「会話できるか」で判断してください（時計の心拍ゾーンの設定も、まだ変えなくて大丈夫です）。`}</div>` : ''}
     ${tz.watchZones ? `<details class="more mt8" data-hr-zones ${ctx.repo.state.meta.hrZonesSeen !== tz.hrModel.signature ? 'open' : ''}><summary class="small">⌚ 時計の心拍ゾーンをアプリと同じにする</summary>
+      <div class="xsmall">心拍ゾーンとは ${termBtn('hrZones')}</div>
       <div class="xsmall mt8">時計の心拍ゾーン（Z1〜Z5）とアプリの目安は、区切り方が違うとずれます（目安どおりに走っても時計では「Z3」になる、など）。次の値を Garmin Connect アプリに入れると、時計とアプリが同じになります。</div>
       <table class="tbl mt8"><thead><tr><th>ゾーン</th><th>心拍（拍/分）</th><th>アプリでは</th></tr></thead><tbody>
         ${tz.watchZones.map((z) => `<tr><td>Z${z.zone}</td><td>${z.from}〜${z.to}</td><td>${['回復', 'ジョグ・ロング走（楽）', '中間', '閾値走', 'インターバル・全力'][z.zone - 1]}</td></tr>`).join('')}
@@ -108,8 +110,8 @@ function paceCard(ctx) {
       ${ctx.repo.state.meta.hrZonesSeen !== tz.hrModel.signature ? `<button class="btn btn-primary btn-sm mt8" data-act="hr-zones-done" data-sig="${tz.hrModel.signature}">✓ 時計に入れた</button>` : '<div class="xsmall mt8">✅ 時計に設定済み</div>'}
       <div class="xsmall muted mt4">基準が更新されると（全力の記録が増えたときなど）、ホームでお知らせします。そのときは時計の設定も合わせて直してください。</div>
     </details>` : ''}
-    <label class="row small mt8"><input type="checkbox" name="aggressive" ${t.progression !== 'standard' ? 'checked' : ''}> 🔥 攻めモード（調子がいい週は距離を多めに増やす）</label>
-    <div class="xsmall muted">前の週を予定どおりこなし、痛み・強い疲労・睡眠不足・HRV の低下・計画より速い減量がないときだけ、週の距離を前週比 +30%（最大 +8km）まで増やします。サインがあれば +20%、痛みがあれば +10% に抑えます。次の週から反映されます。</div>
+    <label class="row small mt8"><input type="checkbox" name="aggressive" ${t.progression !== 'standard' ? 'checked' : ''}> 🔥 攻めモード（調子がいい週は距離を多めに増やす）</label>${termBtn('aggressive')}
+    <div class="xsmall muted">前の週を予定どおりこなし、疲れや痛みのサインがなければ、週の距離を +30%（最大 +8km）まで増やします。サインがあれば +20%、痛みがあれば +10%。</div>
     <label class="row small mt8"><input type="checkbox" name="adaptivePace" ${t.adaptivePace !== false ? 'checked' : ''}> 実力が目標より遅いときは練習ペースを遅めにする（おすすめ）</label>
     <div class="xsmall muted">今の実力が目標より遅いときだけ、練習ペースを遅めにします（目標タイム ${fmtDuration(ctx.repo.state.settings.race.targetTimeSec)} のペースより速くはしません）。大会ペース走は常に目標ペースです。</div>
   </div>`;
