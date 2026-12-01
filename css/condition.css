@@ -200,7 +200,7 @@ details.guide-item .guide-text { margin-top: 8px; }
 .ct .seg button[data-tpl].on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 
 .ct .garmin-mark { font-size: 12px; }
-.ct input[readonly] { font-size: 13px; color: var(--text2); }
+.ct input[readonly] { font-size: 16px; color: var(--text2); } /* 16px 未満だと iPhone でタップしたときにズームされる */
 
 /* ストレッチ */
 .ct .stretch-line { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--border); background: var(--card2); color: var(--text); font-family: inherit; font-size: 13px; font-weight: 700; text-align: left; cursor: pointer; }
@@ -267,3 +267,6 @@ details.guide-item .guide-text { margin-top: 8px; }
 .ct .chk-item.is-done > span { opacity: .55; text-decoration: line-through; }
 .ct .chk { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--tone-ok-fg, #2563eb); background: transparent; color: #fff; font-weight: 800; font-size: 14px; line-height: 1; cursor: pointer; padding: 0; }
 .ct .chk.on { background: var(--good, #16a34a); border-color: var(--good, #16a34a); }
+
+/* ボタンを続けて押したときの「ダブルタップでズーム」を止める（2本指のピンチでの拡大はできるまま） */
+html, body, * { touch-action: manipulation; }
