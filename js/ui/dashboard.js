@@ -161,7 +161,7 @@ function trainingCard(vm) {
   const strengthHtml = st.plan && (partial || (!st.today.length && readiness.level !== 'rest' && st.week.count < st.target)) ? strengthPlanHtml(st.plan, { record: rec }) : '';
   const tip = vm.nutrition.tips?.[0] ? `<div class="xsmall muted mt8">🍚 ${esc(vm.nutrition.tips[0])}</div>` : '';
   const done = training.runsToday.length || vm.strength.today.length
-    ? `<div class="mt8">${training.runsToday.map(runLine).join('')}${vm.strength.today.map(strengthLine).join('')}</div>` : '';
+    ? `<div class="day-sec done-sec"><div class="day-tag">✅ 今日やったこと</div>${training.runsToday.map(runLine).join('')}${vm.strength.today.map(strengthLine).join('')}</div>` : '';
   const others = training.others.length ? `<div class="xsmall muted mt8">ほかの予定: ${training.others.map((o) => esc(o.title)).join('、')}</div>` : '';
   return `<div class="card hero" style="border-color:${s && e.type !== 'rest' ? PLAN_TYPES[e.type].color : 'var(--border)'}">
     <div class="card-title">今日のトレーニング <span class="chip tone-${rl.tone}">${rl.icon} ${esc(rl.label)}</span></div>

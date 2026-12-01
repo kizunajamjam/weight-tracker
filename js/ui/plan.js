@@ -168,6 +168,7 @@ function dayContent(ctx, date, today) {
   const { planSessions, runs } = ctx.repo.state;
   const sessions = planSessions.filter((s) => s.date === date);
   const dayRuns = runs.filter((r) => r.date === date);
+  // 予定とやったこと（実績）を分けて表示する
   const parts = sessions.map((s) => sessionBlock(s, dayRuns, date, today));
   if (!sessions.length) parts.push('<div class="small muted">休養日</div>');
   const menu = weekStrengthPlan(planSessions, date, ctx.repo.state.settings.race.date).find((x) => x.date === date)?.menu;
@@ -177,14 +178,15 @@ function dayContent(ctx, date, today) {
     const other = !rec && ctx.repo.state.strength.some((x) => x.date === date);
     if (!other && (!rec || rec.items.length < menu.items.length)) parts.push(strengthPlanHtml(menu, { compact: date !== today, record: rec }));
   }
-  if (dayRuns.length) parts.push(`<div class="mt4">${dayRuns.map(runLine).join('')}</div>`);
   const daySt = ctx.repo.state.strength.filter((x) => x.date === date);
-  if (daySt.length) parts.push(`<div class="mt4">${daySt.map(strengthLine).join('')}</div>`);
+  const done = dayRuns.length || daySt.length
+    ? `<div class="day-sec done-sec"><div class="day-tag">✅ やったこと</div>${dayRuns.map(runLine).join('')}${daySt.map(strengthLine).join('')}</div>` : '';
+  const out = [`<div class="day-sec plan-sec"><div class="day-tag">📅 予定</div>${parts.join('')}</div>`, done];
   const btns = [];
   if (date <= today && !sessions.some((s) => effectiveSession(s).type !== 'rest')) btns.push(`<button class="btn btn-ghost btn-sm" data-act="record" data-date="${date}">＋ ラン</button>`);
   btns.push(`<button class="link" data-act="add" data-date="${date}">＋ 予定</button>`);
-  parts.push(`<div class="row mt4">${btns.join('')}</div>`);
-  return parts.join('');
+  out.push(`<div class="row mt4">${btns.join('')}</div>`);
+  return out.join('');
 }
 
 function sessionBlock(s, dayRuns, date, today) {

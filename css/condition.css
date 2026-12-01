@@ -308,3 +308,9 @@ html, body, * { touch-action: manipulation; }
 .ct .wp-ind.small .breath-ball { inset: 4px; }
 .ct .wp-ind.small .breath-text { font-size: 12px; }
 .ct .wp-ind.small .tempo-track { display: none; } /* 棒人間が動きを見せるので、テンポのボールは出さない */
+
+/* 予定とやったこと（実績）を分ける */
+.ct .day-sec .day-tag { font-size: 11px; font-weight: 800; letter-spacing: .04em; color: var(--text2); margin: 2px 0 4px; }
+.ct .done-sec { background: var(--tone-good-bg); border-radius: 10px; padding: 6px 10px 2px; margin-top: 8px; }
+.ct .done-sec .day-tag { color: var(--tone-good-fg); }
+.ct .done-sec .list-item { background: transparent; border-bottom-color: rgba(0, 0, 0, .06); }

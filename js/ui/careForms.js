@@ -302,7 +302,7 @@ export function strengthLine(s) {
   const names = s.items.map((i) => i.name);
   return `<div class="list-item clickable" data-strength="${esc(s.id)}">
     <span class="type-badge" style="background:#0ea5e9">筋トレ</span>
-    <div class="main"><div class="title">${esc(names.slice(0, 3).join('・'))}${names.length > 3 ? ` 他${names.length - 3}種目` : ''}</div>
-    <div class="meta">${esc(formatMD(s.date))} · ${s.items.reduce((a, i) => a + i.sets, 0)}セット · ${esc(cats.join('・'))}${s.note ? ` · ${esc(s.note.slice(0, 20))}` : ''}</div></div>
+    <div class="main"><div class="title">${s.menuKey && s.note ? `${esc(s.note)} <span class="muted small">${s.items.length}種目</span>` : `${esc(names.slice(0, 3).join('・'))}${names.length > 3 ? ` 他${names.length - 3}種目` : ''}`}</div>
+    <div class="meta">${esc(formatMD(s.date))} · ${s.items.reduce((a, i) => a + i.sets, 0)}セット · ${esc(cats.join('・'))}${s.note && !s.menuKey ? ` · ${esc(s.note.slice(0, 20))}` : ''}</div></div>
     <span class="muted">›</span></div>`;
 }
