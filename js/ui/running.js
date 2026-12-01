@@ -41,7 +41,7 @@ export function renderRunning(root, ctx) {
     <div class="card"><div class="card-title">平均ペースの推移</div>
       <div class="mb8 hscroll">${segHtml('pace', filters, ui.paceFilter)}</div>
       <div class="chart sm"><canvas id="run-pace"></canvas></div>
-      <div class="xsmall muted mt4">下にいくほど速い · 点線は目標ペース ${fmtPace(goal / settings.race.distanceKm)}/km</div></div>
+      <div class="xsmall muted mt4">上にいくほど速い · 点線は目標ペース ${fmtPace(goal / settings.race.distanceKm)}/km</div></div>
     ${balanceHtml(intensityBalance(past, ctx.repo.state.garmin?.data?.activities ?? [], today))}
     <div class="card"><div class="card-title">練習内容の割合（直近4週・距離）</div>${breakdownHtml(runsBetween(past, addDays(today, -27), today))}</div>
     <div class="card"><div class="card-title">ベスト記録（平均ペース）</div>
