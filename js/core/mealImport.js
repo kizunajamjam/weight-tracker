@@ -40,7 +40,7 @@ const norm = (s) => String(s ?? '').replace(/[\s　（）()]/g, '').toLowerCase(
 /** AI に送る文 */
 export function buildMealPrompt({ date, text, presets = [] }) {
   const pre = presets.slice(0, 12).map((p) => `- ${p.name} ${p.amount}: ${p.kcal}kcal, P${p.protein}, F${p.fat}, C${p.carbs}, 塩${p.salt}`).join('\n');
-  return `あなたは管理栄養士です。下の「食べたもの」から、1品ずつ栄養価を推定して、次のJSONだけを答えてください（説明は不要です）。
+  return `あなたは管理栄養士です。下の「食べたもの」から、1品ずつ栄養価を推定して、次の形のJSONだけを \`\`\`json のコードブロックで答えてください（説明は不要です。meals は [ ] の配列）。
 
 {"date":"${date}","meals":[{"slot":"breakfast","name":"ごはん","amount":"茶碗1杯(150g)","kcal":234,"protein":3.8,"fat":0.5,"carbs":55.7,"salt":0}]}
 
@@ -55,9 +55,33 @@ ${pre ? `- 次のものは、この値を使う（量が違えば比例させる
 ${(text || '').trim() || '（ここに食べたものを書いてください）'}`;
 }
 
-/** 答えの中から JSON の部分を取り出す */
+/** iPhone のスマート句読点（“ ” ‘ ’）や全角の記号を、JSON の記号に直す */
+function fixQuotes(s) {
+  return String(s ?? '').replace(/[“”„‟″＂]/g, '"').replace(/[‘’‚‛]/g, "'").replace(/：/g, ':').replace(/，/g, ',').replace(/｛/g, '{').replace(/｝/g, '}').replace(/［/g, '[').replace(/］/g, ']');
+}
+
+const tryParse = (raw) => {
+  for (const t of [raw, raw.replace(/,\s*([}\]])/g, '$1')]) { try { return JSON.parse(t); } catch { /* 次へ */ } }
+  return null;
+};
+
+/** 文字列の中の、入れ子がそろった { … } をすべて取り出す（文字列の中の括弧は数えない） */
+function balancedObjects(s) {
+  const out = [];
+  let depth = 0; let start = -1; let inStr = false; let esc = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inStr) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inStr = false; continue; }
+    if (ch === '"') inStr = true;
+    else if (ch === '{') { if (depth === 0) start = i; depth++; }
+    else if (ch === '}' && depth > 0) { depth--; if (depth === 0) out.push(s.slice(start, i + 1)); }
+  }
+  return out;
+}
+
+/** 答えの中から JSON の部分を取り出す。形が崩れていても、1品ずつの { … } を拾って組み立て直す */
 export function extractJson(text) {
-  const s = String(text ?? '');
+  const s = fixQuotes(text);
   const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const body = fence ? fence[1] : s;
   const a = body.indexOf('{'); const b = body.indexOf('[');
@@ -66,10 +90,21 @@ export function extractJson(text) {
   const end = Math.max(body.lastIndexOf('}'), body.lastIndexOf(']'));
   if (end <= start) return null;
   const raw = body.slice(start, end + 1);
-  try { return JSON.parse(raw); } catch {
-    // 末尾のカンマ・全角の引用符など、よくある崩れを直して再挑戦
-    try { return JSON.parse(raw.replace(/[“”]/g, '"').replace(/,\s*([}\]])/g, '$1')); } catch { return null; }
-  }
+  const ok = tryParse(raw);
+  if (ok) return ok;
+  // よくある崩れ: "meals": { {…}, {…} }（配列の [ ] が { } になっている）など → 1品ずつ拾う
+  const items = [];
+  const scan = (str) => {
+    for (const o of balancedObjects(str)) {
+      const v = tryParse(o);
+      if (v && typeof v === 'object' && !Array.isArray(v) && ('name' in v || 'food' in v || '食品名' in v)) items.push(v);
+      else if (!v) scan(o.slice(1, -1)); // 外側の { } が壊れているときは、中を調べる
+    }
+  };
+  scan(raw);
+  if (!items.length) return null;
+  const date = raw.match(/"date"\s*:\s*"(\d{4}-\d{2}-\d{2})"/)?.[1];
+  return date ? { date, meals: items } : { meals: items };
 }
 
 /**

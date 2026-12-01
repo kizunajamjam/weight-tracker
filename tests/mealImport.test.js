@@ -49,3 +49,13 @@ test('未来の日付は選んでいる日に・同じものを2回貼っても�
   assert.equal(normalizeSlot('補食'), 'snack');
   assert.equal(parseMealReply('ごめんなさい', { defaultDate: '2026-12-01', today: '2026-12-01' }).ok, false);
 });
+
+test('崩れた答え（スマート引用符・meals が { } になっている）でも1品ずつ読み取る', () => {
+  const reply = '{ “date”: “2026-12-01”, “meals”: { "slot": "breakfast", "name": "ソイプロテイン", "amount": "20g", "kcal": 76, "protein": 15.6, "fat": 0.8, "carbs": 1.2, "salt": 0.3 }, { "slot": "lunch", "name": "玄米ごはん", "amount": "220g", "kcal": 334, "protein": 5.5, "fat": 2.0, "carbs": 71.5, "salt": 0 }, { "slot": "lunch", "name": "ニチレイ むねから", "amount": "3個(約100g)", "kcal": 154, "protein": 15.9, "fat": 5.1, "carbs": 11.0, "salt": 1.5 } }';
+  const r = parseMealReply(reply, { defaultDate: '2026-12-02', today: '2026-12-02', presets });
+  assert.ok(r.ok);
+  assert.equal(r.date, '2026-12-01');
+  assert.deepEqual(r.meals.map((m) => m.name), ['ソイプロテイン', '玄米ごはん', 'ニチレイ むねから']);
+  assert.equal(r.meals[0].presetId, 'p0', '登録メニュー（ソイプロテイン 20g）');
+  assert.match(buildMealPrompt({ date: '2026-12-01', text: '' }), /```json/);
+});
