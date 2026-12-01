@@ -9,18 +9,24 @@ import { READINESS_LEVELS } from '../core/readiness.js';
 import { STATUS_LABELS } from '../core/plan.js';
 import { DAY_TYPE_LABELS } from '../core/nutrition.js';
 import { WEEKLY_STRENGTH_TARGET } from '../core/strength.js';
+import { paceRangeFor } from '../core/fitness.js';
 import { checkinFormHtml, bindCheckinForm, openCheckinForm, recoverySummary, garminDailyLine, openStrengthForm, strengthLine, openQuickAdd, guessSlot } from './careForms.js';
 import { intakeBars } from './meals.js';
 import { setTrainingTab } from './training.js';
+import { stretchLine, openStretchSheet } from './stretch.js';
+import { reviewHomeCard } from './review.js';
+import { setPlanView } from './plan.js';
 import { fmtPace, fmtDuration } from '../core/running.js';
 import { formatMD, formatYMD, addDays, dateRange, formatShort } from '../core/date.js';
 
 export function renderDashboard(root, ctx) {
   const today = ctx.today();
   const vm = buildDashboard(ctx.repo.state, today);
+  vm.stretchHtml = stretchLine(ctx.repo.state, today);
   root.innerHTML = `
     <div class="small muted mb8">${esc(formatMD(today))}</div>
     ${raceCard(vm)}
+    ${reviewHomeCard(ctx)}
     ${checkinCard(vm, ctx)}
     ${trainingCard(vm)}
     ${weightCard(vm)}
@@ -50,7 +56,7 @@ function checkinCard(vm, ctx) {
   </div>`;
 }
 
-function raceCard({ race }) {
+function raceCard({ race, tz }) {
   const label = race.daysToRace > 0 ? `<span class="big">${race.daysToRace}</span><span class="unit">日</span>` : race.daysToRace === 0 ? '<span class="big">今日！</span>' : '<span class="mid">大会終了</span>';
   return `<div class="card"><div class="row between">
       <div><div class="xsmall muted">${esc(race.name)}まで</div>${label}</div>
@@ -58,7 +64,11 @@ function raceCard({ race }) {
         ${toneChip('info', race.phase)}
         <div class="xsmall muted mt4">${esc(formatYMD(race.date))} · 目標 ${fmtDuration(race.targetTimeSec)}切り</div>
         <div class="xsmall muted">目標ペース ${fmtPace(race.targetTimeSec / race.distanceKm)}/km</div>
-      </div></div></div>`;
+      </div></div>
+      ${tz.fitness ? `<div class="small mt8">今の実力（推定）: ハーフ <strong>${fmtDuration(tz.fitness.halfTimeSec)}</strong>（${fmtPace(tz.fitness.racePaceSec)}/km）
+        ${tz.gapSec > 0 ? `<span class="xsmall muted">目標まであと ${tz.gapSec}秒/km</span>` : toneChip('good', '目標ペース到達')}</div>
+        ${tz.adaptive ? '<div class="xsmall muted">練習のペースは今の実力に合わせています（毎週月曜に更新）</div>' : ''}` : ''}
+    </div>`;
 }
 
 function paceText(range) {
@@ -71,7 +81,11 @@ function trainingCard(vm) {
   const s = training.session;
   const e = training.effective;
   let body;
-  if (!s || e.type === 'rest') {
+  if (s && e.type === 'soccer') {
+    body = `<div class="mid">⚽ ${esc(e.title)}</div>
+      ${e.detail && e.detail !== e.title ? `<div class="small muted mt4">${esc(e.detail)}</div>` : ''}
+      <div class="small mt4">今日はランなし。試合前は動的ストレッチでしっかり温め、終わったら補食（糖質＋タンパク質）を。</div>`;
+  } else if (!s || e.type === 'rest') {
     const needStrength = vm.strength.week.count < WEEKLY_STRENGTH_TARGET && !vm.strength.today.length && readiness.level !== 'rest';
     body = `<div class="mid">🛌 休養日</div>
       <div class="small muted mt4">ストレッチ・睡眠を優先。${s?.adjustment?.applied ? '（体調に合わせて休養に変更済み）' : ''}</div>
@@ -83,7 +97,7 @@ function trainingCard(vm) {
     body = `<div class="row wrap"><span class="type-badge" style="background:${t.color}">${esc(t.short)}</span>
         <span class="mid">${esc(e.title)}</span>${training.status !== 'planned' ? toneChip(training.status === 'done' ? 'good' : 'muted', `${st.icon} ${st.label}`) : ''}</div>
       <div class="row mt4"><span class="big">${e.distanceKm}</span><span class="unit">km</span>
-        ${e.paceRange ? `<span class="small muted" style="margin-left:8px">${paceText(e.paceRange)}</span>` : ''}</div>
+        ${paceRangeFor(e, vm.tz) ? `<span class="small muted" style="margin-left:8px">${paceText(paceRangeFor(e, vm.tz))}</span>` : ''}</div>
       ${e.detail ? `<div class="small mt4">${esc(e.detail)}</div>` : ''}
       ${s.optional ? '<div class="xsmall muted mt4">任意の練習です。疲れていれば休みましょう。</div>' : ''}`;
   }
@@ -97,7 +111,9 @@ function trainingCard(vm) {
       <button class="link" data-act="revert-adj">元に戻す</button></div>`;
   }
   let actions = '';
-  if (s && e.type !== 'rest' && training.status === 'planned') {
+  if (s && e.type === 'soccer') {
+    actions = '';
+  } else if (s && e.type !== 'rest' && training.status === 'planned') {
     actions = `<div class="btn-row"><button class="btn btn-primary" data-act="record-session">✓ 完了を記録</button>
       <button class="btn btn-ghost" data-act="skip-session">中止</button></div>`;
   } else if (s && training.status === 'skipped') {
@@ -105,12 +121,16 @@ function trainingCard(vm) {
   } else {
     actions = `<div class="btn-row"><button class="btn btn-ghost" data-act="record-free">＋ ランを記録</button></div>`;
   }
+  const easyToday = s && ['easy', 'recovery', 'long'].includes(e.type) && training.status === 'planned';
+  const hardNote = vm.tooHard && easyToday
+    ? `<div class="notice tone-warn">前回の${PLAN_TYPES[vm.tooHard.run.type]?.short ?? ''}（${esc(formatShort(vm.tooHard.run.date))}）は${esc(vm.tooHard.check.text.split('。')[0])}。今日は会話できるペースを意識しましょう。</div>` : '';
   const done = training.runsToday.length || vm.strength.today.length
     ? `<div class="mt8">${training.runsToday.map(runLine).join('')}${vm.strength.today.map(strengthLine).join('')}</div>` : '';
   const others = training.others.length ? `<div class="xsmall muted mt8">ほかの予定: ${training.others.map((o) => esc(o.title)).join('、')}</div>` : '';
   return `<div class="card hero" style="border-color:${s && e.type !== 'rest' ? PLAN_TYPES[e.type].color : 'var(--border)'}">
     <div class="card-title">今日のトレーニング <span class="chip tone-${rl.tone}">${rl.icon} ${esc(rl.label)}</span></div>
-    ${body}${adj}${actions}${done}${others}</div>`;
+    ${body}${hardNote}${adj}${actions}${done}${others}
+    ${vm.stretchHtml ?? ''}</div>`;
 }
 
 function weightCard({ weight: w, steps }) {
@@ -189,7 +209,7 @@ function conditionCard(vm) {
 
 function bind(root, ctx, vm) {
   const s = vm.training.session;
-  root.addEventListener('click', (e) => {
+  root.onclick = (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     const runEl = e.target.closest('[data-run]');
     if (runEl && !act) {
@@ -204,6 +224,8 @@ function bind(root, ctx, vm) {
     else if (act === 'apply-adj') { ctx.repo.applyAdjustment(s.id, vm.adjustment); toast('今日の予定を調整しました'); }
     else if (act === 'revert-adj') ctx.repo.revertAdjustment(s.id);
     else if (act === 'edit-checkin') openCheckinForm(ctx, vm.today);
+    else if (act === 'open-stretch') openStretchSheet(ctx, vm.today);
+    else if (act === 'goto-review') { setPlanView('review'); window.WT?.showPage('plan'); }
     else if (act === 'record-strength') openStrengthForm(ctx, {});
     else if (act === 'goto-strength') { setTrainingTab('strength'); window.WT?.showPage('runs'); }
     else if (act === 'add-meal') openQuickAdd(ctx, { date: vm.today, slot: guessSlot() });
@@ -217,7 +239,7 @@ function bind(root, ctx, vm) {
       const st = ctx.repo.state.strength.find((x) => x.id === strengthEl.dataset.strength);
       if (st) openStrengthForm(ctx, { session: st });
     }
-  });
+  };
 }
 
 function drawWeightMini(ctx, vm) {

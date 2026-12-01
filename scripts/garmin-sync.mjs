@@ -19,7 +19,7 @@
 import { HttpError, parseServiceAccount, googleAccessToken, readJsonField, writeFields } from './lib/firestore.mjs';
 import { addDays, todayStr } from '../js/core/date.js';
 import {
-  mapActivity, mapSleep, mapHrv, mapDailyHeartRate, mapDailySummary, mergeDaily,
+  mapActivity, mapSleep, mapHrv, mapDailyHeartRate, mapDailySummary, mapVo2max, mergeDaily,
   mergeGarminData, asList, schemaOf,
 } from '../js/core/garmin.js';
 
@@ -105,6 +105,13 @@ export async function fetchGarmin(get, { today, syncDays, dailyDays }) {
     const list = asList(await get(`/usersummary-service/v2/dailysummaries?startDate=${dailyFrom}&endDate=${today}`, 'dailySummary'), 'data', 'dailySummaries', 'summaries');
     for (const item of list) mergeDaily(out.daily, mapDailySummary(item));
     return list.length;
+  });
+  await section('vo2max', async () => {
+    // VO2max は毎日は変わらないので、直近30日分をまとめて取得
+    const list = asList(await get(`/metrics-service/metrics/maxmet/daily/${addDays(today, -29)}/${today}`, 'vo2max'), 'data', 'maxMetData');
+    let n = 0;
+    for (const item of list) { const v = mapVo2max(item); if (v.date && v.vo2max != null) { mergeDaily(out.daily, v); n++; } }
+    return n;
   });
   return { data: out, stats };
 }

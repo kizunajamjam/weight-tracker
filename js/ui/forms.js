@@ -140,8 +140,8 @@ export function openWeightForm(ctx, { date = null } = {}) {
 }
 
 // ---------------- 予定の編集 ----------------
-export function openSessionForm(ctx, { session = null, date = null } = {}) {
-  const v = session ?? { date, type: 'easy', distanceKm: '', title: '', detail: '', optional: false };
+export function openSessionForm(ctx, { session = null, date = null, type = 'easy' } = {}) {
+  const v = session ?? { date, type, distanceKm: '', title: type === 'soccer' ? 'サッカー' : '', detail: '', optional: false };
   const opts = Object.entries(PLAN_TYPES).map(([value, t]) => ({ value, label: t.short }));
   const body = `
     <form novalidate>
@@ -160,9 +160,9 @@ export function openSessionForm(ctx, { session = null, date = null } = {}) {
     const f = root.querySelector('form');
     root.querySelectorAll('[data-seg]').forEach((seg) => bindSeg(seg, (val) => {
       if (!f.title.value || Object.values(PLAN_TYPES).some((t) => t.label === f.title.value)) f.title.value = PLAN_TYPES[val]?.label ?? '';
-      f.distanceKm.disabled = val === 'rest';
+      f.distanceKm.disabled = val === 'rest' || val === 'soccer';
     }));
-    f.distanceKm.disabled = v.type === 'rest';
+    f.distanceKm.disabled = v.type === 'rest' || v.type === 'soccer';
     root.querySelector('[data-act="delete"]')?.addEventListener('click', () => {
       if (confirm('この予定を削除しますか？')) { ctx.repo.deleteSession(session.id); close(); toast('削除しました'); }
     });
@@ -198,14 +198,20 @@ export function openSkipForm(ctx, session) {
 }
 
 /** ラン記録の1行表示 */
+// ランの強度チェック（main.js が描画のたびに設定する）
+let runCheck = () => null;
+export function setRunCheck(fn) { runCheck = typeof fn === 'function' ? fn : () => null; }
+
 export function runLine(r) {
   const t = RUN_TYPES[r.type] || RUN_TYPES.other;
+  const chk = runCheck(r);
   const pace = fmtPace(paceSecPerKm(r.distanceKm, r.durationSec));
   const extra = [r.avgHr ? `♥${r.avgHr}` : '', r.rpe ? `RPE${r.rpe}` : '', r.painLevel > 0 ? `⚠${PAIN_LOCATIONS[r.painLocation] ?? '痛み'}` : ''].filter(Boolean).join(' · ');
   return `<div class="list-item clickable" data-run="${esc(r.id)}">
       <span class="type-badge" style="background:${t.color}">${esc(t.short)}</span>
       <div class="main"><div class="title">${r.distanceKm}km <span class="muted small">${fmtDuration(r.durationSec)} · ${pace}/km</span>${r.externalId?.startsWith('garmin:') ? ' <span class="garmin-mark" title="Garminから取り込み">⌚</span>' : ''}</div>
-      <div class="meta">${esc(formatMD(r.date))}${extra ? ` · ${esc(extra)}` : ''}${r.note ? ` · ${esc(r.note.slice(0, 30))}` : ''}</div></div>
+      <div class="meta">${esc(formatMD(r.date))}${extra ? ` · ${esc(extra)}` : ''}${r.note ? ` · ${esc(r.note.slice(0, 30))}` : ''}</div>
+      ${chk?.level === 'warn' ? `<div class="xsmall" style="color:var(--tone-warn-fg)">⚠ ${esc(chk.text)}</div>` : ''}</div>
       <span class="muted">›</span>
     </div>`;
 }

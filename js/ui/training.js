@@ -2,6 +2,7 @@
 import { esc, segHtml, bindSeg, toneChip } from './dom.js';
 import { renderChart, dateAxis, GRID, TICK } from './charts.js';
 import { renderRunning } from './running.js';
+import { renderStretchTab } from './stretch.js';
 import { openStrengthForm, strengthLine, openCheckinForm, recoverySummary, garminDailyLine } from './careForms.js';
 import { recoveryWithGarmin } from '../core/summary.js';
 import { stepsFor, stepsSummary } from '../core/health.js';
@@ -12,11 +13,12 @@ import { addDays, formatMD, formatShort, dateRange } from '../core/date.js';
 const ui = { tab: 'run', strengthLimit: 15, recoveryLimit: 14 };
 
 export function renderTraining(root, ctx) {
-  root.innerHTML = `<div class="mb8">${segHtml('ttab', [{ value: 'run', label: '🏃 ラン' }, { value: 'strength', label: '💪 筋トレ' }, { value: 'recovery', label: '😴 回復' }], ui.tab, { compact: true })}</div><div data-sub></div>`;
+  root.innerHTML = `<div class="mb8">${segHtml('ttab', [{ value: 'run', label: '🏃 ラン' }, { value: 'strength', label: '💪 筋トレ' }, { value: 'stretch', label: '🧘 ストレッチ' }, { value: 'recovery', label: '😴 回復' }], ui.tab, { compact: true })}</div><div data-sub></div>`;
   bindSeg(root.querySelector('[data-seg="ttab"]'), (v) => { ui.tab = v || 'run'; renderTraining(root, ctx); });
   const sub = root.querySelector('[data-sub]');
   if (ui.tab === 'strength') renderStrength(sub, ctx);
   else if (ui.tab === 'recovery') renderRecovery(sub, ctx);
+  else if (ui.tab === 'stretch') renderStretchTab(sub, ctx);
   else renderRunning(sub, ctx);
 }
 
@@ -49,13 +51,13 @@ function renderStrength(root, ctx) {
       ${list.slice(0, ui.strengthLimit).map(strengthLine).join('') || '<div class="empty-state">まだ記録がありません。<br>「ランナー基本」をタップすると、よく使う種目がまとめて入ります。</div>'}
       ${list.length > ui.strengthLimit ? '<button class="btn btn-ghost btn-block mt8" data-act="more">さらに表示</button>' : ''}
     </div>`;
-  root.addEventListener('click', (e) => {
+  root.onclick = (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'add') return openStrengthForm(ctx, {});
     if (act === 'more') { ui.strengthLimit += 30; return renderStrength(root, ctx); }
     const el = e.target.closest('[data-strength]');
     if (el) { const s = ctx.repo.state.strength.find((x) => x.id === el.dataset.strength); if (s) openStrengthForm(ctx, { session: s }); }
-  });
+  };
 }
 
 function renderRecovery(root, ctx) {
@@ -88,13 +90,13 @@ function renderRecovery(root, ctx) {
         || '<div class="empty-state">まだ記録がありません。<br>朝、体重と一緒に30秒で記録できます。</div>'}
       ${dates.length > ui.recoveryLimit ? '<button class="btn btn-ghost btn-block mt8" data-act="more">さらに表示</button>' : ''}
     </div>`;
-  root.addEventListener('click', (e) => {
+  root.onclick = (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'add') return openCheckinForm(ctx, today);
     if (act === 'more') { ui.recoveryLimit += 30; return renderRecovery(root, ctx); }
     const el = e.target.closest('[data-rec]');
     if (el) openCheckinForm(ctx, el.dataset.rec);
-  });
+  };
   if (dates.length) {
     const days = dateRange(addDays(today, -13), today);
     const labels = days.map(formatShort);

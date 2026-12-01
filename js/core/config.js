@@ -29,6 +29,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     optionalRunsPerWeek: 1,
     // 曜日割当（0=日…6=土）
     weekdays: { quality: 2, easy1: 3, easy2: 5, long: 6, optional: 0 },
+    adaptivePace: true, // 練習ペースを今の走力に合わせる
+    maxHr: null,        // 最大心拍（未設定ならランの記録から推定）
   },
   nutrition: {
     maintenanceKcalPerKg: 33, // 運動を除いた維持カロリーの目安（kcal/kg）
@@ -54,6 +56,7 @@ export const RUN_TYPES = Object.freeze({
 export const PLAN_TYPES = Object.freeze({
   ...RUN_TYPES,
   rest: { label: '休養日', short: '休養', color: '#94a3b8', hard: false, defaultRpe: 0 },
+  soccer: { label: 'サッカー', short: 'サッカー', color: '#0f766e', hard: true, defaultRpe: 7 },
 });
 
 export const SKIP_REASONS = Object.freeze({

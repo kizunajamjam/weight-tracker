@@ -12,6 +12,9 @@ import { renderPlan } from './ui/plan.js';
 import { renderSettings } from './ui/settings.js';
 import { destroyIn } from './ui/charts.js';
 import { esc } from './ui/dom.js';
+import { setRunCheck } from './ui/forms.js';
+import { checkEasyRun } from './core/intensity.js';
+import { trainingZones } from './core/fitness.js';
 
 const WT = window.WT;
 
@@ -33,6 +36,11 @@ function activePage() {
 }
 
 function render(ctx, page = activePage()) {
+  // ジョグの強度チェック（今週のペース帯と Garmin の心拍ゾーン）をラン一覧に表示する
+  const st = ctx.repo.state;
+  const tz = trainingZones(st, ctx.today());
+  const acts = st.garmin?.data?.activities ?? [];
+  setRunCheck((run) => checkEasyRun(run, { garminActivities: acts, tz }));
   for (const [id, fn] of VIEWS[page] ?? []) {
     const box = document.getElementById(id);
     if (!box) continue;

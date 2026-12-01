@@ -173,3 +173,11 @@ nav.nav-tabs-many button { padding: 14px 0; font-size: 12.5px; min-width: 0; let
 
 .ct .garmin-mark { font-size: 12px; }
 .ct input[readonly] { font-size: 13px; color: var(--text2); }
+
+/* ストレッチ */
+.ct .stretch-line { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--border); background: var(--card2); color: var(--text); font-family: inherit; font-size: 13px; font-weight: 700; text-align: left; cursor: pointer; }
+.ct .stretch-line .xsmall { font-weight: 500; color: var(--text2); }
+.ct details.st-routine { border-bottom: 1px solid var(--border); padding: 4px 0 8px; }
+.ct details.st-routine:last-child { border-bottom: none; }
+.ct details.st-routine summary { font-size: 14px; }
+.ct .seg.compact button { font-size: 12px; }

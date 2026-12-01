@@ -28,7 +28,7 @@ export function renderMeals(root, ctx) {
     ${historyCard(ctx, today)}
     ${presetCard(state.mealPresets)}
   `;
-  root.addEventListener('click', (e) => {
+  root.onclick = (e) => {
     const el = e.target.closest('[data-act]');
     const mealEl = e.target.closest('[data-meal]');
     const presetEl = e.target.closest('[data-preset-edit]');
@@ -44,7 +44,7 @@ export function renderMeals(root, ctx) {
     }
     if (mealEl) { const meal = ctx.repo.state.meals.find((m) => m.id === mealEl.dataset.meal); if (meal) openMealForm(ctx, { meal }); return; }
     if (presetEl) { const preset = ctx.repo.state.mealPresets.find((p) => p.id === presetEl.dataset.presetEdit); if (preset) openPresetForm(ctx, { preset }); }
-  });
+  };
 }
 
 /** 目標と実績のバー（ホームでも使う） */

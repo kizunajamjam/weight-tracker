@@ -21,9 +21,10 @@ function startServer(state) {
       if (req.headers.authorization !== 'ApiKey good-key') return json(401, { error: 'bad key' });
       res.writeHead(200); return res.end(JWT);
     }
-    if (url.pathname.startsWith('/activitylist-service') || url.pathname.startsWith('/sleep-service') || url.pathname.startsWith('/hrv-service') || url.pathname.startsWith('/wellness-service') || url.pathname.startsWith('/usersummary-service')) {
+    if (url.pathname.startsWith('/metrics-service') || url.pathname.startsWith('/activitylist-service') || url.pathname.startsWith('/sleep-service') || url.pathname.startsWith('/hrv-service') || url.pathname.startsWith('/wellness-service') || url.pathname.startsWith('/usersummary-service')) {
       if (req.headers.authorization !== `Bearer ${JWT}`) return json(401, {});
-      if (url.pathname.startsWith('/activitylist-service')) return json(200, [{ activityId: 9, activityName: '秘密の朝ラン', startTimeLocal: '2026-12-01 06:00:00', activityType: { typeKey: 'running' }, distance: 10000, duration: 3000, averageHR: 153, maxHR: 170 }]);
+      if (url.pathname.startsWith('/activitylist-service')) return json(200, [{ activityId: 9, activityName: '秘密の朝ラン', startTimeLocal: '2026-12-01 06:00:00', activityType: { typeKey: 'running' }, distance: 10000, duration: 3000, averageHR: 153, maxHR: 170, hrTimeInZone_1: 60, hrTimeInZone_2: 1500, hrTimeInZone_3: 1200, hrTimeInZone_4: 240 }]);
+      if (url.pathname.startsWith('/metrics-service')) return json(200, [{ userId: 1, generic: { calendarDate: '2026-11-30', vo2MaxPreciseValue: 51.6, vo2MaxValue: 52 } }]);
       if (url.pathname.startsWith('/sleep-service')) return json(200, { dailySleepDTO: { calendarDate: url.searchParams.get('date'), sleepTimeSeconds: 26100 } });
       if (url.pathname.startsWith('/hrv-service')) return json(500, {}); // 一部失敗しても続行する
       if (url.pathname.startsWith('/wellness-service')) return json(200, { calendarDate: url.searchParams.get('date'), restingHeartRate: 47 });
@@ -85,6 +86,8 @@ test('同期: Garmin から取得して users/{uid} の garmin フィールド�
   assert.equal(data.daily['2026-12-01'].sleepHours, 7.3);
   assert.equal(data.daily['2026-12-01'].restingHr, 47);
   assert.equal(data.daily['2026-12-01'].bodyBatteryHigh, 88);
+  assert.equal(data.daily['2026-11-30'].vo2max, 51.6);
+  assert.deepEqual(data.activities[0].hrZones, [60, 1500, 1200, 240, 0]);
   assert.ok(logs.some((l) => l === 'hrv: HTTP 500'), '一部の失敗はログに残して続行');
   // 公開ログに個人データが出ないこと
   const all = logs.join('\n');

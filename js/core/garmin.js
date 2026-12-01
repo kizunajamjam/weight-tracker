@@ -74,7 +74,20 @@ export function mapActivity(a) {
     anaerobicTE: r1(num(pick(a, 'anaerobicTrainingEffect', 'summaryDTO.anaerobicTrainingEffect'))),
     trainingLoad: int(num(pick(a, 'activityTrainingLoad', 'summaryDTO.activityTrainingLoad'))),
     vo2max: int(num(pick(a, 'vO2MaxValue', 'vo2MaxValue'))),
+    // 心拍ゾーンごとの時間（秒）: [Z1, Z2, Z3, Z4, Z5]
+    hrZones: hrZonesOf(a),
   };
+}
+
+function hrZonesOf(a) {
+  const z = [1, 2, 3, 4, 5].map((i) => int(num(pick(a, `hrTimeInZone_${i}`))));
+  return z.some((v) => v != null) ? z.map((v) => v ?? 0) : null;
+}
+
+/** VO2max（日別。/metrics-service/metrics/maxmet/daily）。ランニングの値（generic）を使う */
+export function mapVo2max(item) {
+  const v = num(pick(item, 'generic.vo2MaxPreciseValue', 'generic.vo2MaxValue', 'vo2MaxPreciseValue', 'vo2MaxValue', 'running.vo2MaxValue'));
+  return { date: localDateOf(pick(item, 'generic.calendarDate', 'calendarDate', 'date')), vo2max: v == null ? null : r1(v) };
 }
 
 /** 睡眠（1日分） */
@@ -172,14 +185,29 @@ export function schemaOf(obj, depth = 2, prefix = '') {
 
 // ---------------- アプリ側: ラン記録・体調判定への反映 ----------------
 
+const RUN_PLAN_TYPES = ['easy', 'recovery', 'long', 'threshold', 'interval', 'race'];
+
 /**
- * Garmin のランをアプリのラン記録の入力形式に変換する。
- * 種類は、その日の計画（ポイント練習など）があればそれを使い、なければ距離から推定する。
+ * ランの種類を推定する。
+ * - 名前に race / レース / 大会 → レース
+ * - その日の計画があり、距離が予定の 60〜160% → 計画の種類（閾値走・インターバルなど）
+ *   （予定と大きく違うランは、計画とは別のランとみなす: 例 予定 8km の閾値走の日の 3km ジョグ）
+ * - 15km 以上 → ロング走、それ以外 → ジョグ
+ * @param {{ distanceKm: number, name?: string }} act
+ * @param {{ type: string, distanceKm: number } | null} planned その日の計画（調整後）
  */
-export function activityToRunInput(act, plannedType = null) {
-  const RUN = ['easy', 'recovery', 'long', 'threshold', 'interval', 'race'];
-  let type = RUN.includes(plannedType) ? plannedType : act.distanceKm >= 15 ? 'long' : 'easy';
-  if (/race/i.test(act.name || '')) type = 'race';
+export function inferRunType(act, planned = null) {
+  if (/race|レース|大会/i.test(act.name || '')) return 'race';
+  if (planned && RUN_PLAN_TYPES.includes(planned.type) && planned.distanceKm > 0) {
+    const ratio = act.distanceKm / planned.distanceKm;
+    if (ratio >= 0.6 && ratio <= 1.6) return planned.type;
+  }
+  return act.distanceKm >= 15 ? 'long' : 'easy';
+}
+
+/** Garmin のランをアプリのラン記録の入力形式に変換する */
+export function activityToRunInput(act, planned = null) {
+  const type = inferRunType(act, planned);
   return {
     date: act.date,
     type,

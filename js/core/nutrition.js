@@ -14,6 +14,7 @@ export function dayTypeFor(session, daysToRace = Infinity) {
   const t = session?.type;
   if (!t || t === 'rest') return 'rest';
   if (t === 'easy' || t === 'recovery' || t === 'other') return 'easy';
+  if (t === 'soccer') return 'quality'; // 試合は糖質をポイント練習並みに
   if (t === 'long') return 'long';
   if (t === 'race') return 'race';
   return 'quality';

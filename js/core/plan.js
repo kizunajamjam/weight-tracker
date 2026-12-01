@@ -107,7 +107,8 @@ export function generatePlan({ startDate, raceDate, racePaceSec, weekdays }) {
  */
 export function mergeRegeneratedPlan(existing, generated, today) {
   const keep = existing.filter((s) => s.date < today || s.status || s.edited || !s.generated);
-  const keptDates = new Set(keep.filter((s) => s.date >= today).map((s) => s.date));
+  // 残す予定の日付に加え、サッカーなどで移動した予定の「元の日付」にも新しい予定を入れない
+  const keptDates = new Set(keep.filter((s) => s.date >= today).flatMap((s) => [s.date, s.moved?.from].filter(Boolean)));
   const fresh = generated.filter((s) => s.date >= today && !keptDates.has(s.date));
   return [...keep, ...fresh].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
@@ -132,6 +133,7 @@ export function sessionStatus(session, runsOnDate, today) {
   if (session.status === 'skipped') return 'skipped';
   if (session.status === 'done') return 'done';
   if (s.type === 'rest') return 'rest';
+  if (s.type === 'soccer') return session.date < today ? 'done' : 'planned';
   const km = runsOnDate.reduce((a, r) => a + (r.distanceKm || 0), 0);
   if (km > 0) return km >= s.distanceKm * 0.8 ? 'done' : 'partial';
   if (session.date < today) return session.optional ? 'rest' : 'missed';
@@ -153,7 +155,7 @@ export function weekPlanSummary(sessions, runs, anyDate, today) {
   const to = addDays(from, 6);
   const ss = sessions.filter((s) => s.date >= from && s.date <= to);
   const rs = runs.filter((r) => r.date >= from && r.date <= to);
-  const core = ss.map(effectiveSession).filter((s) => !s.optional && s.type !== 'rest');
+  const core = ss.map(effectiveSession).filter((s) => !s.optional && s.type !== 'rest' && s.type !== 'soccer');
   const targetKm = round1(core.reduce((a, s) => a + (s.distanceKm || 0), 0));
   const actualKm = round1(rs.reduce((a, r) => a + (r.distanceKm || 0), 0));
   const statuses = ss.map((s) => sessionStatus(s, rs.filter((r) => r.date === s.date), today));

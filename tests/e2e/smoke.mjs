@@ -249,6 +249,44 @@ await page.waitForSelector('#ct-home >> text=昨日 9,876');  // ヘルスケア
 assert.equal(await page.inputValue('[data-form="checkin"] [name="sleepHours"]'), '6.8', 'Garmin の睡眠時間を自動入力');
 await shot('12-home-garmin');
 
+// 9c) サッカーの予定を貼り付けて取り込み → 練習が組み替わる
+await nav('plan');
+await page.click('#ct-plan [data-seg="view"] button[data-v="week"]');
+// 描き直しでクリックが二重に反応しない（1回押して1週だけ進む）
+await page.click('#ct-plan [data-act="next"]');
+await page.click('#ct-plan [data-act="next"]');
+await page.waitForSelector('#ct-plan >> text=12/14〜12/20');
+await page.click('#ct-plan [data-act="this"]');
+await page.waitForSelector('#ct-plan >> text=11/30〜12/6');
+await page.fill('#ct-plan [data-soccer-paste]', '12/13(日) 9時半KO 練習試合 vs チームA　審判：なし 場所:グラウンドA\n1/16(土) 9-13時 練習試合 vs 未定');
+await page.click('#ct-plan [data-act="import-soccer"]');
+await page.waitForSelector('#ct-plan >> text=2件を取り込みました');
+await page.waitForSelector('#ct-plan >> text=12/12 のロング走 → 12/10 に移動');
+await shot('13-soccer');
+assert.equal(await page.evaluate(() => window.__conditionRepo.state.planSessions.filter((s) => s.type === 'soccer').length), 2);
+
+// 9d) 週の振り返り
+await page.click('#ct-plan [data-seg="view"] button[data-v="review"]');
+await page.waitForSelector('#ct-plan >> text=来週に向けて');
+await shot('14-review');
+
+// 9e) 練習ペースの基準（設定）
+await page.click('#ct-plan [data-seg="view"] button[data-v="week"]');
+await page.waitForSelector('#ct-settings >> text=練習ペースの基準');
+
+// 9f) 今日のストレッチ（ホーム）→ 完了
+await nav('home');
+await page.click('#ct-home [data-act="open-stretch"]');
+await page.waitForSelector('.sheet >> text=ラン前の動的ストレッチ');
+await shot('15-stretch');
+await page.locator('.sheet [data-act="toggle-stretch"]').first().click();
+await page.waitForFunction(() => (window.__conditionRepo.state.stretchLog['2026-12-03'] ?? []).length === 1);
+await page.click('.sheet [data-close]');
+await nav('runs');
+await page.click('#ct-runs [data-seg="ttab"] button[data-v="stretch"]');
+await page.waitForSelector('#ct-runs >> text=すべてのメニュー');
+await page.click('#ct-runs [data-seg="ttab"] button[data-v="run"]');
+
 // 10) ダークテーマでも表示できる
 await page.evaluate(() => setTheme('dark'));
 await nav('home');

@@ -5,23 +5,31 @@ import { openStrengthForm, strengthLine } from './careForms.js';
 import { PLAN_TYPES, SKIP_REASONS } from '../core/config.js';
 import { weekPlanSummary, sessionStatus, effectiveSession, STATUS_LABELS, phaseFor, weeksBeforeRace } from '../core/plan.js';
 import { fmtPace } from '../core/running.js';
-import { addDays, weekStart, formatShort, formatMD, dowJa, dayOfWeek, monthStart, daysInMonth, addMonths } from '../core/date.js';
+import { trainingZones, paceRangeFor } from '../core/fitness.js';
+import { describeChanges } from '../core/soccer.js';
+import { renderReview } from './review.js';
+import { addDays, diffDays, weekStart, formatShort, formatMD, dowJa, dayOfWeek, monthStart, daysInMonth, addMonths } from '../core/date.js';
 
-const ui = { view: 'week', anchor: null, month: null };
+const ui = { view: 'week', anchor: null, month: null, tz: null, soccerMsg: null };
+
+/** 他の画面から表示を切り替える（例: ホームの「先週の振り返り」） */
+export function setPlanView(view) { ui.view = view; }
 
 export function renderPlan(root, ctx) {
   const today = ctx.today();
   ui.anchor ??= weekStart(today);
   ui.month ??= monthStart(today);
   const s = ctx.repo.state.settings;
+  ui.tz = trainingZones(ctx.repo.state, today);
   const wb = weeksBeforeRace(ui.view === 'week' ? ui.anchor : today, s.race.date);
   root.innerHTML = `
     <div class="row between mb8">
-      ${segHtml('view', [{ value: 'week', label: '週' }, { value: 'month', label: 'カレンダー' }], ui.view)}
+      ${segHtml('view', [{ value: 'week', label: '週' }, { value: 'month', label: 'カレンダー' }, { value: 'review', label: '振り返り' }], ui.view)}
       <div style="text-align:right">${toneChip('info', phaseFor(ui.view === 'week' ? ui.anchor : today, s.race.date))}
         ${wb > 0 ? `<div class="xsmall muted">大会まで${wb}週</div>` : ''}</div>
     </div>
-    ${ui.view === 'week' ? weekView(ctx, today) : monthView(ctx, today)}
+    ${ui.view === 'week' ? weekView(ctx, today) : ui.view === 'month' ? monthView(ctx, today) : '<div data-review></div>'}
+    ${ui.view === 'review' ? '' : soccerCard(ctx, today)}
     <div class="card">
       <div class="card-title">計画について</div>
       <div class="small">主練習は週4回（ポイント練習1・ジョグ2・ロング走1）＋余裕がある週は任意の短いランを1回。ハードな練習が連日にならないよう配置しています。
@@ -31,7 +39,28 @@ export function renderPlan(root, ctx) {
     </div>`;
 
   root.querySelector('[data-seg="view"]') && bindSeg(root.querySelector('[data-seg="view"]'), (v) => { ui.view = v || 'week'; renderPlan(root, ctx); });
-  root.addEventListener('click', (e) => onClick(e, root, ctx, today));
+  // 同じ要素に描き直すことがあるため、addEventListener ではなく onclick で1つだけにする
+  root.onclick = (e) => onClick(e, root, ctx, today);
+  if (ui.view === 'review') renderReview(root.querySelector('[data-review]'), ctx);
+}
+
+/** サッカーの予定（貼り付けで取り込み・一覧） */
+function soccerCard(ctx, today) {
+  const matches = ctx.repo.state.planSessions.filter((s) => s.type === 'soccer' && s.date >= today);
+  const raceDate = ctx.repo.state.settings.race.date;
+  return `<div class="card">
+    <div class="card-title">⚽ サッカーの予定 <button class="link" data-act="add-soccer">＋ 1件追加</button></div>
+    ${matches.map((m) => `<div class="list-item clickable" data-act="edit" data-id="${m.id}">
+        <div class="main"><div class="title">${esc(formatMD(m.date))} ${esc(m.title)}</div>
+        ${diffDays(m.date, raceDate) >= 0 && diffDays(m.date, raceDate) <= 10 ? `<div class="xsmall" style="color:var(--tone-warn-fg)">大会の${diffDays(m.date, raceDate)}日前です。捻挫・打撲に注意し、出場時間を調整できるなら相談を</div>` : ''}</div>
+        <span class="muted">›</span></div>`).join('') || '<div class="small muted">登録された試合はありません。</div>'}
+    ${ui.soccerMsg ? `<div class="notice tone-ok">${ui.soccerMsg}</div>` : ''}
+    <details class="more mt8" ${matches.length ? '' : 'open'}><summary>チームの予定表から貼り付けて取り込む</summary>
+      <textarea class="mt8" data-soccer-paste rows="4" placeholder="例: 12/13(日) 9時半KO 練習試合 vs ○○　場所:…（1行に1試合）"></textarea>
+      <div class="btn-row"><button class="btn btn-primary btn-sm" data-act="import-soccer">取り込む</button></div>
+      <div class="xsmall muted mt4">試合の日はランを休みにし、前後のポイント練習・ロング走は同じ週の空いている日へ自動で移します。</div>
+    </details>
+  </div>`;
 }
 
 function onClick(e, root, ctx, today) {
@@ -52,6 +81,17 @@ function onClick(e, root, ctx, today) {
     case 'mprev': ui.month = addMonths(ui.month, -1); return renderPlan(root, ctx);
     case 'mnext': ui.month = addMonths(ui.month, 1); return renderPlan(root, ctx);
     case 'day': return openDaySheet(ctx, date, today);
+    case 'import-soccer': {
+      const text = root.querySelector('[data-soccer-paste]')?.value ?? '';
+      const r = ctx.repo.importSoccer(text);
+      if (!r.parsed) { toast('日付（例: 12/13(日)）で始まる行が見つかりませんでした'); return; }
+      const lines = describeChanges(r.changes);
+      ui.soccerMsg = `${r.added}件を取り込みました${r.skipped ? `（${r.skipped}件は登録済み）` : ''}。${lines.length ? `<br>練習の組み替え:<br>・${lines.map(esc).join('<br>・')}` : ''}`;
+      toast(`サッカーの予定を${r.added}件取り込みました`);
+      // 取り込みの保存で画面は描き直し済みなので、メッセージを出すためにもう一度描き直す
+      return ctx.repo.notify();
+    }
+    case 'add-soccer': return openSessionForm(ctx, { date: today, type: 'soccer' });
     case 'regen':
       if (confirm('今日以降の未着手の予定を、現在の設定で作り直しますか？')) { ctx.repo.regeneratePlan(); toast('計画を再生成しました'); }
       return;
@@ -121,14 +161,15 @@ function sessionBlock(s, dayRuns, date, today) {
   const st = sessionStatus(s, dayRuns, today);
   const lbl = STATUS_LABELS[st];
   const tone = { done: 'good', partial: 'warn', skipped: 'muted', missed: 'danger' }[st];
-  const canRecord = date <= today && e.type !== 'rest' && ['planned', 'missed', 'partial'].includes(st);
+  const canRecord = date <= today && e.type !== 'rest' && e.type !== 'soccer' && ['planned', 'missed', 'partial'].includes(st);
   return `<div class="mb8">
     <div class="row wrap"><span class="type-badge" style="background:${t.color}">${esc(t.short)}</span>
       <strong class="${st === 'skipped' ? 'strike' : ''}">${esc(e.title)}</strong>
-      ${e.type !== 'rest' ? `<span class="small">${e.distanceKm}km</span>` : ''}
+      ${e.type !== 'rest' && e.type !== 'soccer' ? `<span class="small">${e.distanceKm}km</span>` : ''}
       ${tone ? toneChip(tone, `${lbl.icon} ${lbl.label}`) : ''}</div>
-    ${e.paceRange ? `<div class="xsmall muted">${fmtPace(e.paceRange[0])}〜${fmtPace(e.paceRange[1])}/km</div>` : ''}
+    ${(() => { const pr = paceRangeFor(e, ui.tz); return pr ? `<div class="xsmall muted">${fmtPace(pr[0])}〜${fmtPace(pr[1])}/km</div>` : ''; })()}
     ${e.detail ? `<div class="xsmall">${esc(e.detail)}</div>` : ''}
+    ${s.moved ? `<div class="xsmall muted">⚽ サッカーのため ${esc(formatMD(s.moved.from))} から${s.moved.eased ? '変更' : '移動'}</div>` : ''}
     ${s.adjustment?.applied ? `<div class="xsmall muted">体調に合わせて調整（元: ${esc(s.title)} ${s.distanceKm}km） <button class="link" data-act="revert" data-id="${s.id}">戻す</button></div>` : ''}
     ${st === 'skipped' ? `<div class="xsmall muted">理由: ${esc(SKIP_REASONS[s.skipReason] ?? '')}${s.skipNote ? ` – ${esc(s.skipNote)}` : ''} <button class="link" data-act="clear" data-id="${s.id}">取消</button></div>` : ''}
     <div class="row mt4">

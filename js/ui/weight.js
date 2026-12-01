@@ -28,7 +28,7 @@ export function renderWeight(root, ctx) {
     </div>
   `;
   root.querySelectorAll('[data-seg]').forEach((seg) => bindSeg(seg, (v) => { ui[seg.dataset.seg] = v; renderWeight(root, ctx); }));
-  root.addEventListener('click', (e) => {
+  root.onclick = (e) => {
     const a = e.target.closest('[data-act]');
     if (!a) return;
     const act = a.dataset.act;
@@ -39,7 +39,7 @@ export function renderWeight(root, ctx) {
         toast('減量計画を更新しました');
       }
     }
-  });
+  };
   drawChart(ctx, w, today);
 }
 

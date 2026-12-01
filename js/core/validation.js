@@ -75,14 +75,14 @@ export function validatePlanSession(input) {
   const v = {
     date: input.date,
     type: input.type,
-    distanceKm: input.type === 'rest' ? 0 : num(input.distanceKm),
+    distanceKm: input.type === 'rest' || input.type === 'soccer' ? 0 : num(input.distanceKm),
     title: (input.title ?? '').toString().trim(),
     detail: (input.detail ?? '').toString().trim(),
     optional: !!input.optional,
   };
   if (!isValidDateStr(v.date)) errors.date = '日付が正しくありません';
   if (!PLAN_TYPES[v.type]) errors.type = '種類を選択してください';
-  if (v.type !== 'rest') {
+  if (v.type !== 'rest' && v.type !== 'soccer') {
     if (v.distanceKm == null) errors.distanceKm = '距離を入力してください';
     else if (!isNum(v.distanceKm) || v.distanceKm <= 0 || v.distanceKm > 60) errors.distanceKm = '0〜60km の範囲で入力してください';
   }

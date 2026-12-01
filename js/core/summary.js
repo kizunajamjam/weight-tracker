@@ -7,6 +7,8 @@ import { dailyTargets } from './nutrition.js';
 import { mealsOn, sumNutrients, evaluateIntake, intakeAdvice } from './meals.js';
 import { strengthWeekSummary, strengthAdvice } from './strength.js';
 import { stepsSummary } from './health.js';
+import { trainingZones } from './fitness.js';
+import { recentTooHard } from './intensity.js';
 
 const round1 = (v) => Math.round(v * 10) / 10;
 
@@ -60,6 +62,8 @@ export function buildDashboard(state, today) {
     recovery: state.recovery[today] ?? null,
     garminToday: state.garmin?.data?.daily?.[today] ?? null,
     steps: stepsSummary(state, today),
+    tz: trainingZones(state, today),
+    tooHard: recentTooHard(state.runs, { garminActivities: state.garmin?.data?.activities ?? [], tz: trainingZones(state, today), today }),
   };
 }
 

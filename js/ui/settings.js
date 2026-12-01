@@ -3,7 +3,8 @@ import { esc, showErrors, toast, fmtKg } from './dom.js';
 import { validateSettings } from '../core/validation.js';
 import { parseDuration, fmtDuration, fmtPace } from '../core/running.js';
 import { evaluatePlan, RATE_LEVELS } from '../core/weight.js';
-import { formatYMD } from '../core/date.js';
+import { formatYMD, formatShort } from '../core/date.js';
+import { trainingZones } from '../core/fitness.js';
 import { ValidationError } from '../data/repo.js';
 
 export function renderSettings(root, ctx) {
@@ -23,6 +24,8 @@ export function renderSettings(root, ctx) {
       <div class="xsmall muted mb8">身長 ${esc(s.body.heightCm)}cm · 目標体重 ${fmtKg(s.body.targetWeight)}kg（「入力」タブの目標設定で変更できます）</div>
       <button class="btn btn-primary btn-block" type="submit">保存</button>
     </form>
+
+    ${paceCard(ctx)}
 
     <div class="card" data-form="plan">
       <div class="card-title">減量計画（マイルストーン）</div>
@@ -48,6 +51,27 @@ export function renderSettings(root, ctx) {
 }
 
 const GARMIN_GUIDE = 'https://github.com/kizunajamjam/weight-tracker/blob/master/docs/GARMIN_SETUP.md';
+
+function paceCard(ctx) {
+  const tz = trainingZones(ctx.repo.state, ctx.today());
+  const t = ctx.repo.state.settings.training;
+  const f = tz.fitness;
+  const row = (label, z) => (z ? `<tr><td>${label}</td><td>${fmtPace(z[0])}〜${fmtPace(z[1])}/km</td></tr>` : '');
+  return `<div class="card" data-form="pace">
+    <div class="card-title">練習ペースの基準</div>
+    ${f ? `<div class="small">今の実力（推定）: ハーフ <strong>${fmtDuration(f.halfTimeSec)}</strong>（${fmtPace(f.racePaceSec)}/km・VDOT ${f.vdot}）</div>
+      <div class="xsmall muted">${[f.garminVo2 != null ? `Garmin の VO2max ${f.garminVo2}` : '', f.hrVo2 != null ? `心拍とペースから ${f.hrVo2}（${f.hrRuns}回分）` : ''].filter(Boolean).join(' · ')}${f.hrMax ? ` · 最大心拍 ${f.hrMax}` : ''} · ${esc(formatShort(tz.asOf))} までのデータ</div>`
+      : '<div class="small muted">まだ推定できません。Garmin の VO2max か、心拍つきのラン（20分以上）が3回以上あると推定します。それまでは目標タイムからペースを計算します。</div>'}
+    <table class="tbl mt8"><tbody>
+      ${row('ジョグ', tz.zones.easy)}${row('ロング走', tz.zones.long)}${row('閾値走', tz.zones.threshold)}${row('インターバル', tz.zones.interval)}${row('大会ペース', tz.zones.race)}
+    </tbody></table>
+    <label class="row small mt8"><input type="checkbox" name="adaptivePace" ${t.adaptivePace !== false ? 'checked' : ''}> 練習ペースを今の実力に合わせる（おすすめ）</label>
+    <div class="xsmall muted">オフにすると、目標タイム（${fmtDuration(ctx.repo.state.settings.race.targetTimeSec)}）から計算したペースになります。大会ペース走は常に目標ペースです。</div>
+    <div class="field mt8"><label>最大心拍（任意。分かる場合のみ）</label>
+      <div class="row"><input type="number" name="maxHr" inputmode="numeric" min="120" max="230" value="${esc(t.maxHr ?? '')}" placeholder="${f?.hrMax ?? '例: 190'}" style="max-width:140px"><button class="btn btn-ghost btn-sm" data-act="save-pace">保存</button></div>
+      <div class="err" data-err="maxHr"></div></div>
+  </div>`;
+}
 
 const HEALTH_GUIDE = 'https://github.com/kizunajamjam/weight-tracker/blob/master/docs/HEALTH_STEPS_SETUP.md';
 
@@ -125,6 +149,20 @@ function bind(root, ctx) {
       }
     }
   });
+
+  const paceBox = root.querySelector('[data-form="pace"]');
+  const savePace = () => {
+    const raw = paceBox.querySelector('[name="maxHr"]').value.trim();
+    const maxHr = raw === '' ? null : Number(raw);
+    if (maxHr != null && !(Number.isInteger(maxHr) && maxHr >= 120 && maxHr <= 230)) {
+      paceBox.querySelector('[data-err="maxHr"]').textContent = '120〜230 の整数で入力してください';
+      return;
+    }
+    ctx.repo.updateSettings({ training: { adaptivePace: paceBox.querySelector('[name="adaptivePace"]').checked, maxHr } });
+    toast('保存しました');
+  };
+  paceBox.querySelector('[name="adaptivePace"]').addEventListener('change', savePace);
+  paceBox.querySelector('[data-act="save-pace"]').addEventListener('click', savePace);
 
   root.querySelector('[data-act="copy-uid"]')?.addEventListener('click', async () => {
     const v = root.querySelector('[data-uid]').value;

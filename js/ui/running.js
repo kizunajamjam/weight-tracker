@@ -8,6 +8,7 @@ import {
   fmtPace, fmtDuration, DISTANCE_BUCKETS, runsBetween,
 } from '../core/running.js';
 import { weekPlanSummary } from '../core/plan.js';
+import { intensityBalance } from '../core/intensity.js';
 import { formatShort, addDays, monthKey } from '../core/date.js';
 
 const ui = { paceFilter: 'all', listLimit: 20 };
@@ -41,6 +42,7 @@ export function renderRunning(root, ctx) {
       <div class="mb8 hscroll">${segHtml('pace', filters, ui.paceFilter)}</div>
       <div class="chart sm"><canvas id="run-pace"></canvas></div>
       <div class="xsmall muted mt4">下にいくほど速い · 点線は目標ペース ${fmtPace(goal / settings.race.distanceKm)}/km</div></div>
+    ${balanceHtml(intensityBalance(past, ctx.repo.state.garmin?.data?.activities ?? [], today))}
     <div class="card"><div class="card-title">練習内容の割合（直近4週・距離）</div>${breakdownHtml(runsBetween(past, addDays(today, -27), today))}</div>
     <div class="card"><div class="card-title">ベスト記録（平均ペース）</div>
       <table class="tbl"><tbody>
@@ -59,7 +61,7 @@ export function renderRunning(root, ctx) {
   `;
 
   root.querySelectorAll('[data-seg]').forEach((seg) => bindSeg(seg, (v) => { ui.paceFilter = v || 'all'; drawPace(ctx, today); }));
-  root.addEventListener('click', (e) => {
+  root.onclick = (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'add') return openRunForm(ctx, {});
     if (act === 'more') { ui.listLimit += 30; return renderRunning(root, ctx); }
@@ -68,8 +70,18 @@ export function renderRunning(root, ctx) {
       const run = ctx.repo.state.runs.find((r) => r.id === runEl.dataset.run);
       if (run) openRunForm(ctx, { run });
     }
-  });
+  };
   if (past.length) draw(ctx, today, past);
+}
+
+/** 心拍ゾーンの割合（Garmin のデータがあるランのみ） */
+function balanceHtml(b) {
+  if (!b) return '';
+  const seg = (pct, color, label) => (pct > 0 ? `<div style="width:${pct}%;background:${color}" title="${label}"></div>` : '');
+  return `<div class="card"><div class="card-title">強度のバランス（直近2週・心拍）</div>
+    <div style="display:flex;height:14px;border-radius:7px;overflow:hidden">${seg(b.easy, '#22c55e', 'Z1〜2')}${seg(b.mid, '#f59e0b', 'Z3')}${seg(b.hard, '#ef4444', 'Z4〜5')}</div>
+    <div class="row wrap mt8 xsmall"><span>🟩 楽（Z1〜2）${b.easy}%</span><span>🟧 中（Z3）${b.mid}%</span><span>🟥 きつい（Z4〜5）${b.hard}%</span><span class="muted">${b.runs}回分</span></div>
+    <div class="notice tone-${b.advice.tone}">${esc(b.advice.text)}</div></div>`;
 }
 
 function breakdownHtml(runs) {

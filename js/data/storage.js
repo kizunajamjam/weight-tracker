@@ -37,6 +37,7 @@ export function createEmptyState(today) {
     meals: [],          // [{ id, date, slot, name, amount, kcal, protein, fat, carbs, salt, presetId, createdAt, updatedAt }]
     mealPresets: defaultPresets(), // [{ id, name, amount, kcal, protein, fat, carbs, salt, uses, builtin }]
     strength: [],       // [{ id, date, items: [{ exerciseId, name, category, unit, sets, reps }], note, createdAt, updatedAt }]
+    stretchLog: {},     // { 'YYYY-MM-DD': ['preRun', 'postRun'] } 完了したストレッチ
     recovery: {},       // { 'YYYY-MM-DD': { sleepHours, sleepQuality, fatigue, soreness, painLevel, painLocation, condition, note, updatedAt } }
     meta: { createdAt: today, updatedAt: '', planGeneratedAt: null },
   };
@@ -112,6 +113,7 @@ export function migrate(current, today, weights = {}) {
   state.settings = deepMergeDefaults(state.settings, DEFAULT_SETTINGS);
   for (const k of ['runs', 'planSessions', 'meals', 'mealPresets', 'strength']) if (!Array.isArray(state[k])) state[k] = [];
   if (!state.recovery || typeof state.recovery !== 'object') state.recovery = {};
+  if (!state.stretchLog || typeof state.stretchLog !== 'object' || Array.isArray(state.stretchLog)) state.stretchLog = {};
   state.meta = { createdAt: today, updatedAt: '', planGeneratedAt: null, ...(state.meta || {}) };
   state.weights = weights;
   if (!state.settings.weightPlan.milestones?.length) {

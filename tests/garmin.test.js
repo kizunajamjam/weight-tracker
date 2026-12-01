@@ -79,11 +79,14 @@ test('schemaOf は項目名と型だけ（値を含まない）', () => {
   assert.equal(pick({ a: { b: 0 } }, 'a.b'), 0);
 });
 
-test('ラン記録への変換: 計画の種類を優先、なければ距離で推定', () => {
-  const a = mapActivity(ACT);
-  assert.equal(activityToRunInput(a, 'threshold').type, 'threshold');
-  assert.equal(activityToRunInput(a, 'rest').type, 'easy');
+test('ラン記録への変換: 予定に近い距離なら計画の種類、違えば距離で推定', () => {
+  const a = mapActivity(ACT); // 8.01km
+  assert.equal(activityToRunInput(a, { type: 'threshold', distanceKm: 8 }).type, 'threshold');
+  assert.equal(activityToRunInput({ ...a, distanceKm: 2.93 }, { type: 'threshold', distanceKm: 8 }).type, 'easy', '予定 8km の日の 3km は閾値走ではない');
+  assert.equal(activityToRunInput({ ...a, distanceKm: 18 }, { type: 'threshold', distanceKm: 8 }).type, 'long');
+  assert.equal(activityToRunInput(a, { type: 'rest', distanceKm: 0 }).type, 'easy');
   assert.equal(activityToRunInput({ ...a, distanceKm: 18 }).type, 'long');
+  assert.equal(activityToRunInput({ ...a, name: '〇〇ハーフ大会' }).type, 'race');
   assert.equal(activityToRunInput(a).externalId, 'garmin:111');
   assert.equal(activityToRunInput({ ...a, maxHr: 100 }).maxHr, null, '平均より低い最大心拍は捨てる');
 });
@@ -145,4 +148,19 @@ test('Garmin のデータは保存・同期用の JSON に含めない／キャ�
   repo2.receiveGarmin(null, '2026-12-02T00:00:00Z', 'auth');
   assert.equal(repo2.garmin.error, 'auth');
   assert.equal(repo2.garmin.data.daily['2026-12-01'].sleepHours, 7.2, 'エラー時も前回のデータは残す');
+});
+
+test('種類の推定ルール変更前に取り込んだランを1回だけ推定し直す（編集済みは変えない）', () => {
+  const repo = new Repo(new MemStorage(), () => '2026-12-01');
+  const now = '2026-12-01T00:00:00.000Z';
+  repo.state.runs.push(
+    { id: 'a', date: '2026-12-01', type: 'threshold', distanceKm: 2.93, durationSec: 1029, source: 'garmin', externalId: 'garmin:1', createdAt: now, updatedAt: now },
+    { id: 'b', date: '2026-12-01', type: 'threshold', distanceKm: 2.5, durationSec: 900, source: 'garmin', externalId: 'garmin:2', createdAt: now, updatedAt: '2026-12-01T01:00:00.000Z' },
+  );
+  repo.receiveGarmin(garminJson([]), 's1', null);
+  assert.equal(repo.state.runs.find((r) => r.id === 'a').type, 'easy');
+  assert.equal(repo.state.runs.find((r) => r.id === 'b').type, 'threshold', 'ユーザーが編集したものはそのまま');
+  repo.state.runs.find((r) => r.id === 'a').type = 'interval';
+  repo.receiveGarmin(garminJson([]), 's2', null);
+  assert.equal(repo.state.runs.find((r) => r.id === 'a').type, 'interval', '2回目以降は推定し直さない');
 });

@@ -10,8 +10,9 @@ import { loadState, saveState, serialize, parseState, weightsFromRecords } from 
 import { validateWeight, validateRun, validatePlanSession, validateSkip, validateMilestones, validateMeal, validatePreset, validateRecovery, validateStrength } from '../core/validation.js';
 import { scaleNutrients, amountLabel } from '../core/meals.js';
 import { generatePlan, mergeRegeneratedPlan } from '../core/plan.js';
+import { parseSoccerSchedule, arrangeAroundSoccer } from '../core/soccer.js';
 import { weekStart } from '../core/date.js';
-import { isRunType, activityToRunInput } from '../core/garmin.js';
+import { isRunType, activityToRunInput, inferRunType } from '../core/garmin.js';
 
 const GARMIN_CACHE_KEY = 'wt-garmin';
 const HEALTH_CACHE_KEY = 'wt-health';
@@ -164,8 +165,10 @@ export class Repo {
     this.garmin = { data: data ?? this.garmin.data, syncedAt: syncedAt || this.garmin.syncedAt, error: error ?? null };
     this.attachExternal();
     try { this.storage.setItem(GARMIN_CACHE_KEY, JSON.stringify(this.garmin)); } catch { /* 容量不足でも続行 */ }
-    const added = this.importGarminRuns();
-    if (added) this.persist(); else this.notify();
+    const before = this.state.runs.filter((r) => r.externalId?.startsWith('garmin:')).length;
+    const changed = this.importGarminRuns();
+    const added = this.state.runs.filter((r) => r.externalId?.startsWith('garmin:')).length - before;
+    if (changed) this.persist(); else this.notify();
     return added;
   }
 
@@ -190,20 +193,41 @@ export class Repo {
         added++;
         continue;
       }
-      const planned = this.state.planSessions.find((p) => p.date === a.date && !p.optional) ?? this.state.planSessions.find((p) => p.date === a.date);
-      const plannedType = planned ? (planned.adjustment?.applied ? planned.adjustment.to.type : planned.type) : null;
-      const res = validateRun(activityToRunInput(a, plannedType), { today });
+      const res = validateRun(activityToRunInput(a, this.plannedOn(a.date)), { today });
       if (!res.ok) continue; // 異常な値（GPS の誤差など）は取り込まない
       const now = new Date().toISOString();
       this.state.runs.push({ id: newId(), ...res.value, garmin: this.garminExtras(a), createdAt: now, updatedAt: now });
       added++;
     }
     if (added) this.sortRuns();
-    return added;
+    return added + this.retypeGarminRunsOnce();
+  }
+
+  /** その日の計画（調整後の種類・距離）。任意の練習より主練習を優先 */
+  plannedOn(date) {
+    const p = this.state.planSessions.find((x) => x.date === date && !x.optional) ?? this.state.planSessions.find((x) => x.date === date);
+    if (!p) return null;
+    return p.adjustment?.applied ? { type: p.adjustment.to.type, distanceKm: p.adjustment.to.distanceKm } : { type: p.type, distanceKm: p.distanceKm };
+  }
+
+  /**
+   * 種類の推定ルールを改善する前に取り込んだ Garmin のランを、1回だけ推定し直す。
+   * ユーザーが編集したラン（updatedAt が作成時と違う）は変更しない。
+   */
+  retypeGarminRunsOnce() {
+    if (this.state.meta.garminRetyped >= 1) return 0;
+    this.state.meta.garminRetyped = 1;
+    let changed = 0;
+    for (const r of this.state.runs) {
+      if (r.source !== 'garmin' || r.updatedAt !== r.createdAt) continue;
+      const t = inferRunType({ distanceKm: r.distanceKm, name: r.garmin?.name }, this.plannedOn(r.date));
+      if (t !== r.type) { r.type = t; changed++; }
+    }
+    return changed || 1; // フラグを保存するため、変更がなくても保存させる
   }
 
   garminExtras(a) {
-    const x = { name: a.name || '', cadence: a.cadence, elevGain: a.elevGain, calories: a.calories, aerobicTE: a.aerobicTE, anaerobicTE: a.anaerobicTE, trainingLoad: a.trainingLoad };
+    const x = { name: a.name || '', cadence: a.cadence, elevGain: a.elevGain, calories: a.calories, aerobicTE: a.aerobicTE, anaerobicTE: a.anaerobicTE, trainingLoad: a.trainingLoad, hrZones: a.hrZones };
     return Object.fromEntries(Object.entries(x).filter(([, v]) => v != null && v !== ''));
   }
 
@@ -265,9 +289,35 @@ export class Repo {
   regeneratePlan() {
     const today = this.today();
     const generated = this.buildPlan(weekStart(today));
-    this.state.planSessions = mergeRegeneratedPlan(this.state.planSessions, generated, today);
+    this.state.planSessions = arrangeAroundSoccer(mergeRegeneratedPlan(this.state.planSessions, generated, today), today).sessions;
     this.state.meta.planGeneratedAt = today;
     this.persist();
+  }
+
+  // ---------- サッカーの予定 ----------
+  /**
+   * チームの予定表から貼り付けた文字を取り込み、試合に合わせて練習を組み替える。
+   * @returns {{ added: number, skipped: number, changes: Array }}
+   */
+  importSoccer(text) {
+    const events = parseSoccerSchedule(text, this.today());
+    let added = 0;
+    for (const e of events) {
+      if (this.state.planSessions.some((s) => s.type === 'soccer' && s.date === e.date)) continue;
+      this.state.planSessions.push({ id: newId(), date: e.date, type: 'soccer', distanceKm: 0, title: e.title, detail: e.detail, optional: false, paceRange: null, generated: false, edited: true, status: null, skipReason: null, skipNote: '', adjustment: null });
+      added++;
+    }
+    const { sessions, changes } = arrangeAroundSoccer(this.state.planSessions, this.today());
+    this.state.planSessions = sessions;
+    if (added || changes.length) this.persist();
+    return { added, skipped: events.length - added, parsed: events.length, changes };
+  }
+
+  /** 試合に合わせて組み替え（サッカーの予定を手で追加・編集したとき） */
+  rearrangeForSoccer() {
+    const { sessions, changes } = arrangeAroundSoccer(this.state.planSessions, this.today());
+    this.state.planSessions = sessions;
+    return changes;
   }
 
   findSession(id) {
@@ -285,6 +335,7 @@ export class Repo {
       this.state.planSessions.push({ id: newId(), ...res.value, paceRange: null, generated: false, edited: true, status: null, skipReason: null, skipNote: '', adjustment: null });
     }
     this.state.planSessions.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    if (res.value.type === 'soccer') this.lastSoccerChanges = this.rearrangeForSoccer();
     this.persist();
   }
 
@@ -417,6 +468,17 @@ export class Repo {
     this.persist();
   }
 
+  // ---------- ストレッチ ----------
+  /** その日のストレッチの完了を切り替える */
+  toggleStretch(date, routineId) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > this.today()) throw new Error('日付が正しくありません');
+    const cur = new Set(this.state.stretchLog[date] ?? []);
+    if (cur.has(routineId)) cur.delete(routineId); else cur.add(routineId);
+    if (cur.size) this.state.stretchLog[date] = [...cur]; else delete this.state.stretchLog[date];
+    this.persist();
+    return cur.has(routineId);
+  }
+
   // ---------- 筋トレ ----------
   addStrength(input) {
     const res = validateStrength(input, { today: this.today() });
@@ -451,6 +513,7 @@ export class Repo {
     const raceChanged = !!patch.race && (patch.race.date !== s.race.date || patch.race.targetTimeSec !== s.race.targetTimeSec);
     if (patch.race) Object.assign(s.race, patch.race);
     if (patch.nutrition) Object.assign(s.nutrition, patch.nutrition);
+    if (patch.training) Object.assign(s.training, patch.training);
     this.persist();
     return { raceChanged };
   }
