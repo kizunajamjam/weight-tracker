@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   mapActivity, mapSleep, mapHrv, mapDailyHeartRate, mapDailySummary, mergeDaily, mergeGarminData,
-  asList, schemaOf, activityToRunInput, garminSignals, isRunType, pick,
+  asList, schemaOf, activityToRunInput, garminSignals, isRunType, pick, inferRunType,
 } from '../js/core/garmin.js';
 import { Repo } from '../js/data/repo.js';
 
@@ -173,4 +173,12 @@ test('今週の上限を決めたあとに先週のランが届いたら、上�
   const lastWeek = ['2026-12-01', '2026-12-03', '2026-12-05', '2026-12-06'].map((d, i) => ({ ...a, id: `lw${i}`, date: d, startTimeLocal: `${d} 06:00:00`, distanceKm: 8, durationSec: 8 * 330 }));
   repo.receiveGarmin(garminJson(lastWeek), 'z', null);
   assert.ok(repo.state.meta.volumeCap.cap > capBefore, `${capBefore} → ${repo.state.meta.volumeCap.cap}`);
+});
+
+test('タイムトライアルの日: 5km 前後のアクティビティだけレース、アップ・ダウンはジョグ', () => {
+  const tt = { type: 'race', distanceKm: 9, tt: true };
+  assert.equal(inferRunType({ distanceKm: 5.02 }, tt), 'race');
+  assert.equal(inferRunType({ distanceKm: 2.0 }, tt), 'easy');
+  assert.equal(inferRunType({ distanceKm: 9.1 }, tt), 'easy', '1本で記録した場合は全力区間がわからない');
+  assert.equal(inferRunType({ distanceKm: 10, eventType: 'race' }, tt), 'race', 'Garmin でレースにしたものはレース');
 });

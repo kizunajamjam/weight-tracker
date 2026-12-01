@@ -199,6 +199,9 @@ const RUN_PLAN_TYPES = ['easy', 'recovery', 'long', 'threshold', 'interval', 'ra
  */
 export function inferRunType(act, planned = null) {
   if (act.eventType === 'race' || /race|レース|大会/i.test(act.name || '')) return 'race';
+  // タイムトライアルの日: 5km 前後のアクティビティだけを全力の記録（レース）にする。
+  // アップ・ダウン込みの1本（9km など）は全力の区間がわからないのでジョグ扱い（タイムは手で直せる）
+  if (planned?.tt) return act.distanceKm >= 4.5 && act.distanceKm <= 5.8 ? 'race' : 'easy';
   if (planned && RUN_PLAN_TYPES.includes(planned.type) && planned.distanceKm > 0) {
     const ratio = act.distanceKm / planned.distanceKm;
     if (ratio >= 0.6 && ratio <= 1.6) return planned.type;

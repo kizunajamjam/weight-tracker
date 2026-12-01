@@ -272,7 +272,7 @@ export class Repo {
   plannedOn(date) {
     const p = this.state.planSessions.find((x) => x.date === date && !x.optional) ?? this.state.planSessions.find((x) => x.date === date);
     if (!p) return null;
-    return p.adjustment?.applied ? { type: p.adjustment.to.type, distanceKm: p.adjustment.to.distanceKm } : { type: p.type, distanceKm: p.distanceKm };
+    return p.adjustment?.applied ? { type: p.adjustment.to.type, distanceKm: p.adjustment.to.distanceKm } : { type: p.type, distanceKm: p.distanceKm, tt: !!p.tt };
   }
 
   /**
