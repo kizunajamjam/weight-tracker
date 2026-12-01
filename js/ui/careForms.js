@@ -155,17 +155,13 @@ export function checkinFormHtml(ctx, date) {
     ${gLine ? `<div class="xsmall muted mb8">${esc(gLine)}（Garminから）</div>` : ''}
     <div class="inline-fields">
       <div class="field"><label>体重 (kg)</label><input type="number" name="weight" inputmode="decimal" step="0.1" value="${esc(w)}" placeholder="${prevWeight != null ? fmtKg(prevWeight) : '70.0'}"><div class="err" data-err="weight"></div></div>
-      <div class="field"><label>睡眠時間 (h)</label><input type="number" name="sleepHours" inputmode="decimal" step="0.5" min="0" max="16" value="${esc(r.sleepHours ?? g?.sleepHours ?? '')}" placeholder="${esc(prevSleep ?? '7')}"><div class="err" data-err="sleepHours"></div></div>
     </div>
-    <div class="field"><span class="lbl">睡眠の質</span>${segHtml('sleepQuality', scale5('悪い', '良い'), r.sleepQuality, { compact: true, toggle: true })}</div>
     <div class="field"><span class="lbl">起床時の疲労感</span>${segHtml('fatigue', scale5('元気', '疲労困憊'), r.fatigue, { compact: true, toggle: true })}</div>
-    <div class="field"><span class="lbl">筋肉痛</span>${segHtml('soreness', SORENESS, r.soreness, { compact: true, toggle: true })}</div>
     <div class="field"><span class="lbl">足・膝・股関節などの痛み</span>${segHtml('painLevel', PAIN_LEVELS, r.painLevel, { compact: true, toggle: true })}
       <select name="painLocation" class="mt8" ${(r.painLevel ?? 0) > 0 ? '' : 'hidden'}>
         <option value="">部位を選択</option>
         ${Object.entries(PAIN_LOCATIONS).map(([k, l]) => `<option value="${k}" ${r.painLocation === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}
       </select></div>
-    <div class="field"><span class="lbl">全体的な体調</span>${segHtml('condition', scale5('悪い', '最高'), r.condition, { compact: true, toggle: true })}</div>
     <div class="err small" data-err="form"></div>
     <button type="submit" class="btn btn-primary btn-block">記録する</button>
   </form>`;
@@ -179,12 +175,12 @@ export function bindCheckinForm(root, ctx, date, onDone) {
   f.addEventListener('submit', (e) => {
     e.preventDefault();
     const input = {
-      sleepHours: f.sleepHours.value, sleepQuality: segVal(f, 'sleepQuality'), fatigue: segVal(f, 'fatigue'),
-      soreness: segVal(f, 'soreness'), painLevel: segVal(f, 'painLevel'), painLocation: f.painLocation.value, condition: segVal(f, 'condition'),
+      // 入力は疲労感と痛みだけ（睡眠は Garmin から自動）
+      fatigue: segVal(f, 'fatigue'), painLevel: segVal(f, 'painLevel'), painLocation: f.painLocation.value,
     };
     const hasCondition = Object.entries(input).some(([k, v]) => k !== 'painLocation' && v !== '');
     const ok = handle(() => {
-      if (!hasCondition && !f.weight.value) throw new ValidationError({ form: '体重か体調を1つ以上入力してください' });
+      if (!hasCondition && !f.weight.value) throw new ValidationError({ form: '体重か、疲労感・痛みを入力してください' });
       // 体調の入力を先に検証し、片方だけ保存される状態を防ぐ
       if (hasCondition) {
         const res = validateRecovery({ ...input, date }, { today: ctx.today() });

@@ -65,6 +65,11 @@ await page.evaluate((recs) => {
 }, RECORDS);
 await page.reload();
 await page.waitForSelector('#ct-home >> text=今日のトレーニング');
+// 週の最初にアプリを開いたので、先週のレポートが自動で出る（1回だけ）
+await page.waitForSelector('.sheet >> text=先週のレポート');
+await shot('00-weekly-report');
+await page.click('.sheet button[data-close]:has-text("OK")');
+await page.waitForSelector('.sheet', { state: 'detached' });
 assert.ok(await page.isVisible('#page-home'), '起動時はホーム');
 await page.waitForSelector('#ct-home .card.hero >> text=閾値走');
 assert.equal(await ls('weight_records'), JSON.stringify(RECORDS), '起動しただけでは既存の体重記録を変更しない');
@@ -79,16 +84,13 @@ await page.fill('[data-form="quick-weight"] [name="weight"]', '69.7');
 await page.click('[data-form="quick-weight"] button[type="submit"]');
 await page.waitForSelector('#ct-home >> text=今朝 69.7kg');
 await page.click('#ct-home [data-act="edit-checkin"]');
-await page.fill('[data-form="checkin"] [name="sleepHours"]', '7.5');
-await page.click('[data-form="checkin"] [data-seg="sleepQuality"] button[data-v="4"]');
 await page.click('[data-form="checkin"] [data-seg="fatigue"] button[data-v="2"]');
-await page.click('[data-form="checkin"] [data-seg="soreness"] button[data-v="1"]');
 await page.click('[data-form="checkin"] [data-seg="painLevel"] button[data-v="0"]');
-await page.click('[data-form="checkin"] [data-seg="condition"] button[data-v="4"]');
 await shot('01b-checkin');
 await page.click('[data-form="checkin"] button[type="submit"]');
 await page.waitForSelector('.sheet', { state: 'detached' });
-await page.waitForSelector('#ct-home >> text=睡眠 7.5h（質4）');
+await page.waitForSelector('#ct-home >> text=疲労 2/5');
+assert.equal(await page.locator('[data-seg="sleepQuality"]').count(), 0, '体調の記録は疲労感と痛みだけ');
 await page.waitForFunction(() => JSON.parse(localStorage.getItem('weight_records')).some((r) => r.date === '2026-12-01' && r.weight === 69.7));
 assert.equal((await cond()).recovery['2026-12-01'].fatigue, 2);
 await nav('graph');
@@ -161,8 +163,8 @@ await page.click('#ct-weight summary'); // くわしく（グラフ・計画・�
 await page.waitForSelector('#ct-weight-chart');
 await page.waitForSelector('#ct-weight >> text=この計画に切り替える'); // 希望計画（1か月 -4.5kg）への警告と安全な計画
 await shot('03-graph');
-await page.click('text=ストーリーズ用に表示');
-await page.click('.story-close-btn');
+assert.equal(await page.isVisible('text=ストーリーズ用に表示'), false, '使わない表示（ストーリーズ・達成率）は隠す');
+assert.equal(await page.isVisible('#achievement-card'), false);
 
 // 6) ラン・計画（週 / カレンダー / 中止理由 / 設定）
 await nav('runs');
@@ -190,10 +192,11 @@ await page.click('[data-form="checkin"] [data-seg="painLevel"] button[data-v="2"
 await page.selectOption('[data-form="checkin"] [name="painLocation"]', 'knee');
 await page.click('[data-form="checkin"] button[type="submit"]');
 await page.waitForSelector('#ct-home >> text=休養推奨');
-await page.waitForSelector('#ct-home .sum-row >> text=膝');
+await page.waitForSelector('#ct-home .card.hero >> text=膝');  // 練習カードに一番重い理由
 await shot('10-home-pain');
-// 体調の行をタップ → 回復タブに理由がすべて出る
-await page.click('#ct-home .sum-row[data-goto-row="recovery"] >> nth=0');
+// 回復タブには理由がすべて出る
+await nav('runs');
+await page.click('#ct-runs [data-seg="ttab"] button[data-v="recovery"]');
 await page.waitForSelector('#ct-runs >> text=膝に痛み');
 
 // 7) Googleログイン → 体重（既存）とラン・計画（新規）が同じドキュメントに保存される
@@ -260,9 +263,6 @@ await page.goto(url('2026-12-03'));
 await page.waitForSelector('#ct-home >> text=⌚ 睡眠 6.8h（スコア78）');
 await page.waitForSelector('#ct-home >> text=昨日 9,876');  // ヘルスケアの歩数（Garmin より優先）
 await shot('12-home-garmin');
-await page.click('#ct-home [data-act="edit-checkin"]');
-assert.equal(await page.inputValue('[data-form="checkin"] [name="sleepHours"]'), '6.8', 'Garmin の睡眠時間を自動入力');
-await page.click('.sheet [data-close]');
 
 // 9c) サッカーの予定を貼り付けて取り込み → 練習が組み替わる
 await nav('plan');
@@ -280,14 +280,13 @@ await page.waitForSelector('#ct-plan >> text=12/12 のロング走 → 12/10 に
 await shot('13-soccer');
 assert.equal(await page.evaluate(() => window.__conditionRepo.state.planSessions.filter((s) => s.type === 'soccer').length), 2);
 
-// 9d) 週の振り返り
-await page.click('#ct-plan [data-seg="view"] button[data-v="review"]');
-await page.waitForSelector('#ct-plan >> text=来週に向けて');
-await shot('14-review');
+// 9d) 先週のレポートは⚙からも見られる
+await nav('settings');
+await page.click('#ct-settings [data-act="open-report"]');
+await page.waitForSelector('.sheet >> text=今週の予定');
+await page.click('.sheet button[data-close]:has-text("OK")');
 
 // 9e) 練習ペースの基準（設定）
-await page.click('#ct-plan [data-seg="view"] button[data-v="week"]');
-await nav('settings');
 await page.waitForSelector('#ct-settings >> text=練習ペースの基準');
 
 // 9f) 今日のストレッチ（ホーム）→ 完了

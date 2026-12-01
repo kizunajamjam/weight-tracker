@@ -7,7 +7,6 @@ import { weekPlanSummary, sessionStatus, effectiveSession, STATUS_LABELS, phaseF
 import { fmtPace } from '../core/running.js';
 import { trainingZones, paceRangeFor } from '../core/fitness.js';
 import { describeChanges } from '../core/soccer.js';
-import { renderReview } from './review.js';
 import { addDays, diffDays, weekStart, formatShort, formatMD, dowJa, dayOfWeek, monthStart, daysInMonth, addMonths } from '../core/date.js';
 
 const ui = { view: 'week', anchor: null, month: null, tz: null, soccerMsg: null };
@@ -24,12 +23,12 @@ export function renderPlan(root, ctx) {
   const wb = weeksBeforeRace(ui.view === 'week' ? ui.anchor : today, s.race.date);
   root.innerHTML = `
     <div class="row between mb8">
-      ${segHtml('view', [{ value: 'week', label: '週' }, { value: 'month', label: 'カレンダー' }, { value: 'review', label: '振り返り' }], ui.view)}
+      ${segHtml('view', [{ value: 'week', label: '週' }, { value: 'month', label: 'カレンダー' }], ui.view)}
       <div style="text-align:right">${toneChip('info', phaseFor(ui.view === 'week' ? ui.anchor : today, s.race.date))}
         ${wb > 0 ? `<div class="xsmall muted">大会まで${wb}週</div>` : ''}</div>
     </div>
-    ${ui.view === 'week' ? weekView(ctx, today) : ui.view === 'month' ? monthView(ctx, today) : '<div data-review></div>'}
-    ${ui.view === 'review' ? '' : soccerCard(ctx, today)}
+    ${ui.view === 'month' ? monthView(ctx, today) : weekView(ctx, today)}
+    ${soccerCard(ctx, today)}
     <details class="card more">
       <summary class="small">計画について・再生成</summary>
       <div class="small mt8">主練習は週4回（ポイント練習1・ジョグ2・ロング走1）＋余裕がある週は任意の短いランを1回。ハードな練習が連日にならないよう配置しています。
@@ -41,7 +40,6 @@ export function renderPlan(root, ctx) {
   root.querySelector('[data-seg="view"]') && bindSeg(root.querySelector('[data-seg="view"]'), (v) => { ui.view = v || 'week'; renderPlan(root, ctx); });
   // 同じ要素に描き直すことがあるため、addEventListener ではなく onclick で1つだけにする
   root.onclick = (e) => onClick(e, root, ctx, today);
-  if (ui.view === 'review') renderReview(root.querySelector('[data-review]'), ctx);
 }
 
 /** サッカーの予定（貼り付けで取り込み・一覧） */

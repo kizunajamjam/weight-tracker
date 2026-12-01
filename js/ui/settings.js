@@ -5,6 +5,7 @@ import { parseDuration, fmtDuration, fmtPace } from '../core/running.js';
 import { evaluatePlan, RATE_LEVELS } from '../core/weight.js';
 import { formatYMD, formatShort } from '../core/date.js';
 import { trainingZones } from '../core/fitness.js';
+import { openWeeklyReport } from './review.js';
 import { ValidationError } from '../data/repo.js';
 
 export function renderSettings(root, ctx) {
@@ -23,6 +24,8 @@ export function renderSettings(root, ctx) {
       <div class="xsmall muted mb8">身長 ${esc(s.body.heightCm)}cm · 目標体重 ${fmtKg(s.body.targetWeight)}kg（この画面の「体重の目標」で変更できます）</div>
       <button class="btn btn-primary btn-block" type="submit">保存</button>
     </form>
+
+    <div class="card"><button class="link" data-act="open-report">📝 先週のレポートを見る ›</button></div>
 
     ${paceCard(ctx)}
 
@@ -151,6 +154,8 @@ function bind(root, ctx) {
     ctx.repo.updateSettings({ training: { adaptivePace: paceBox.querySelector('[name="adaptivePace"]').checked } });
     toast('保存しました');
   });
+
+  root.querySelector('[data-act="open-report"]').addEventListener('click', () => openWeeklyReport(ctx));
 
   root.querySelector('[data-act="copy-uid"]')?.addEventListener('click', async () => {
     const v = root.querySelector('[data-uid]').value;

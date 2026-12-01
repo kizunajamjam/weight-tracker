@@ -232,3 +232,6 @@ details.guide-item .guide-text { margin-top: 8px; }
 .ct details.card > summary::-webkit-details-marker { display: none; }
 
 .ct .nowrap { white-space: nowrap; }
+
+/* 体重タブ: 使わない表示（達成率・統計・ストーリーズ用）は隠す */
+#page-graph #achievement-card, #page-graph #stats-area, #page-graph .btn-story { display: none !important; }

@@ -1,5 +1,5 @@
 // 週の振り返り（「計画」タブの「振り返り」と、月・火曜のホームのカード）
-import { esc, toneChip, fmtKg, signed } from './dom.js';
+import { esc, toneChip, fmtKg, signed, openSheet } from './dom.js';
 import { buildWeeklyReview } from '../core/review.js';
 import { nutritionDay } from '../core/summary.js';
 import { RATE_LEVELS } from '../core/weight.js';
@@ -97,3 +97,43 @@ export function reviewHomeCard(ctx) {
 }
 
 export function setReviewWeek(week) { ui.week = week; }
+
+// ---------------- 週次レポート（週の最初にアプリを開いたとき1回だけ自動で表示） ----------------
+
+function reportHtml(rv) {
+  const w = rv.weight;
+  const line = (icon, label, value) => `<div class="sum-row" style="cursor:default"><span class="sum-ico">${icon}</span><span class="sum-label">${label}</span><span class="sum-val">${value}</span></div>`;
+  return `
+    <div class="xsmall muted mb8">${esc(formatShort(rv.from))}〜${esc(formatShort(rv.to))}</div>
+    ${rv.points.map((p) => `<div class="notice tone-${p.tone}">${esc(p.text)}</div>`).join('') || '<div class="small muted">特に気になる点はありません。この調子で！</div>'}
+    <div class="mt12">
+      ${line('⚖️', '体重', w.change != null ? `${signed(w.change)}kg <span class="muted">· 週平均 ${fmtKg(w.avg)}kg</span>` : '<span class="muted">記録不足</span>')}
+      ${line('🏃', '練習', `${rv.plan.actualKm}${rv.plan.targetKm ? ` / ${rv.plan.targetKm}` : ''}km <span class="muted">· ${rv.plan.actualRuns}回${rv.plan.pct != null && rv.plan.targetKm ? ` · 達成率 ${rv.plan.pct}%` : ''}</span>`)}
+      ${line('😴', '回復', `${rv.recovery.sleep != null ? `睡眠 ${rv.recovery.sleep}h` : '<span class="muted">睡眠 --</span>'}${rv.recovery.hrv != null ? ` <span class="muted">· HRV ${rv.recovery.hrv}ms</span>` : ''}`)}
+    </div>
+    <div class="card-title mt12">今週の予定（${esc(rv.next.phase)}・${rv.next.targetKm}km）</div>
+    ${rv.next.key.map((k) => `<div class="row small mb8"><span class="type-badge" style="background:${PLAN_TYPES[k.type]?.color ?? '#64748b'}">${esc(k.label)}</span><span>${esc(formatMD(k.date))} ${esc(k.title)}${k.type !== 'soccer' && k.distanceKm ? ` ${k.distanceKm}km` : ''}</span></div>`).join('') || '<div class="small muted">予定はありません</div>'}
+    <button class="btn btn-primary btn-block mt12" data-close>OK</button>`;
+}
+
+/** 先週のレポートを開く */
+export function openWeeklyReport(ctx) {
+  const rv = build(ctx, defaultWeek(ctx.today()));
+  openSheet('先週のレポート', reportHtml(rv));
+}
+
+/**
+ * 週の最初にアプリを開いたとき、先週のレポートを1回だけ表示する。
+ * 先週に記録がない（使い始めたばかり）ときは表示しない。表示した週は同期データに記録する（他の端末でも出さない）。
+ */
+export function maybeShowWeeklyReport(ctx) {
+  const today = ctx.today();
+  const week = weekStart(today);
+  const st = ctx.repo.state;
+  if (st.meta.reportShownWeek === week || document.querySelector('.sheet-overlay')) return;
+  const from = addDays(week, -7);
+  const hasData = st.runs.some((r) => r.date >= from && r.date < week) || Object.keys(st.weights).some((d) => d >= from && d < week);
+  if (!hasData) return;
+  ctx.repo.markReportShown(week);
+  openWeeklyReport(ctx);
+}

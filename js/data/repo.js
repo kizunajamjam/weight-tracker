@@ -458,13 +458,23 @@ export class Repo {
     const res = validateRecovery({ ...input, date }, { today: this.today() });
     if (!res.ok) throw new ValidationError(res.errors);
     const { date: d, ...v } = res.value;
-    this.state.recovery[d] = { ...v, updatedAt: new Date().toISOString() };
+    // フォームで送られた項目だけを更新する（入力欄にない睡眠時間などの既存の値は残す）
+    const sent = Object.keys(input).filter((k) => k in v);
+    const changed = Object.fromEntries(sent.map((k) => [k, v[k]]));
+    if ('painLevel' in changed && !changed.painLevel) changed.painLocation = null;
+    this.state.recovery[d] = { ...(this.state.recovery[d] ?? {}), ...changed, updatedAt: new Date().toISOString() };
     this.persist();
     return this.state.recovery[d];
   }
 
   deleteRecovery(date) {
     delete this.state.recovery[date];
+    this.persist();
+  }
+
+  /** 週次レポートを表示した週を記録（同期して他の端末でも重ねて出さない） */
+  markReportShown(week) {
+    this.state.meta.reportShownWeek = week;
     this.persist();
   }
 

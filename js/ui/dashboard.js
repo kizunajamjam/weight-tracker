@@ -15,7 +15,7 @@ import { paceRangeFor } from '../core/fitness.js';
 import { openCheckinForm, recoverySummary, garminDailyLine, openStrengthForm, strengthLine, openQuickAdd, guessSlot } from './careForms.js';
 import { setTrainingTab } from './training.js';
 import { stretchLine, openStretchSheet } from './stretch.js';
-import { setPlanView } from './plan.js';
+import { maybeShowWeeklyReport } from './review.js';
 import { fmtPace } from '../core/running.js';
 import { formatMD, formatShort, dayOfWeek } from '../core/date.js';
 import { ValidationError } from '../data/repo.js';
@@ -31,6 +31,7 @@ export function renderDashboard(root, ctx) {
     ${summaryCard(vm, ctx)}
   `;
   bind(root, ctx, vm);
+  maybeShowWeeklyReport(ctx);
 }
 
 function heroHtml({ race, today }) {
@@ -66,10 +67,6 @@ function summaryCard(vm, ctx) {
   const rate = w.rateLevel ? RATE_LEVELS[w.rateLevel] : null;
   const wk = vm.week;
   const n = vm.nutrition;
-  const rl = READINESS_LEVELS[vm.readiness.level];
-  // いちばん重い理由（痛みなど）を先に出す
-  const sev = { danger: 0, warn: 1 };
-  const topReason = [...vm.readiness.reasons].sort((a, b) => (sev[a.tone] ?? 2) - (sev[b.tone] ?? 2))[0];
   const s = vm.steps;
   const soy = ctx.repo.state.mealPresets.find((p) => p.key === 'soy') ?? ctx.repo.state.mealPresets.find((p) => p.name.includes('ソイプロテイン'));
   const soyDone = (slot) => n.meals.some((m) => m.slot === slot && soy && m.presetId === soy.id);
@@ -82,10 +79,8 @@ function summaryCard(vm, ctx) {
     row('plan', '🏃', '今週', `${wk.actualKm} / ${wk.targetKm}km <span class="muted">· ${wk.actualRuns}回</span>`,
       `<span class="mini-prog"><span style="width:${Math.min(100, wk.pct ?? 0)}%"></span></span>`),
     row('meals', '🍚', '食事', `${n.totals.kcal.toLocaleString()} / ${n.targets.kcal.toLocaleString()}kcal <span class="muted">· P ${Math.round(n.totals.protein)}/${n.targets.protein}g</span>`),
-    row('recovery', rl.icon, '体調', `${esc(rl.label)}${vm.readiness.level !== 'good' && topReason ? ` <span class="muted">· ${esc(topReason.text.split('。')[0])}</span>` : ''}`),
   ];
   if (s.yesterday || s.avg7 != null) rows.push(row('recovery', '👣', '歩数', `${s.yesterday ? `昨日 ${s.yesterday.steps.toLocaleString()}` : ''}${s.avg7 != null ? ` <span class="muted">· 7日平均 ${s.avg7.toLocaleString()}</span>` : ''}`));
-  if ([1, 2].includes(dayOfWeek(vm.today))) rows.push(row('review', '📝', '振り返り', '<span class="muted">先週のまとめを見る</span>'));
   return `<div class="card">
     <div class="card-title">今日のまとめ</div>
     ${rows.join('')}
@@ -96,6 +91,12 @@ function summaryCard(vm, ctx) {
 
 function paceText(range) {
   return range ? `${fmtPace(range[0])}〜${fmtPace(range[1])}/km` : '';
+}
+
+/** いちばん重い理由（痛みなど）を先に */
+function topReason(readiness) {
+  const sev = { danger: 0, warn: 1 };
+  return [...readiness.reasons].sort((a, b) => (sev[a.tone] ?? 2) - (sev[b.tone] ?? 2))[0];
 }
 
 function trainingCard(vm) {
@@ -152,6 +153,7 @@ function trainingCard(vm) {
   const others = training.others.length ? `<div class="xsmall muted mt8">ほかの予定: ${training.others.map((o) => esc(o.title)).join('、')}</div>` : '';
   return `<div class="card hero" style="border-color:${s && e.type !== 'rest' ? PLAN_TYPES[e.type].color : 'var(--border)'}">
     <div class="card-title">今日のトレーニング <span class="chip tone-${rl.tone}">${rl.icon} ${esc(rl.label)}</span></div>
+    ${readiness.level !== 'good' && topReason(readiness) ? `<div class="xsmall" style="color:var(--tone-${rl.tone}-fg);margin:-4px 0 8px">${esc(topReason(readiness).text.split('。')[0])}</div>` : ''}
     ${body}${hardNote}${adj}${actions}${done}${others}
     ${vm.stretchHtml ?? ''}</div>`;
 }
@@ -174,7 +176,6 @@ function bind(root, ctx, vm) {
     else if (act === 'revert-adj') ctx.repo.revertAdjustment(s.id);
     else if (act === 'edit-checkin') openCheckinForm(ctx, vm.today);
     else if (act === 'open-stretch') openStretchSheet(ctx, vm.today);
-    else if (act === 'goto-review') { setPlanView('review'); window.WT?.showPage('plan'); }
     else if (act === 'record-strength') openStrengthForm(ctx, {});
     else if (act === 'goto-strength') { setTrainingTab('strength'); window.WT?.showPage('runs'); }
     else if (act === 'add-meal') openQuickAdd(ctx, { date: vm.today, slot: guessSlot() });
@@ -187,7 +188,6 @@ function bind(root, ctx, vm) {
     if (rowEl && !act) {
       const g = rowEl.dataset.gotoRow;
       if (g === 'recovery') { setTrainingTab('recovery'); window.WT?.showPage('runs'); }
-      else if (g === 'review') { setPlanView('review'); window.WT?.showPage('plan'); }
       else window.WT?.showPage(g);
       return;
     }

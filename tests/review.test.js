@@ -48,3 +48,20 @@ test('ポイントは重要な順（痛み・減量しすぎが最優先）', ()
   assert.match(pts[0].text, /痛み/);
   assert.match(pts[1].text, /速すぎる/);
 });
+
+test('体調の保存: フォームで送った項目だけを更新（睡眠など以前の値は残す）', async () => {
+  const { Repo } = await import('../js/data/repo.js');
+  const repo = new Repo(new MemStorage(), () => '2026-12-01');
+  repo.upsertRecovery('2026-12-01', { sleepHours: 7, sleepQuality: 4, fatigue: 2 });
+  repo.upsertRecovery('2026-12-01', { fatigue: 4, painLevel: 0, painLocation: '' });
+  const r = repo.state.recovery['2026-12-01'];
+  assert.equal(r.sleepHours, 7);
+  assert.equal(r.sleepQuality, 4);
+  assert.equal(r.fatigue, 4);
+});
+
+test('週次レポートは週に1回（表示した週を記録）', () => {
+  const repo = setup();
+  repo.markReportShown('2026-12-07');
+  assert.equal(repo.state.meta.reportShownWeek, '2026-12-07');
+});
