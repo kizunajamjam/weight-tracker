@@ -53,3 +53,11 @@ test('アプリの心拍の目安があれば、平均心拍で判定する（Ga
   assert.equal(b.easy, 67);
   assert.equal(b.hard, 33);
 });
+
+test('強度のバランスの割合は合計 100%（マイナスにならない）', () => {
+  const hr = { recovery: [119, 132], easy: [133, 153], long: [133, 153], threshold: [163, 172], interval: [173, 188], race: [154, 168] };
+  const runs = [{ date: '2026-12-01', avgHr: 140, durationSec: 101 * 60 }, { date: '2026-12-02', avgHr: 170, durationSec: 99 * 60 }];
+  const b = intensityBalance(runs, [], '2026-12-02', 14, hr);
+  assert.equal(b.easy + b.mid + b.hard, 100);
+  assert.ok(b.mid >= 0);
+});

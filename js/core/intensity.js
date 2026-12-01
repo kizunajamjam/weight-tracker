@@ -78,7 +78,8 @@ export function intensityBalance(runs, garminActivities, today, days = 14, hr = 
     }
     const total = t.easy + t.mid + t.hard;
     if (total) {
-      const easy = r((t.easy / total) * 100); const hard = r((t.hard / total) * 100);
+      const easy = r((t.easy / total) * 100);
+      const hard = Math.min(100 - easy, r((t.hard / total) * 100)); // 四捨五入で合計が 100 を超えないように
       const sh = { easy, mid: 100 - easy - hard, hard, totalSec: total, by: 'avgHr', easyMax: hr.long[1], hardMin: hr.threshold[0] };
       let advice;
       if (easy >= 75) advice = { tone: 'good', text: '楽な強度が中心になっていて理想的です。ポイント練習の質を保ちやすい状態です。' };

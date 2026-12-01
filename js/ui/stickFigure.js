@@ -130,8 +130,9 @@ const S = {
 const STRETCH_RULES = [
   [/ふくらはぎ（膝を曲げて）|ヒラメ/, ['calfBent', 'calfBent']],
   [/ふくらはぎをほぐす|足裏/, ['ball', 'ball']],
-  [/ふくらはぎ|カーフ/, ['calfWall', 'calfWall']],
   [/タオル/, ['supineTowel', 'supineTowel']],
+  [/足首回し/, ['calf', 'calf']],
+  [/ふくらはぎ|カーフ/, ['calfWall', 'calfWall']],
   [/ハムストリングス/, ['ham', 'ham']],
   [/太もも前/, ['quad', 'quad']],
   [/股関節の前|腸腰筋/, ['hipFlexor', 'hipFlexor']],
@@ -146,7 +147,6 @@ const STRETCH_RULES = [
   [/腹式呼吸/, ['supine', 'supine']],
   [/レッグスイング/, ['swingA', 'swingB']],
   [/股関節回し/, ['swingA', 'kneeCircle']],
-  [/足首回し/, ['calf', 'calf']],
   [/ジョグ|ダッシュ/, ['runA', 'runB']],
   [/シコ|相撲/, ['sumoA', 'sumoB']],
   [/サイドステップ|クロスステップ/, ['sideA', 'sideB']],

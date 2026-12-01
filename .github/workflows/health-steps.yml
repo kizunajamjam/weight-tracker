@@ -37,10 +37,23 @@ jobs:
           TZ: Asia/Tokyo
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_UID: ${{ secrets.FIREBASE_UID }}
-      # ショートカットが動いたついでに Garmin も取り込む（GitHub の定期実行は遅れたり飛ばされたりするため）
+
+  # ショートカットが動いたついでに Garmin も取り込む（GitHub の定期実行は遅れたり飛ばされたりするため）。
+  # 定期の Garmin 同期と同時に動いて上書きし合わないよう、同じ concurrency グループにする
+  garmin:
+    needs: save
+    if: always() && github.repository == 'kizunajamjam/weight-tracker'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: garmin-sync
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
       - name: Garmin sync
-        if: always()
-        continue-on-error: true
         run: node scripts/garmin-sync.mjs
         env:
           TZ: Asia/Tokyo

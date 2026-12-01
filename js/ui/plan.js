@@ -203,7 +203,7 @@ function planLine(s, st) {
     <span class="type-badge outline" style="color:${t.color};border-color:${t.color}">${esc(t.short)}</span>
     <span class="${st === 'skipped' ? 'strike' : ''}">${esc(e.title)}${e.type !== 'rest' && e.type !== 'soccer' ? ` ${e.distanceKm}km` : ''}</span>
     ${tone ? toneChip(tone, `${lbl.icon} ${lbl.label}`) : ''}
-    ${st === 'skipped' ? `<span class="xsmall muted">理由: ${esc(SKIP_REASONS[s.skipReason] ?? '')} <button class="link" data-act="clear" data-id="${s.id}">取消</button></span>` : ''}</div>`;
+    ${st === 'skipped' ? `<span class="xsmall muted">理由: ${esc(SKIP_REASONS[s.skipReason] ?? '')}${s.skipNote ? ` – ${esc(s.skipNote)}` : ''} <button class="link" data-act="clear" data-id="${s.id}">取消</button></span>` : ''}</div>`;
 }
 
 function sessionBlock(s, dayRuns, date, today) {

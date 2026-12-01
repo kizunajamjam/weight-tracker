@@ -35,7 +35,7 @@ export function renderWeight(root, ctx) {
     const act = a.dataset.act;
     if (act === 'rebase-plan') {
       const ms = JSON.parse(a.dataset.ms);
-      if (confirm(`今の体重 ${fmtKg(ms[0].weight)}kg・今日から、希望の計画（${desiredPlanLabel(ctx.repo.state.settings.weightPlan.desiredSteps)}）を作り直しますか？`)) {
+      if (confirm(`${formatShort(ms[0].date)} の体重 ${fmtKg(ms[0].weight)}kg から、希望の計画（${desiredPlanLabel(ctx.repo.state.settings.weightPlan.desiredSteps)}）を作り直しますか？`)) {
         ctx.repo.setWeightPlan(ms, 'desired');
         toast('今の体重から減量計画を作り直しました');
       }
@@ -97,8 +97,9 @@ function planCard(ctx, w, today) {
     ${(() => {
       // 今の体重（今朝の記録 → 最新の記録）から、希望の計画を今日スタートで作り直す
       const base = w.todayWeight ?? w.latest?.weight;
-      if (base == null) return '';
-      const rebased = buildDesiredPlan(today, base, s.weightPlan.desiredSteps);
+      const baseDate = w.todayWeight != null ? today : w.latest?.date;
+      if (base == null || !baseDate || baseDate < addDays(today, -7)) return ''; // 古い体重からは作らない
+      const rebased = buildDesiredPlan(baseDate, base, s.weightPlan.desiredSteps);
       const off = w.vsPlan != null && Math.abs(w.vsPlan) >= 1;
       return off
         ? `<div class="notice tone-warn">今の体重が計画より ${signed(w.vsPlan)}kg ずれています。計画の出発点（${esc(formatShort(ms[0]?.date ?? today))}・${fmtKg(ms[0]?.weight)}kg）が実際と合っていない可能性があります。

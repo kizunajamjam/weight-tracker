@@ -51,3 +51,10 @@ test('ストレッチの音声ガイド: 量を時間に。左右は自動で切
     assert.ok(min > 3 && min < r.minutes + 3, `${r.title}: ${min.toFixed(1)}分`);
   }
 });
+
+test('ストレッチの絵: タオルのストレッチ・足首回しは専用の姿勢', async () => {
+  const { stretchPoses, STRETCH_POSE_LIB, STRENGTH_POSES } = await import('../js/ui/stickFigure.js');
+  assert.equal(stretchPoses('太もも裏・ふくらはぎ（タオル）')[0], STRETCH_POSE_LIB.supineTowel);
+  assert.equal(stretchPoses('足首回し・カーフレイズ')[0], STRENGTH_POSES.calf.top);
+  assert.equal(stretchPoses('ふくらはぎ（膝を伸ばして）')[0], STRETCH_POSE_LIB.calfWall);
+});
