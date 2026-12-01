@@ -57,7 +57,7 @@ export function renderRunning(root, ctx) {
       ${past.length ? [...past].reverse().slice(0, ui.listLimit).map(runLine).join('') : '<div class="empty-state">まだ記録がありません。<br>朝ランのあとに距離と時間だけでも記録しましょう。</div>'}
       ${past.length > ui.listLimit ? '<button class="btn btn-ghost btn-block mt8" data-act="more">さらに表示</button>' : ''}
     </div>
-    <div class="xsmall muted center">現在は手入力です。将来 Garmin 等からの取り込みに対応できるデータ構造にしています。</div>
+    <div class="xsmall muted center">Garmin の時計で「ラン」として記録したランは自動で入ります（30分〜2時間おき）。Nike など他のアプリで記録したランは「＋ ランを記録」から入れてください。</div>
   `;
 
   root.querySelectorAll('[data-seg]').forEach((seg) => bindSeg(seg, (v) => { ui.paceFilter = v || 'all'; drawPace(ctx, today); }));
