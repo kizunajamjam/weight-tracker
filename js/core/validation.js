@@ -118,14 +118,14 @@ export function validateMilestones(milestones) {
 }
 
 // 身長・目標体重は既存の「目標設定」で管理するため、ここでは大会と栄養の設定のみ検証する
-export function validateSettings({ raceDate, targetTimeSec, deficitKcal }) {
+export function validateSettings({ raceDate, targetTimeSec, deficitKcal, deficitAuto = false }) {
   const errors = {};
   if (!isValidDateStr(raceDate)) errors.raceDate = '日付が正しくありません';
   const t = num(targetTimeSec);
   if (!isNum(t) || t < 50 * 60 || t > 4 * 3600) errors.targetTimeSec = '50分〜4時間の範囲で入力してください';
   const d = num(deficitKcal);
-  if (!isNum(d) || d < 0 || d > 1000) errors.deficitKcal = '0〜1000kcal の範囲で入力してください';
-  return result(errors, { raceDate, targetTimeSec: t, deficitKcal: d });
+  if (!deficitAuto && (!isNum(d) || d < 0 || d > 1000)) errors.deficitKcal = '0〜1000kcal の範囲で入力してください';
+  return result(errors, { raceDate, targetTimeSec: t, deficitKcal: isNum(d) ? d : 500, deficitAuto: !!deficitAuto });
 }
 
 // ---------------- 第2段階: 食事・コンディション・筋トレ ----------------

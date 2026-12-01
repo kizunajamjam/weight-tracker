@@ -72,8 +72,19 @@ function intakeCard(day) {
     ${intakeBars(day)}
     ${day.advice.map((a) => `<div class="notice tone-${a.tone}">${esc(a.text)}</div>`).join('')}
     ${!day.meals.length ? '<div class="xsmall muted mt8">下の「＋ 追加」から、よく食べるメニューをタップするだけで記録できます。</div>' : ''}
+    ${deficitNote(day.deficit)}
     <div class="xsmall muted mt8">目標は体重と${day.targets.dayType === 'rest' ? '休養日' : 'その日の練習内容'}から自動計算（タンパク質 体重×2g、炭水化物は練習量に応じた下限を確保）。</div>
   </div>`;
+}
+
+/** 減量計画との連動の説明 */
+function deficitNote(d) {
+  if (!d) return '';
+  if (d.kgPerWeek === 0) return '<div class="xsmall muted mt8">⚖️ 減量計画は今「維持」の期間なので、カロリーは維持量にしています。</div>';
+  let text = `⚖️ 減量計画（週 ${d.kgPerWeek}kg）に合わせて、1日 約${d.kcal}kcal 控えめにしています`;
+  if (d.ahead) text += `。計画より先に減っているので、赤字を半分にしています（計画では今 ${d.planWeight}kg）`;
+  else if (d.capped) text += `。計画どおりだと約${d.neededKcal}kcal 必要ですが、練習の質を守るため上限の ${d.kcal}kcal にしています`;
+  return `<div class="xsmall muted mt8">${text}。きつい練習の日は少なめ、休養日は多めに配分します。</div>`;
 }
 
 function slotCard(slot, label, meals) {

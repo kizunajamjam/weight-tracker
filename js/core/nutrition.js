@@ -2,6 +2,31 @@
 // 方針: タンパク質は体重×2.0g、脂質は必要量（体重×0.8g）、糖質は練習内容に応じた下限を必ず確保。
 // カロリー赤字は維持量から差し引くが、糖質下限を優先する（減量より走力・健康を守る）。
 
+import { planWeightAt } from './weight.js';
+import { addDays } from './date.js';
+
+// 体脂肪 1kg ≒ 7,200kcal
+const KCAL_PER_KG = 7200;
+
+/**
+ * 減量計画のペースから、1日のカロリー赤字を決める。
+ * - 計画のその時点の減り方（kg/週）に必要な赤字を計算し、上限（既定 700kcal）で抑える
+ * - 計画より 0.5kg 以上先に進んでいるときは半分にする（減らしすぎを防ぐ）
+ * - 計画が「維持」の期間（大会前など）は 0
+ * @returns {{ kcal: number, kgPerWeek: number, neededKcal: number, capped: boolean, ahead: boolean, planWeight: number|null }}
+ */
+export function planDeficit({ milestones, date, avgWeight = null, maxKcal = 700 }) {
+  const now = planWeightAt(milestones, date);
+  if (now == null) return null;
+  const next = planWeightAt(milestones, addDays(date, 7));
+  const kgPerWeek = Math.max(0, Math.round((now - next) * 100) / 100);
+  const neededKcal = Math.round((kgPerWeek * KCAL_PER_KG) / 7 / 10) * 10;
+  const ahead = avgWeight != null && avgWeight < now - 0.5;
+  let kcal = Math.min(neededKcal, maxKcal);
+  if (ahead) kcal = Math.round(kcal / 2 / 10) * 10;
+  return { kcal, kgPerWeek, neededKcal, capped: neededKcal > maxKcal, ahead, planWeight: now };
+}
+
 // 糖質の下限（g/kg）。軽い練習 3〜5、中程度（約1時間）5〜7 という一般的な目安から設定
 const CARB_FLOOR_G_PER_KG = { rest: 3, easy: 4, quality: 5, long: 6, race: 8 };
 // カロリー赤字の配分。きつい練習の日は練習の質を守るため赤字を半分に、休養日は少し多めに（週の合計はほぼ同じ）

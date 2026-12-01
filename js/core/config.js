@@ -34,7 +34,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
   },
   nutrition: {
     maintenanceKcalPerKg: 33, // 運動を除いた維持カロリーの目安（kcal/kg）
-    deficitKcal: 500,         // 1日あたりの目標カロリー赤字
+    deficitKcal: 500,         // 1日あたりの目標カロリー赤字（自動がオフのとき）
+    deficitAuto: true,        // 減量計画のペースからカロリー赤字を自動で決める
+    maxDeficitKcal: 700,      // 自動のときの上限（これ以上は練習の質が落ちやすい）
     proteinGPerKg: 2.0,
     fatGPerKg: 0.8,
     saltMaxG: 7.5,

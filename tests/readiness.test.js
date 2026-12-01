@@ -104,3 +104,18 @@ test('食事のポイント: 前日・当日・カーボローディング', asy
   assert.match(fuelingTips({ dayType: 'race', session: null, tomorrow: null, daysToRace: 2 })[0], /カーボローディング/);
   assert.match(fuelingTips({ dayType: 'rest', session: null, tomorrow: null, daysToRace: 20 })[0], /休養日/);
 });
+
+test('カロリー赤字は減量計画のペースに連動（上限・先行・維持）', async () => {
+  const { planDeficit } = await import('../js/core/nutrition.js');
+  const ms = [{ date: '2026-11-20', weight: 70 }, { date: '2026-12-20', weight: 65.5 }, { date: '2027-01-20', weight: 64.5 }, { date: '2027-01-31', weight: 64.5 }];
+  const fast = planDeficit({ milestones: ms, date: '2026-12-01', avgWeight: 68.5 });
+  assert.equal(fast.kgPerWeek, 1.05);
+  assert.equal(fast.kcal, 700, '上限で抑える');
+  assert.ok(fast.capped && fast.neededKcal > 1000);
+  const slow = planDeficit({ milestones: ms, date: '2027-01-01', avgWeight: 65.3 });
+  assert.ok(slow.kcal < 300 && !slow.capped, `${slow.kcal}`);
+  const ahead = planDeficit({ milestones: ms, date: '2026-12-01', avgWeight: 67.0 });
+  assert.equal(ahead.kcal, 350, '計画より先に減っていれば半分');
+  assert.equal(planDeficit({ milestones: ms, date: '2027-01-25' }).kcal, 0, '維持の期間');
+  assert.equal(planDeficit({ milestones: [], date: '2026-12-01' }), null);
+});

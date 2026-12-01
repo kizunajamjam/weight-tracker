@@ -3,7 +3,7 @@ import { diffDays, addDays } from './date.js';
 import { toSeries, latestEntry, windowAverage, currentTrend, classifyLossRate, forecast, planWeightAt } from './weight.js';
 import { weekPlanSummary, sessionsOn, effectiveSession, sessionStatus, phaseFor, weeksBeforeRace } from './plan.js';
 import { assessReadiness, suggestAdjustment } from './readiness.js';
-import { dailyTargets, fuelingTips } from './nutrition.js';
+import { dailyTargets, fuelingTips, planDeficit } from './nutrition.js';
 import { strengthPlanOn, strengthTargetFor } from './strengthPlan.js';
 import { workoutSteps } from './workout.js';
 import { mealsOn, sumNutrients, evaluateIntake, intakeAdvice } from './meals.js';
@@ -87,7 +87,11 @@ export function nutritionDay(state, date, today) {
   const sessions = sessionsOn(state.planSessions, date);
   const session = effectiveSession(sessions.find((x) => !x.optional) ?? sessions[0] ?? null);
   const daysToRace = diffDays(date, s.race.date);
-  const targets = dailyTargets({ weightKg, session, daysToRace, settings: s.nutrition });
+  // カロリー赤字は減量計画のペースに連動（設定で自動をオフにしたときは固定値）
+  const deficit = s.nutrition.deficitAuto !== false
+    ? planDeficit({ milestones: s.weightPlan.milestones, date, avgWeight: windowAverage(series, date, 7)?.avg ?? null, maxKcal: s.nutrition.maxDeficitKcal ?? 700 })
+    : null;
+  const targets = dailyTargets({ weightKg, session, daysToRace, settings: deficit ? { ...s.nutrition, deficitKcal: deficit.kcal } : s.nutrition });
   const tmr = sessionsOn(state.planSessions, addDays(date, 1));
   const tomorrow = effectiveSession(tmr.find((x) => !x.optional) ?? tmr[0] ?? null);
   const tips = fuelingTips({ dayType: targets.dayType, session, tomorrow, daysToRace });
@@ -96,7 +100,7 @@ export function nutritionDay(state, date, today) {
   // その日が終わったか、夕食まで記録済みなら「確定」として不足も判定する
   const complete = date < today || meals.some((m) => m.slot === 'dinner');
   const evals = evaluateIntake(totals, targets, { complete });
-  return { date, targets, totals, meals, complete, evals, tips, advice: meals.length ? intakeAdvice(evals, targets.dayType, { complete }) : [] };
+  return { date, targets, totals, meals, complete, evals, tips, deficit, advice: meals.length ? intakeAdvice(evals, targets.dayType, { complete }) : [] };
 }
 
 /** 手入力の体調記録に、Garmin の睡眠時間を補った版（手入力を優先） */
