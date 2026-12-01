@@ -115,15 +115,19 @@ export function mapDailyHeartRate(res) {
   };
 }
 
-/** 日別サマリー: Body Battery・ストレス・歩数・安静時心拍 */
+/**
+ * 日別サマリー: Body Battery・ストレス・歩数・安静時心拍
+ * Personal API（v2/dailysummaries）は { data: [{ bodyBattery: { maxValue }, stress: { avgLevel }, heartRate: { restingValue }, movement: { steps } }] }
+ * の入れ子形式（2026/12 の実データで確認）。旧形式の平らな項目名も候補に残す。
+ */
 export function mapDailySummary(item) {
   return {
     date: localDateOf(pick(item, 'calendarDate', 'summaryDate', 'date')),
-    restingHr: int(num(pick(item, 'restingHeartRate'))),
-    bodyBatteryHigh: int(num(pick(item, 'bodyBatteryHighestValue', 'bodyBatteryHigh', 'maxBodyBattery'))),
-    bodyBatteryLow: int(num(pick(item, 'bodyBatteryLowestValue', 'bodyBatteryLow', 'minBodyBattery'))),
-    stressAvg: int(num(pick(item, 'averageStressLevel', 'avgStressLevel', 'stressAvg'))),
-    steps: int(num(pick(item, 'totalSteps', 'steps'))),
+    restingHr: int(num(pick(item, 'heartRate.restingValue', 'restingHeartRate'))),
+    bodyBatteryHigh: int(num(pick(item, 'bodyBattery.maxValue', 'bodyBatteryHighestValue', 'bodyBatteryHigh'))),
+    bodyBatteryLow: int(num(pick(item, 'bodyBattery.minValue', 'bodyBatteryLowestValue', 'bodyBatteryLow'))),
+    stressAvg: int(num(pick(item, 'stress.avgLevel', 'averageStressLevel', 'avgStressLevel'))),
+    steps: int(num(pick(item, 'movement.steps.value', 'movement.steps.count', 'movement.steps.total', 'totalSteps', 'steps'))),
   };
 }
 

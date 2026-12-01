@@ -51,6 +51,7 @@ async function garminToken(apiKey) {
 }
 
 function garminClient(token, debug) {
+  const printed = new Set();
   return async function get(path, label) {
     const res = await fetch(GARMIN_BASE + path, {
       headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
@@ -59,7 +60,8 @@ function garminClient(token, debug) {
     if (!res.ok) throw new HttpError(label, res.status);
     const text = await res.text();
     const body = text ? JSON.parse(text) : null;
-    if (debug) log(`[schema] ${label}\n  ${schemaOf(body).slice(0, 80).join('\n  ')}`);
+    // 項目名と型だけ（値は出さない）。区分ごとに1回だけ
+    if (debug && !printed.has(label)) { printed.add(label); log(`[schema] ${label}\n  ${schemaOf(body, 3).slice(0, 250).join('\n  ')}`); }
     return body;
   };
 }
@@ -105,7 +107,7 @@ export async function fetchGarmin(get, { today, syncDays, dailyDays }) {
     return n;
   });
   await section('dailySummary', async () => {
-    const list = asList(await get(`/usersummary-service/v2/dailysummaries?startDate=${dailyFrom}&endDate=${today}`, 'dailySummary'), 'dailySummaries', 'summaries');
+    const list = asList(await get(`/usersummary-service/v2/dailysummaries?startDate=${dailyFrom}&endDate=${today}`, 'dailySummary'), 'data', 'dailySummaries', 'summaries');
     for (const item of list) mergeDaily(out.daily, mapDailySummary(item));
     return list.length;
   });

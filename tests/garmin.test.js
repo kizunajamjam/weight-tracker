@@ -44,6 +44,10 @@ test('睡眠・HRV・心拍・日別サマリー', () => {
   assert.equal(mapDailyHeartRate({ calendarDate: '2026-12-01', restingHeartRate: 47, lastSevenDaysAvgRestingHeartRate: 48 }).restingHr7d, 48);
   const d = mapDailySummary({ calendarDate: '2026-12-01', bodyBatteryHighestValue: 85, bodyBatteryLowestValue: 20, averageStressLevel: 30, totalSteps: 12000 });
   assert.deepEqual([d.bodyBatteryHigh, d.bodyBatteryLow, d.stressAvg, d.steps], [85, 20, 30, 12000]);
+  // Personal API の実際の形（入れ子）
+  const v2 = mapDailySummary({ calendarDate: '2026-12-01', bodyBattery: { maxValue: 90, minValue: 15 }, stress: { avgLevel: 28 }, heartRate: { restingValue: 46 }, movement: { steps: { value: 9000 } } });
+  assert.deepEqual([v2.bodyBatteryHigh, v2.bodyBatteryLow, v2.stressAvg, v2.restingHr, v2.steps], [90, 15, 28, 46, 9000]);
+  assert.equal(mapDailySummary({ calendarDate: '2026-12-01', movement: { steps: { unknown: 1 } } }).steps, null, '形が違えば null');
 });
 
 test('配列の取り出し・値の結合・期間外の削除', () => {

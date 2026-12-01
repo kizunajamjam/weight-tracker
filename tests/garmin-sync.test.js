@@ -27,7 +27,7 @@ function startServer(state) {
       if (url.pathname.startsWith('/sleep-service')) return json(200, { dailySleepDTO: { calendarDate: url.searchParams.get('date'), sleepTimeSeconds: 26100 } });
       if (url.pathname.startsWith('/hrv-service')) return json(500, {}); // 一部失敗しても続行する
       if (url.pathname.startsWith('/wellness-service')) return json(200, { calendarDate: url.searchParams.get('date'), restingHeartRate: 47 });
-      return json(200, [{ calendarDate: '2026-12-01', bodyBatteryHighestValue: 88 }]);
+      return json(200, { data: [{ calendarDate: '2026-12-01', bodyBattery: { maxValue: 88 } }], userProfilePk: 1 });
     }
     // Google
     if (url.pathname === '/token') {
