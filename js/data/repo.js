@@ -503,6 +503,13 @@ export class Repo {
     return meal;
   }
 
+  /** AI の答えから読み取った食事をまとめて記録 */
+  importMeals(list) {
+    for (const m of list) this.addMealSilently(m);
+    if (list.length) this.persist();
+    return list.length;
+  }
+
   /** 前日の同じ区分の食事をコピー */
   copyMeals(fromDate, toDate, slot) {
     const src = this.state.meals.filter((m) => m.date === fromDate && (!slot || m.slot === slot));

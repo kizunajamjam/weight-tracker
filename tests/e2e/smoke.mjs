@@ -228,6 +228,21 @@ assert.equal(st.meals.length, 4);
 assert.equal(st.meals.find((m) => m.name === 'ごはん').kcal, 351, '×1.5');
 await shot('07-meals');
 
+// AI で記録（文章 → AI の答えを貼り付け → 読み込み → 記録）
+const mealsBefore = (await cond()).meals.length;
+await page.click('#ct-meals [data-ai-box] summary');
+await page.fill('#ct-meals [data-ai="text"]', '夜 豚の生姜焼き定食');
+await page.fill('#ct-meals [data-ai="reply"]', 'こちらです\n```json\n{"date":"2026-12-01","meals":[{"slot":"dinner","name":"豚の生姜焼き","amount":"1人前","kcal":320,"protein":20.5,"fat":20,"carbs":12,"salt":2.1},{"slot":"夕食","name":"ごはん","amount":"150g","kcal":250,"protein":4,"fat":0.5,"carbs":56,"salt":0},{"slot":"dinner","name":"味噌汁","amount":"1杯","kcal":40,"protein":2.5,"fat":1.2,"carbs":4,"salt":1.5}]}\n```');
+await page.click('#ct-meals [data-act="ai-parse"]');
+await page.waitForSelector('#ct-meals >> text=に 3品');
+await page.waitForTimeout(200);
+await shot('07b-meals-ai');
+await page.click('#ct-meals [data-act="ai-import"]');
+await page.waitForFunction((n) => JSON.parse(localStorage.getItem('wt-condition')).meals.length === n + 3, mealsBefore);
+const aiMeals = (await cond()).meals.slice(-3);
+assert.equal(aiMeals.find((m) => m.name === 'ごはん').kcal, 234, '登録メニューの値');
+assert.ok(aiMeals.every((m) => m.slot === 'dinner'));
+
 // 4c) 筋トレ（テンプレート）と回復の記録
 await nav('runs');
 await page.click('#ct-runs [data-seg="ttab"] button[data-v="strength"]');
@@ -302,7 +317,7 @@ await page.waitForSelector('#account-signed-in', { state: 'visible' });
 await page.waitForFunction(() => window.__fake.doc?.records && window.__fake.doc?.condition);
 let doc = await page.evaluate(() => window.__fake.doc);
 assert.equal(JSON.parse(doc.condition).runs.length, 1);
-assert.equal(JSON.parse(doc.condition).meals.length, 4, '食事も同期');
+assert.equal(JSON.parse(doc.condition).meals.length, 7, '食事も同期（手入力4品＋AI で3品）');
 assert.equal(JSON.parse(doc.condition).strength.length, 1, '筋トレも同期');
 assert.ok(doc.records.length >= 6);
 assert.ok(await page.evaluate(() => window.__fake.writes.every((w) => w.opts?.merge)), 'すべて merge で書き込む');

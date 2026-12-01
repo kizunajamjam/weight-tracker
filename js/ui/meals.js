@@ -1,12 +1,13 @@
 // 食事・栄養画面
-import { esc, toneChip } from './dom.js';
+import { esc, toneChip, toast } from './dom.js';
+import { buildMealPrompt, parseMealReply } from '../core/mealImport.js';
 import { openMealForm, openQuickAdd, openPresetForm } from './careForms.js';
 import { nutritionDay } from '../core/summary.js';
 import { MEAL_SLOTS, NUTRIENTS, INTAKE_STATUS, mealsBySlot, sortPresets, sumNutrients } from '../core/meals.js';
 import { DAY_TYPE_LABELS } from '../core/nutrition.js';
 import { addDays, formatMD, formatShort } from '../core/date.js';
 
-const ui = { date: null };
+const ui = { date: null, aiOpen: false, aiText: '', aiReply: '', aiResult: null };
 
 export function renderMeals(root, ctx) {
   const today = ctx.today();
@@ -23,13 +24,21 @@ export function renderMeals(root, ctx) {
         <button class="btn btn-ghost btn-sm" data-act="next" ${ui.date >= today ? 'disabled' : ''} aria-label="次の日">›</button>
       </div>
     </div>
+    ${aiCard()}
     ${intakeCard(day)}
     ${Object.entries(MEAL_SLOTS).map(([slot, label]) => slotCard(slot, label, bySlot[slot])).join('')}
     ${historyCard(ctx, today)}
     ${presetCard(state.mealPresets)}
   `;
+  root.oninput = (e) => {
+    if (e.target.matches('[data-ai="text"]')) ui.aiText = e.target.value;
+    if (e.target.matches('[data-ai="reply"]')) ui.aiReply = e.target.value;
+  };
+  const aiDetails = root.querySelector('[data-ai-box]');
+  aiDetails?.addEventListener('toggle', () => { ui.aiOpen = aiDetails.open; });
   root.onclick = (e) => {
     const el = e.target.closest('[data-act]');
+    if (el?.dataset.act?.startsWith('ai-')) { onAi(el.dataset.act, el, root, ctx, today); return; }
     const mealEl = e.target.closest('[data-meal]');
     const presetEl = e.target.closest('[data-preset-edit]');
     if (el) {
@@ -45,6 +54,69 @@ export function renderMeals(root, ctx) {
     if (mealEl) { const meal = ctx.repo.state.meals.find((m) => m.id === mealEl.dataset.meal); if (meal) openMealForm(ctx, { meal }); return; }
     if (presetEl) { const preset = ctx.repo.state.mealPresets.find((p) => p.id === presetEl.dataset.presetEdit); if (preset) openPresetForm(ctx, { preset }); }
   };
+}
+
+// ---------------- AI で記録（文章 → AI → 貼り付け） ----------------
+
+function aiCard() {
+  const r = ui.aiResult;
+  const total = r?.meals?.reduce((a, m) => ({ kcal: a.kcal + m.kcal, protein: a.protein + m.protein }), { kcal: 0, protein: 0 });
+  return `<details class="card more" data-ai-box ${ui.aiOpen ? 'open' : ''}>
+    <summary><strong>🤖 文章で書いて、AI に計算してもらう</strong></summary>
+    <div class="xsmall muted mt8">① 食べたものを書く → ② AI への文をコピーして ChatGPT か Claude に貼る → ③ 返ってきた答えを全部コピーして、下に貼る</div>
+    <div class="field mt8"><label>① 食べたもの（${esc(formatMD(ui.date))}・1日分でも1食分でもOK）</label>
+      <textarea data-ai="text" rows="3" placeholder="例: 朝 ごはん小盛り・納豆・卵焼き / 昼 コンビニのサラダチキンとおにぎり2個 / 夜 豚の生姜焼き定食">${esc(ui.aiText)}</textarea></div>
+    <div class="row wrap">
+      <button class="btn btn-primary btn-sm" data-act="ai-copy">📋 ② AI への文をコピー</button>
+      <button class="btn btn-ghost btn-sm" data-act="ai-open" data-target="chatgpt">ChatGPT を開く</button>
+      <button class="btn btn-ghost btn-sm" data-act="ai-open" data-target="claude">Claude を開く</button>
+    </div>
+    <div class="field mt12"><label>③ AI の答え（全部そのまま貼り付けてOK）</label>
+      <textarea data-ai="reply" rows="3" placeholder='{"date":"…","meals":[…]} を含む答え'>${esc(ui.aiReply)}</textarea></div>
+    <div class="row wrap">
+      <button class="btn btn-ghost btn-sm" data-act="ai-paste">📥 クリップボードから貼り付け</button>
+      <button class="btn btn-primary btn-sm" data-act="ai-parse">読み込む</button>
+    </div>
+    ${r && !r.ok ? `<div class="notice tone-warn">${esc(r.error)}</div>` : ''}
+    ${r?.ok ? `<div class="notice tone-ok" style="margin-top:8px"><strong>${esc(formatMD(r.date))} に ${r.meals.length}品</strong>（${total.kcal}kcal · P${Math.round(total.protein * 10) / 10}g）
+      ${Object.entries(MEAL_SLOTS).map(([slot, label]) => { const ms = r.meals.filter((m) => m.slot === slot); return ms.length ? `<div class="xsmall mt4"><strong>${esc(label)}</strong>: ${ms.map((m) => `${esc(m.name)}${m.amount ? `（${esc(m.amount)}）` : ''} ${m.kcal}kcal`).join(' / ')}</div>` : ''; }).join('')}
+      ${r.skipped.length ? `<div class="xsmall muted mt4">取り込まないもの: ${r.skipped.map((x) => `${esc(x.name)}（${esc(x.reason)}）`).join('、')}</div>` : ''}
+      <div class="btn-row">${r.meals.length ? '<button class="btn btn-primary btn-sm" data-act="ai-import">この内容で記録</button>' : ''}<button class="btn btn-ghost btn-sm" data-act="ai-clear">やめる</button></div></div>` : ''}
+    <div class="xsmall muted mt8">AI の値は推定です。よく食べるメニューに登録してあるもの（ごはん 150g など）は、登録した値を使います。</div>
+  </details>`;
+}
+
+function prompt(ctx) {
+  return buildMealPrompt({ date: ui.date, text: ui.aiText, presets: ctx.repo.state.mealPresets });
+}
+
+async function onAi(act, el, root, ctx, today) {
+  if (act === 'ai-copy' || act === 'ai-open') {
+    const text = prompt(ctx);
+    try { await navigator.clipboard.writeText(text); toast('AI への文をコピーしました。AI に貼り付けて送ってください'); } catch { toast('コピーできませんでした'); }
+    if (act === 'ai-open') {
+      const q = encodeURIComponent(text);
+      const url = el.dataset.target === 'claude' ? `https://claude.ai/new?q=${q}` : `https://chatgpt.com/?q=${q}`;
+      window.open(url, '_blank', 'noopener');
+    }
+    return;
+  }
+  if (act === 'ai-paste') {
+    try { ui.aiReply = await navigator.clipboard.readText(); } catch { toast('クリップボードを読めませんでした。長押しで貼り付けてください'); return; }
+  }
+  if (act === 'ai-paste' || act === 'ai-parse') {
+    ui.aiResult = parseMealReply(ui.aiReply, { defaultDate: ui.date, today, presets: ctx.repo.state.mealPresets, existing: ctx.repo.state.meals });
+    ui.aiOpen = true;
+    return renderMeals(root, ctx);
+  }
+  if (act === 'ai-import' && ui.aiResult?.ok) {
+    const n = ctx.repo.importMeals(ui.aiResult.meals);
+    ui.date = ui.aiResult.date;
+    ui.aiText = ''; ui.aiReply = ''; ui.aiResult = null; ui.aiOpen = false;
+    toast(`${n}品を記録しました`);
+    return renderMeals(root, ctx);
+  }
+  if (act === 'ai-clear') { ui.aiResult = null; ui.aiReply = ''; return renderMeals(root, ctx); }
 }
 
 /** 目標と実績のバー（ホームでも使う） */
