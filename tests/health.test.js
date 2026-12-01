@@ -56,3 +56,11 @@ test('アプリ: 受信した歩数を保持し、保存・同期用の JSON に
   repo2.receiveRemote(other.serialized(), other.state.meta.updatedAt);
   assert.equal(repo2.state.health.data.steps['2026-11-30'], 9000);
 });
+
+test('今日の歩数: iPhone と Garmin の多いほう（どちらも途中の値）と、受け取った時刻', async () => {
+  const { todaySteps } = await import('../js/core/health.js');
+  const src = { health: { data: { steps: { '2026-12-02': 3000 } }, syncedAt: 'h' }, garmin: { data: { daily: { '2026-12-02': { steps: 4200 } } }, syncedAt: 'g' } };
+  assert.deepEqual(todaySteps(src, '2026-12-02'), { steps: 4200, source: 'garmin', at: 'g' });
+  assert.equal(todaySteps({ health: src.health }, '2026-12-02').source, 'health');
+  assert.equal(todaySteps({}, '2026-12-02'), null);
+});

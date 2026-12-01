@@ -64,11 +64,23 @@ export function stepsFor({ health, garmin } = {}, date) {
 }
 
 /** 昨日の歩数と、昨日までの7日間の平均（今日は途中なので平均に含めない） */
+/**
+ * 今日の歩数（途中経過）。iPhone と Garmin の両方があれば多いほう（どちらも途中の値なので、新しいほうが多い）。
+ * at はその値を受け取った時刻
+ */
+export function todaySteps({ health, garmin } = {}, today) {
+  const h = health?.data?.steps?.[today];
+  const g = garmin?.data?.daily?.[today]?.steps;
+  if (h == null && g == null) return null;
+  if (g != null && (h == null || g >= h)) return { steps: g, source: 'garmin', at: garmin?.syncedAt || null };
+  return { steps: h, source: 'health', at: health?.syncedAt || null };
+}
+
 export function stepsSummary(sources, today) {
   const yesterday = stepsFor(sources, addDays(today, -1));
   const vals = [1, 2, 3, 4, 5, 6, 7].map((i) => stepsFor(sources, addDays(today, -i))?.steps).filter((v) => v != null);
   return {
-    today: stepsFor(sources, today),
+    today: todaySteps(sources, today),
     yesterday,
     avg7: vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null,
     days: vals.length,

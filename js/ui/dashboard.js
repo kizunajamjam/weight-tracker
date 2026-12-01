@@ -85,7 +85,11 @@ function summaryCard(vm, ctx) {
       `<span class="mini-prog"><span style="width:${Math.min(100, wk.pct ?? 0)}%"></span></span>`),
     row('meals', '🍚', '食事', `${n.totals.kcal.toLocaleString()} / ${n.evals.kcal.min.toLocaleString()}〜${n.evals.kcal.max.toLocaleString()}kcal <span class="muted">· P ${Math.round(n.totals.protein)}/${n.evals.protein.min}〜${n.evals.protein.max}g</span>`),
   ];
-  if (s.yesterday || s.avg7 != null) rows.push(row('recovery', '👣', '歩数', `${s.yesterday ? `昨日 ${s.yesterday.steps.toLocaleString()}` : ''}${s.avg7 != null ? ` <span class="muted">· 7日平均 ${s.avg7.toLocaleString()}</span>` : ''}`));
+  if (s.today || s.yesterday || s.avg7 != null) {
+    const at = s.today?.at ? new Date(s.today.at) : null;
+    const atText = at && !Number.isNaN(at.getTime()) ? `${s.today.source === 'garmin' ? '⌚' : '📱'}${at.getHours()}:${String(at.getMinutes()).padStart(2, '0')}時点` : '';
+    rows.splice(1, 0, row('recovery', '👣', '歩数', `${s.today ? `今日 <strong>${s.today.steps.toLocaleString()}</strong>${atText ? ` <span class="muted xsmall">${atText}</span>` : ''}` : '今日 --'}${s.yesterday ? ` <span class="muted">· 昨日 ${s.yesterday.steps.toLocaleString()}</span>` : ''}`));
+  }
   return `<div class="card">
     <div class="card-title">今日のまとめ</div>
     ${rows.join('')}
