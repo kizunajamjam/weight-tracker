@@ -204,7 +204,7 @@ export function runLine(r) {
   const extra = [r.avgHr ? `♥${r.avgHr}` : '', r.rpe ? `RPE${r.rpe}` : '', r.painLevel > 0 ? `⚠${PAIN_LOCATIONS[r.painLocation] ?? '痛み'}` : ''].filter(Boolean).join(' · ');
   return `<div class="list-item clickable" data-run="${esc(r.id)}">
       <span class="type-badge" style="background:${t.color}">${esc(t.short)}</span>
-      <div class="main"><div class="title">${r.distanceKm}km <span class="muted small">${fmtDuration(r.durationSec)} · ${pace}/km</span></div>
+      <div class="main"><div class="title">${r.distanceKm}km <span class="muted small">${fmtDuration(r.durationSec)} · ${pace}/km</span>${r.externalId?.startsWith('garmin:') ? ' <span class="garmin-mark" title="Garminから取り込み">⌚</span>' : ''}</div>
       <div class="meta">${esc(formatMD(r.date))}${extra ? ` · ${esc(extra)}` : ''}${r.note ? ` · ${esc(r.note.slice(0, 30))}` : ''}</div></div>
       <span class="muted">›</span>
     </div>`;

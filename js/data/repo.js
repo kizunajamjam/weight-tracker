@@ -11,6 +11,9 @@ import { validateWeight, validateRun, validatePlanSession, validateSkip, validat
 import { scaleNutrients, amountLabel } from '../core/meals.js';
 import { generatePlan, mergeRegeneratedPlan } from '../core/plan.js';
 import { weekStart } from '../core/date.js';
+import { isRunType, activityToRunInput } from '../core/garmin.js';
+
+const GARMIN_CACHE_KEY = 'wt-garmin';
 
 function newId() {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -48,6 +51,8 @@ export class Repo {
     this.listeners = new Set();
     this.state = loadState(storage, todayFn(), weightsFromRecords(weightStore.getRecords()));
     this.applyProfile();
+    this.garmin = this.loadGarminCache();
+    this.state.garmin = this.garmin;
     if (!this.state.meta.planGeneratedAt && this.state.planSessions.length === 0) {
       this.state.planSessions = this.buildPlan(weekStart(todayFn()));
       this.state.meta.planGeneratedAt = todayFn();
@@ -101,6 +106,7 @@ export class Repo {
       const next = parseState(json, this.today(), this.state.weights);
       next.meta.updatedAt = remote;
       this.state = next;
+      this.state.garmin = this.garmin;
       this.applyProfile();
       saveState(this.storage, this.state);
       this.notify();
@@ -110,6 +116,69 @@ export class Repo {
   }
 
   serialized() { return serialize(this.state); }
+
+  // ---------- Garmin 連携 ----------
+  loadGarminCache() {
+    try {
+      const c = JSON.parse(this.storage.getItem(GARMIN_CACHE_KEY) || 'null');
+      if (c && typeof c === 'object') return { data: c.data ?? null, syncedAt: c.syncedAt ?? '', error: c.error ?? null };
+    } catch { /* 壊れていれば作り直す */ }
+    return { data: null, syncedAt: '', error: null };
+  }
+
+  /**
+   * GitHub Actions が Firestore に書いた Garmin データを受け取る。
+   * ランは記録として取り込み（重複・削除済みは除く）、睡眠・HRV などは体調判定に使う。
+   * @returns {number} 新しく取り込んだラン件数
+   */
+  receiveGarmin(json, syncedAt, error) {
+    let data = null;
+    if (json) { try { data = JSON.parse(json); } catch { data = null; } }
+    this.garmin = { data: data ?? this.garmin.data, syncedAt: syncedAt || this.garmin.syncedAt, error: error ?? null };
+    this.state.garmin = this.garmin;
+    try { this.storage.setItem(GARMIN_CACHE_KEY, JSON.stringify(this.garmin)); } catch { /* 容量不足でも続行 */ }
+    const added = this.importGarminRuns();
+    if (added) this.persist(); else this.notify();
+    return added;
+  }
+
+  /** Garmin のランをラン記録に取り込む（保存は呼び出し側）。同じ日の手入力の記録があれば重複させず紐付ける */
+  importGarminRuns() {
+    const acts = this.garmin.data?.activities ?? [];
+    const ignored = new Set(this.state.meta.garminIgnored ?? []);
+    const today = this.today();
+    let added = 0;
+    for (const a of acts) {
+      if (!isRunType(a.typeKey) || !a.date || a.date > today || !(a.distanceKm > 0) || !(a.durationSec > 0)) continue;
+      const extId = `garmin:${a.id}`;
+      if (ignored.has(extId) || this.state.runs.some((r) => r.externalId === extId)) continue;
+      // 手入力済みの同じランか（同じ日・距離の差が 10% か 0.5km 以内）
+      const dup = this.state.runs.find((r) => r.date === a.date && !r.externalId
+        && Math.abs(r.distanceKm - a.distanceKm) <= Math.max(0.5, a.distanceKm * 0.1));
+      if (dup) {
+        dup.externalId = extId;
+        if (dup.avgHr == null && a.avgHr != null) dup.avgHr = a.avgHr;
+        if (dup.maxHr == null && a.maxHr != null && (dup.avgHr == null || a.maxHr >= dup.avgHr)) dup.maxHr = a.maxHr;
+        dup.garmin = this.garminExtras(a);
+        added++;
+        continue;
+      }
+      const planned = this.state.planSessions.find((p) => p.date === a.date && !p.optional) ?? this.state.planSessions.find((p) => p.date === a.date);
+      const plannedType = planned ? (planned.adjustment?.applied ? planned.adjustment.to.type : planned.type) : null;
+      const res = validateRun(activityToRunInput(a, plannedType), { today });
+      if (!res.ok) continue; // 異常な値（GPS の誤差など）は取り込まない
+      const now = new Date().toISOString();
+      this.state.runs.push({ id: newId(), ...res.value, garmin: this.garminExtras(a), createdAt: now, updatedAt: now });
+      added++;
+    }
+    if (added) this.sortRuns();
+    return added;
+  }
+
+  garminExtras(a) {
+    const x = { name: a.name || '', cadence: a.cadence, elevGain: a.elevGain, calories: a.calories, aerobicTE: a.aerobicTE, anaerobicTE: a.anaerobicTE, trainingLoad: a.trainingLoad };
+    return Object.fromEntries(Object.entries(x).filter(([, v]) => v != null && v !== ''));
+  }
 
   // ---------- 体重（既存アプリの records に保存） ----------
   upsertWeight(date, weight) {
@@ -142,13 +211,16 @@ export class Repo {
     if (idx < 0) throw new Error('記録が見つかりません');
     const res = validateRun(input, { today: this.today() });
     if (!res.ok) throw new ValidationError(res.errors);
-    this.state.runs[idx] = { ...this.state.runs[idx], ...res.value, updatedAt: new Date().toISOString() };
+    const prev = this.state.runs[idx];
+    this.state.runs[idx] = { ...prev, ...res.value, source: prev.source ?? res.value.source, externalId: prev.externalId ?? res.value.externalId, updatedAt: new Date().toISOString() };
     this.sortRuns();
     this.persist();
     return this.state.runs[idx];
   }
 
   deleteRun(id) {
+    const run = this.state.runs.find((r) => r.id === id);
+    if (run?.externalId) this.state.meta.garminIgnored = [...(this.state.meta.garminIgnored ?? []), run.externalId].slice(-500);
     this.state.runs = this.state.runs.filter((r) => r.id !== id);
     this.persist();
   }
@@ -379,6 +451,7 @@ export class Repo {
       if (validateWeight(r).ok) this.weightStore.upsertWeight(r.date, Math.round(r.weight * 10) / 10);
     }
     this.state = state;
+    this.state.garmin = this.garmin;
     this.state.weights = weightsFromRecords(this.weightStore.getRecords());
     this.applyProfile();
     this.persist();

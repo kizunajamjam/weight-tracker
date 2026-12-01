@@ -44,7 +44,7 @@ export function buildDashboard(state, today) {
   const s = state.settings;
   const weight = weightSummary(state, today);
   const training = todayTraining(state, today);
-  const readiness = assessReadiness({ runs: state.runs, today, weightLossPctPerWeek: weight.trend?.pctPerWeek ?? null, recovery: state.recovery });
+  const readiness = assessReadiness({ runs: state.runs, today, weightLossPctPerWeek: weight.trend?.pctPerWeek ?? null, recovery: recoveryWithGarmin(state), garminDaily: state.garmin?.data?.daily ?? null });
   const adjustment = training.session && !training.session.adjustment?.applied && !training.session.status && training.status === 'planned'
     ? suggestAdjustment(training.effective, readiness) : null;
   const daysToRace = diffDays(today, s.race.date);
@@ -57,6 +57,7 @@ export function buildDashboard(state, today) {
     race: { ...s.race, daysToRace, phase: phaseFor(today, s.race.date), weeksBefore: weeksBeforeRace(today, s.race.date) },
     weight, training, readiness, adjustment, week, lastRun, nutrition, strength,
     recovery: state.recovery[today] ?? null,
+    garminToday: state.garmin?.data?.daily?.[today] ?? null,
   };
 }
 
@@ -77,4 +78,17 @@ export function nutritionDay(state, date, today) {
   const complete = date < today || meals.some((m) => m.slot === 'dinner');
   const evals = evaluateIntake(totals, targets, { complete });
   return { date, targets, totals, meals, complete, evals, advice: meals.length ? intakeAdvice(evals, targets.dayType, { complete }) : [] };
+}
+
+/** 手入力の体調記録に、Garmin の睡眠時間を補った版（手入力を優先） */
+export function recoveryWithGarmin(state) {
+  const daily = state.garmin?.data?.daily;
+  if (!daily) return state.recovery;
+  const out = { ...state.recovery };
+  for (const [d, g] of Object.entries(daily)) {
+    if (g.sleepHours == null) continue;
+    if (!out[d]) out[d] = { sleepHours: g.sleepHours };
+    else if (out[d].sleepHours == null) out[d] = { ...out[d], sleepHours: g.sleepHours };
+  }
+  return out;
 }

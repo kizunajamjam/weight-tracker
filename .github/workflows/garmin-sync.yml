@@ -1,0 +1,53 @@
+# Garmin Connect のデータ（ラン・睡眠・HRV など）を Firestore に取り込む
+# 公開リポジトリの GitHub Actions は無料。実行ログは公開されるため、スクリプトは件数とステータスしか出力しない。
+name: Garmin sync
+
+on:
+  schedule:
+    # 日本時間 5:00〜8:30 は30分おき（朝ランの後にすぐ反映）
+    - cron: '*/30 20-23 * * *'
+    # 日本時間 9:00〜23:00 は2時間おき
+    - cron: '0 0-14/2 * * *'
+  workflow_dispatch:
+    inputs:
+      sync_days:
+        description: 'アクティビティを取得する日数（初回は 30 など）'
+        required: false
+        default: '7'
+      daily_days:
+        description: '睡眠・HRV などを取得する日数'
+        required: false
+        default: '3'
+      debug_schema:
+        description: 'Garmin の応答の項目名だけをログに出す（値は出さない）'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: garmin-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    # フォークでは実行しない
+    if: github.repository == 'kizunajamjam/weight-tracker'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Sync
+        run: node scripts/garmin-sync.mjs
+        env:
+          TZ: Asia/Tokyo
+          GARMIN_API_KEY: ${{ secrets.GARMIN_API_KEY }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_UID: ${{ secrets.FIREBASE_UID }}
+          SYNC_DAYS: ${{ inputs.sync_days || '7' }}
+          DAILY_DAYS: ${{ inputs.daily_days || '3' }}
+          DEBUG_SCHEMA: ${{ inputs.debug_schema && '1' || '0' }}

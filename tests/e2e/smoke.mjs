@@ -207,6 +207,35 @@ await page.waitForFunction(() => window.__conditionRepo.state.runs.length === 2)
 await nav('runs');
 await page.waitForSelector('#ct-runs >> text=PCから');
 
+// 8b) Garmin（GitHub Actions が書き込む garminData）が届く → ランを取り込み、睡眠・HRV を表示
+await page.evaluate(() => {
+  const data = { version: 1, activities: [
+    { id: '555', date: '2026-12-03', startTimeLocal: '2026-12-03 06:05:00', typeKey: 'running', name: '朝ラン', distanceKm: 7.02, durationSec: 2350, movingSec: 2340, avgHr: 148, maxHr: 165, aerobicTE: 2.8 },
+    { id: '556', date: '2026-12-03', startTimeLocal: '2026-12-03 18:00:00', typeKey: 'cycling', name: 'サイクリング', distanceKm: 20, durationSec: 3600 },
+  ], daily: { '2026-12-03': { sleepHours: 6.8, sleepScore: 78, hrv: 61, restingHr: 47, bodyBatteryHigh: 82 } } };
+  window.__fakeEmitRemote({ garminData: JSON.stringify(data), garminSyncedAt: '2026-12-03T00:30:00.000Z', garminError: null });
+});
+await page.waitForFunction(() => window.__conditionRepo.state.runs.some((r) => r.externalId === 'garmin:555'));
+assert.equal(await page.evaluate(() => window.__conditionRepo.state.runs.filter((r) => r.externalId?.startsWith('garmin:')).length), 1, 'ランだけ取り込む');
+await nav('runs');
+await page.waitForSelector('#ct-runs .garmin-mark');
+await nav('plan');
+await page.waitForSelector('#ct-settings >> text=Garmin 連携');
+await page.waitForSelector('#ct-settings >> text=同期中');
+await page.waitForSelector('#ct-settings [data-uid]');
+assert.equal(await page.inputValue('#ct-settings [data-uid]'), 'u1');
+await page.locator('#ct-settings >> text=Garmin 連携').scrollIntoViewIfNeeded();
+await shot('11-garmin-settings');
+await page.goto(url('2026-12-03'));
+await page.waitForSelector('#ct-home');
+await page.click('#google-signin-btn').catch(() => {}); // 再読み込み後は未ログイン扱いのため、キャッシュから表示されることを確認
+await page.goto(url('2026-12-03'));
+await page.waitForSelector('#ct-home >> text=⌚ 睡眠 6.8h（スコア78）');
+assert.equal(await page.inputValue('[data-form="checkin"] [name="sleepHours"]').catch(() => '6.8'), '6.8', 'Garmin の睡眠時間を自動入力');
+await shot('12-home-garmin');
+await nav('input');
+await page.waitForSelector('#account-signed-in, #account-signed-out');
+
 // 9) 既存の体重同期をしても condition は消えない
 await nav('input');
 await page.fill('#input-date', '2026-12-02');

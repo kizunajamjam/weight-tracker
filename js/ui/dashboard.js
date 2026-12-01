@@ -9,7 +9,7 @@ import { READINESS_LEVELS } from '../core/readiness.js';
 import { STATUS_LABELS } from '../core/plan.js';
 import { DAY_TYPE_LABELS } from '../core/nutrition.js';
 import { WEEKLY_STRENGTH_TARGET } from '../core/strength.js';
-import { checkinFormHtml, bindCheckinForm, openCheckinForm, recoverySummary, openStrengthForm, strengthLine, openQuickAdd, guessSlot } from './careForms.js';
+import { checkinFormHtml, bindCheckinForm, openCheckinForm, recoverySummary, garminDailyLine, openStrengthForm, strengthLine, openQuickAdd, guessSlot } from './careForms.js';
 import { intakeBars } from './meals.js';
 import { setTrainingTab } from './training.js';
 import { fmtPace, fmtDuration } from '../core/running.js';
@@ -41,6 +41,7 @@ function checkinCard(vm, ctx) {
     return `<div class="card">
       <div class="card-title">今朝のコンディション <button class="link" data-act="edit-checkin">編集</button></div>
       <div class="small">${w != null ? `<strong>${fmtKg(w)}kg</strong> · ` : '<button class="link" data-act="edit-checkin">体重を記録</button> · '}${esc(recoverySummary(r))}</div>
+      ${vm.garminToday ? `<div class="xsmall muted mt4">${esc(garminDailyLine(vm.garminToday))}</div>` : ''}
     </div>`;
   }
   return `<div class="card">

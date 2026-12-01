@@ -3,6 +3,7 @@
 import { addDays } from './date.js';
 import { RUN_TYPES, PAIN_LOCATIONS } from './config.js';
 import { consecutiveRunDays, acuteChronicRatio } from './running.js';
+import { garminSignals } from './garmin.js';
 
 export const READINESS_LEVELS = Object.freeze({
   good:    { label: '良好',     icon: '🟢', tone: 'good' },
@@ -17,7 +18,7 @@ export const READINESS_LEVELS = Object.freeze({
  * @param {number|null} [p.weightLossPctPerWeek] 減量ペース（%/週）
  * @param {object} [p.recovery] 毎日のコンディション { 'YYYY-MM-DD': { sleepHours, sleepQuality, fatigue, soreness, painLevel, painLocation, condition } }
  */
-export function assessReadiness({ runs, today, weightLossPctPerWeek = null, recovery = {} }) {
+export function assessReadiness({ runs, today, weightLossPctPerWeek = null, recovery = {}, garminDaily = null }) {
   const reasons = [];
   let level = 'good';
   const raise = (lv) => { if (lv === 'rest' || (lv === 'caution' && level === 'good')) level = lv; };
@@ -102,6 +103,12 @@ export function assessReadiness({ runs, today, weightLossPctPerWeek = null, reco
   if (sleeps.length >= 3) {
     const avg = sleeps.reduce((a, b) => a + b, 0) / sleeps.length;
     if (avg < 6) { raise('caution'); reasons.push({ tone: 'warn', text: `直近3日の睡眠が平均 ${Math.round(avg * 10) / 10} 時間です。回復が追いつかず怪我のリスクが上がります。` }); }
+  }
+
+  // Garmin（HRV・安静時心拍・Body Battery）
+  for (const g of garminSignals(garminDaily, today)) {
+    raise(g.level);
+    reasons.push({ tone: 'warn', text: `⌚ ${g.text}` });
   }
 
   return { level, reasons, acwr, streak };

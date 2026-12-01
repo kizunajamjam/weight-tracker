@@ -61,19 +61,27 @@ function start() {
     if (box) box.innerHTML = `<div class="card notice tone-danger"><strong>データを読み込めませんでした。</strong><br>${esc(e.message)}<br>データは削除していません。</div>`;
     return;
   }
-  const ctx = { repo, today };
+  const ctx = { repo, today, uid: () => WT.getUid?.() ?? null };
+  let lastGarminKey = '';
   window.__conditionRepo = repo; // デバッグ・テスト用
 
   repo.subscribe(() => render(ctx));
   // 既存アプリ側で体重・目標が変わった（入力タブでの記録・クラウドからの反映など）
   WT.onWeightsChange(() => repo.refreshWeights());
   // クラウドのラン・計画データが届いた
-  WT.onRemoteCondition(({ json, updatedAt }) => {
+  WT.onRemoteCondition(({ json, updatedAt, garmin, garminSyncedAt, garminError }) => {
     try {
       if (repo.receiveRemote(json, updatedAt) === 'push') WT.pushCondition(repo.serialized(), repo.state.meta.updatedAt);
     } catch (e) {
       console.error('remote condition rejected', e);
       WT.showToast('同期データを読み込めませんでした');
+    }
+    // Garmin（GitHub Actions が書き込んだデータ）: 前回と変わったときだけ取り込む
+    const key = `${garminSyncedAt}|${garminError}|${garmin?.length ?? 0}`;
+    if ((garmin || garminSyncedAt) && key !== lastGarminKey) {
+      lastGarminKey = key;
+      const added = repo.receiveGarmin(garmin, garminSyncedAt, garminError);
+      if (added) WT.showToast(`Garmin からランを ${added} 件取り込みました`);
     }
   });
   document.addEventListener('wt:pagechange', (e) => render(ctx, e.detail));

@@ -133,15 +133,29 @@ export function openPresetForm(ctx, { preset = null } = {}) {
 const scale5 = (lo, hi) => [1, 2, 3, 4, 5].map((n) => ({ value: n, label: n === 1 ? `1 ${lo}` : n === 5 ? `5 ${hi}` : String(n) }));
 const SORENESS = [{ value: 0, label: 'なし' }, { value: 1, label: '軽い' }, { value: 2, label: '中' }, { value: 3, label: '強い' }];
 
+/** Garmin の日別データの1行表示 */
+export function garminDailyLine(g) {
+  if (!g) return '';
+  const parts = [];
+  if (g.sleepHours != null) parts.push(`睡眠 ${g.sleepHours}h${g.sleepScore != null ? `（スコア${g.sleepScore}）` : ''}`);
+  if (g.hrv != null) parts.push(`HRV ${g.hrv}ms`);
+  if (g.restingHr != null) parts.push(`安静時心拍 ${g.restingHr}`);
+  if (g.bodyBatteryHigh != null) parts.push(`Body Battery ${g.bodyBatteryHigh}`);
+  return parts.length ? `⌚ ${parts.join(' · ')}` : '';
+}
+
 export function checkinFormHtml(ctx, date) {
   const r = ctx.repo.state.recovery[date] ?? {};
+  const g = ctx.repo.state.garmin?.data?.daily?.[date] ?? null;
+  const gLine = garminDailyLine(g);
   const w = ctx.repo.state.weights[date]?.weight ?? '';
   const prevSleep = ctx.repo.state.recovery[addDays(date, -1)]?.sleepHours;
   const prevWeight = ctx.repo.state.weights[addDays(date, -1)]?.weight;
   return `<form novalidate data-form="checkin">
+    ${gLine ? `<div class="xsmall muted mb8">${esc(gLine)}（Garminから）</div>` : ''}
     <div class="inline-fields">
       <div class="field"><label>体重 (kg)</label><input type="number" name="weight" inputmode="decimal" step="0.1" value="${esc(w)}" placeholder="${prevWeight != null ? fmtKg(prevWeight) : '70.0'}"><div class="err" data-err="weight"></div></div>
-      <div class="field"><label>睡眠時間 (h)</label><input type="number" name="sleepHours" inputmode="decimal" step="0.5" min="0" max="16" value="${esc(r.sleepHours ?? '')}" placeholder="${esc(prevSleep ?? '7')}"><div class="err" data-err="sleepHours"></div></div>
+      <div class="field"><label>睡眠時間 (h)</label><input type="number" name="sleepHours" inputmode="decimal" step="0.5" min="0" max="16" value="${esc(r.sleepHours ?? g?.sleepHours ?? '')}" placeholder="${esc(prevSleep ?? '7')}"><div class="err" data-err="sleepHours"></div></div>
     </div>
     <div class="field"><span class="lbl">睡眠の質</span>${segHtml('sleepQuality', scale5('悪い', '良い'), r.sleepQuality, { compact: true, toggle: true })}</div>
     <div class="field"><span class="lbl">起床時の疲労感</span>${segHtml('fatigue', scale5('元気', '疲労困憊'), r.fatigue, { compact: true, toggle: true })}</div>

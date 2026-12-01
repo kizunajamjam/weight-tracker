@@ -2227,13 +2227,21 @@ function notifyWeightListeners() {
 }
 
 function deliverRemoteCondition(data) {
-  lastRemoteCondition = { json: data.condition || null, updatedAt: data.conditionUpdatedAt || '' };
+  lastRemoteCondition = {
+    json: data.condition || null,
+    updatedAt: data.conditionUpdatedAt || '',
+    // Garmin 同期（GitHub Actions が書き込む）
+    garmin: data.garminData || null,
+    garminSyncedAt: data.garminSyncedAt || '',
+    garminError: data.garminError || null,
+  };
   conditionListeners.forEach(fn => { try { fn(lastRemoteCondition); } catch (e) { console.error(e); } });
 }
 
 window.WT = {
   getRecords: () => records.slice(),
   getProfile: () => ({ heightCm, goalWeight, startDate, goalDate }),
+  getUid: () => (currentUser ? currentUser.uid : null),
   upsertWeight(date, weight) {
     const i = records.findIndex(r => r.date === date);
     if (i >= 0) records[i].weight = weight; else records.push({ date, weight });

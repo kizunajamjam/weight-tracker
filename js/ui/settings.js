@@ -33,6 +33,8 @@ export function renderSettings(root, ctx) {
       <div class="xsmall muted mt8">体重の 0.5〜0.8%/週 が走力を保ちやすい推奨範囲、1%/週 を超えると警告します。</div>
     </div>
 
+    ${garminCard(ctx)}
+
     <div class="card">
       <div class="card-title">データ</div>
       <div class="small mb8">Googleでログインしていれば、ラン・筋トレ・食事・コンディションの記録、練習計画、設定も体重と同じように他の端末と同期されます。念のためのバックアップとして書き出すこともできます。</div>
@@ -42,6 +44,30 @@ export function renderSettings(root, ctx) {
     </div>
   `;
   bind(root, ctx);
+}
+
+const GARMIN_GUIDE = 'https://github.com/kizunajamjam/weight-tracker/blob/master/docs/GARMIN_SETUP.md';
+
+function garminCard(ctx) {
+  const g = ctx.repo.garmin ?? {};
+  const uid = ctx.uid?.();
+  const acts = g.data?.activities?.length ?? 0;
+  const days = Object.keys(g.data?.daily ?? {}).length;
+  const imported = ctx.repo.state.runs.filter((r) => r.externalId?.startsWith('garmin:')).length;
+  let status;
+  if (g.error === 'auth') status = '<div class="notice tone-danger">Garmin のキーが無効か期限切れです。Garmin Connect でキーを作り直し、GitHub の GARMIN_API_KEY を更新してください。</div>';
+  else if (g.error) status = '<div class="notice tone-warn">前回の同期で Garmin からデータを取得できませんでした。しばらくすると自動で再試行されます。</div>';
+  else if (g.syncedAt) status = `<div class="notice tone-good">同期中（最終 ${esc(new Date(g.syncedAt).toLocaleString('ja-JP'))}）</div>`;
+  else status = '<div class="small muted">未設定です。設定すると、Garmin のラン・睡眠・HRV・安静時心拍・Body Battery が自動で取り込まれます（30分〜2時間おき）。</div>';
+  return `<div class="card">
+    <div class="card-title">Garmin 連携</div>
+    ${status}
+    ${g.syncedAt ? `<div class="xsmall muted mt8">取得済み: アクティビティ ${acts}件 · 日別データ ${days}日分 · 取り込んだラン ${imported}件</div>` : ''}
+    <div class="mt8"><a class="link" href="${GARMIN_GUIDE}" target="_blank" rel="noopener">設定手順を見る ›</a></div>
+    ${uid ? `<div class="field mt8"><label>あなたのユーザーID（GitHub の FIREBASE_UID に登録）</label>
+        <div class="row"><input type="text" readonly value="${esc(uid)}" data-uid class="grow"><button class="btn btn-ghost btn-sm" data-act="copy-uid">コピー</button></div></div>`
+      : '<div class="xsmall muted mt8">ユーザーIDを表示するには、「入力」タブで Google ログインしてください。</div>'}
+  </div>`;
 }
 
 function msRow(m) {
@@ -83,6 +109,11 @@ function bind(root, ctx) {
         planBox.querySelector('[data-err="milestones"]').textContent = err instanceof ValidationError ? err.message : '保存に失敗しました';
       }
     }
+  });
+
+  root.querySelector('[data-act="copy-uid"]')?.addEventListener('click', async () => {
+    const v = root.querySelector('[data-uid]').value;
+    try { await navigator.clipboard.writeText(v); toast('コピーしました'); } catch { root.querySelector('[data-uid]').select(); toast('選択した ID をコピーしてください'); }
   });
 
   root.querySelector('[data-act="export"]').addEventListener('click', () => {

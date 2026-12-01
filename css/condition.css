@@ -170,3 +170,6 @@ nav.nav-tabs-many button { padding: 14px 0; font-size: 12.5px; min-width: 0; let
 .ct .st-item { border: 1px solid var(--border); border-radius: 10px; padding: 8px; margin-bottom: 8px; }
 .ct .st-item input[type="number"] { display: inline-block; padding: 8px; text-align: center; }
 .ct .seg button[data-tpl].on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+
+.ct .garmin-mark { font-size: 12px; }
+.ct input[readonly] { font-size: 13px; color: var(--text2); }

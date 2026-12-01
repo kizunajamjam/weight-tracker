@@ -2,7 +2,8 @@
 import { esc, segHtml, bindSeg, toneChip } from './dom.js';
 import { renderChart, dateAxis, GRID, TICK } from './charts.js';
 import { renderRunning } from './running.js';
-import { openStrengthForm, strengthLine, openCheckinForm, recoverySummary } from './careForms.js';
+import { openStrengthForm, strengthLine, openCheckinForm, recoverySummary, garminDailyLine } from './careForms.js';
+import { recoveryWithGarmin } from '../core/summary.js';
 import { STRENGTH_CATEGORIES, WEEKLY_STRENGTH_TARGET, strengthWeekSummary, categoryLastDone, strengthAdvice } from '../core/strength.js';
 import { assessReadiness, READINESS_LEVELS } from '../core/readiness.js';
 import { addDays, formatMD, formatShort, dateRange } from '../core/date.js';
@@ -58,19 +59,21 @@ function renderStrength(root, ctx) {
 
 function renderRecovery(root, ctx) {
   const today = ctx.today();
-  const rec = ctx.repo.state.recovery;
-  const dates = Object.keys(rec).filter((d) => d <= today).sort().reverse();
+  const manual = ctx.repo.state.recovery;
+  const gDaily = ctx.repo.state.garmin?.data?.daily ?? {};
+  const rec = recoveryWithGarmin(ctx.repo.state); // 手入力がない日は Garmin の睡眠時間で補う
+  const dates = [...new Set([...Object.keys(manual), ...Object.keys(gDaily)])].filter((d) => d <= today).sort().reverse();
   const last7 = dateRange(addDays(today, -6), today).map((d) => rec[d]?.sleepHours).filter((v) => v != null);
   const avgSleep = last7.length ? Math.round((last7.reduce((a, b) => a + b, 0) / last7.length) * 10) / 10 : null;
-  const readiness = assessReadiness({ runs: ctx.repo.state.runs, today, recovery: rec });
+  const readiness = assessReadiness({ runs: ctx.repo.state.runs, today, recovery: rec, garminDaily: gDaily });
   const rl = READINESS_LEVELS[readiness.level];
   root.innerHTML = `
-    <button class="btn btn-primary btn-block mb8" data-act="add">${rec[today] ? '今日のコンディションを編集' : '＋ 今日のコンディションを記録'}</button>
+    <button class="btn btn-primary btn-block mb8" data-act="add">${manual[today] ? '今日のコンディションを編集' : '＋ 今日のコンディションを記録'}</button>
     <div class="card">
       <div class="card-title">今日の状態 <span class="chip tone-${rl.tone}">${rl.icon} ${esc(rl.label)}</span></div>
       <div class="stats">
         <div class="stat"><div class="lbl">直近7日の平均睡眠</div><div class="val">${avgSleep ?? '--'}<span class="unit">時間</span></div><div class="sub">${last7.length}日分</div></div>
-        <div class="stat"><div class="lbl">記録日数</div><div class="val">${dates.length}<span class="unit">日</span></div></div>
+        <div class="stat"><div class="lbl">記録日数</div><div class="val">${Object.keys(manual).length}<span class="unit">日</span></div>${Object.keys(gDaily).length ? `<div class="sub">⌚ Garmin ${Object.keys(gDaily).length}日分</div>` : ''}</div>
       </div>
       ${readiness.reasons.map((r) => `<div class="notice tone-${r.tone}">${esc(r.text)}</div>`).join('')}
     </div>
@@ -78,7 +81,7 @@ function renderRecovery(root, ctx) {
       <div class="xsmall muted mt4">棒＝睡眠時間、線＝起床時の疲労感（1 元気〜5 疲労困憊）</div></div>` : ''}
     <div class="card"><div class="card-title">記録（タップで編集・削除）</div>
       ${dates.slice(0, ui.recoveryLimit).map((d) => `<div class="list-item clickable" data-rec="${d}">
-        <div class="main"><div class="title">${esc(formatMD(d))}</div><div class="meta">${esc(recoverySummary(rec[d]))}</div></div><span class="muted">›</span></div>`).join('')
+        <div class="main"><div class="title">${esc(formatMD(d))}</div>${manual[d] ? `<div class="meta">${esc(recoverySummary(manual[d]))}</div>` : ''}${gDaily[d] ? `<div class="meta">${esc(garminDailyLine(gDaily[d]))}</div>` : ''}</div><span class="muted">›</span></div>`).join('')
         || '<div class="empty-state">まだ記録がありません。<br>朝、体重と一緒に30秒で記録できます。</div>'}
       ${dates.length > ui.recoveryLimit ? '<button class="btn btn-ghost btn-block mt8" data-act="more">さらに表示</button>' : ''}
     </div>`;
