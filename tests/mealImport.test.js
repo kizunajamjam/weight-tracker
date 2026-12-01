@@ -59,3 +59,11 @@ test('崩れた答え（スマート引用符・meals が { } になっている
   assert.equal(r.meals[0].presetId, 'p0', '登録メニュー（ソイプロテイン 20g）');
   assert.match(buildMealPrompt({ date: '2026-12-01', text: '' }), /```json/);
 });
+
+test('文字列の中の “ ” はそのまま。登録メニューは名前と量が同じときだけ使う', () => {
+  const reply = '{"date":"2026-12-01","meals":[{"slot":"lunch","name":"“月見”そば","amount":"1杯","kcal":420,"protein":16,"fat":8,"carbs":70,"salt":5},{"slot":"dinner","name":"ごはん","amount":"大盛り150g×2","kcal":468,"protein":7.6,"fat":1,"carbs":111,"salt":0}]}';
+  const r = parseMealReply(reply, { defaultDate: '2026-12-01', today: '2026-12-01', presets });
+  assert.equal(r.meals[0].name, '“月見”そば');
+  assert.equal(r.meals[1].kcal, 468, '量が違うので AI の値');
+  assert.equal(r.meals[1].presetId, null);
+});

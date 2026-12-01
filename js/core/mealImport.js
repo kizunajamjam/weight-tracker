@@ -57,7 +57,11 @@ ${(text || '').trim() || '（ここに食べたものを書いてください）
 
 /** iPhone のスマート句読点（“ ” ‘ ’）や全角の記号を、JSON の記号に直す */
 function fixQuotes(s) {
-  return String(s ?? '').replace(/[“”„‟″＂]/g, '"').replace(/[‘’‚‛]/g, "'").replace(/：/g, ':').replace(/，/g, ',').replace(/｛/g, '{').replace(/｝/g, '}').replace(/［/g, '[').replace(/］/g, ']');
+  // 区切りの位置（{ [ , : の後、: , } ] の前）にある曲がった引用符だけを直す。文字列の中の「“月見”そば」などは残す
+  return String(s ?? '')
+    .replace(/([{[,:]\s*)[“”„‟″＂]/g, '$1"')
+    .replace(/[“”„‟″＂](\s*[:,}\]])/g, '"$1')
+    .replace(/｛/g, '{').replace(/｝/g, '}').replace(/［/g, '[').replace(/］/g, ']');
 }
 
 const tryParse = (raw) => {
@@ -79,9 +83,22 @@ function balancedObjects(s) {
   return out;
 }
 
+function sliceJson(s) {
+  const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const body = fence ? fence[1] : s;
+  const a = body.indexOf('{'); const b = body.indexOf('[');
+  const start = a < 0 ? b : b < 0 ? a : Math.min(a, b);
+  const end = Math.max(body.lastIndexOf('}'), body.lastIndexOf(']'));
+  return start < 0 || end <= start ? null : body.slice(start, end + 1);
+}
+
 /** 答えの中から JSON の部分を取り出す。形が崩れていても、1品ずつの { … } を拾って組み立て直す */
 export function extractJson(text) {
-  const s = fixQuotes(text);
+  const plain = String(text ?? '');
+  const first = sliceJson(plain);
+  const direct = first && tryParse(first);
+  if (direct) return direct; // 崩れていなければ、そのまま読む
+  const s = fixQuotes(plain);
   const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const body = fence ? fence[1] : s;
   const a = body.indexOf('{'); const b = body.indexOf('[');
@@ -131,7 +148,7 @@ export function parseMealReply(text, { defaultDate, today, presets = [], existin
       nutr[n.key] = v == null ? 0 : n.digits === 0 ? Math.round(v) : Math.round(v * 10) / 10;
     }
     // よく食べるメニューと同じ名前・同じ量なら、登録してある値を使う
-    const p = presets.find((x) => norm(x.name) === norm(name) && (!amount || norm(x.amount) === norm(amount) || norm(amount).includes(norm(x.amount))));
+    const p = presets.find((x) => norm(x.name) === norm(name) && (!amount || norm(x.amount) === norm(amount)));
     const input = p
       ? { date: d, slot, name: p.name, amount: p.amount, presetId: p.id ?? null, kcal: p.kcal, protein: p.protein, fat: p.fat, carbs: p.carbs, salt: p.salt }
       : { date: d, slot, name, amount, ...nutr };

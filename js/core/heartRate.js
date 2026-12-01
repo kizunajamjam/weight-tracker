@@ -32,9 +32,10 @@ export function hrBasis(state, today) {
   for (const r of state.runs ?? []) consider(r.maxHr, r.date);
   const daily = state.garmin?.data?.daily ?? {};
   let rest = null;
-  for (let i = 0; i < 7 && rest == null; i++) rest = daily[addDays(today, -i)]?.restingHr7d ?? null;
+  const okRest = (v) => Number.isFinite(v) && v >= 30 && v <= 100;
+  for (let i = 0; i < 7 && rest == null; i++) { const v = daily[addDays(today, -i)]?.restingHr7d; if (okRest(v)) rest = v; }
   if (rest == null) {
-    const xs = Array.from({ length: 14 }, (_, i) => daily[addDays(today, -i)]?.restingHr).filter((v) => Number.isFinite(v) && v >= 30 && v <= 100).sort((a, b) => a - b);
+    const xs = Array.from({ length: 14 }, (_, i) => daily[addDays(today, -i)]?.restingHr).filter(okRest).sort((a, b) => a - b);
     if (xs.length >= 3) rest = xs[Math.floor(xs.length / 2)];
   }
   if (!best || rest == null || best.v - rest < 60) return null;

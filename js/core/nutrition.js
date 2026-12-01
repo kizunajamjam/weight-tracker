@@ -72,8 +72,8 @@ export function dailyTargets({ weightKg, session, daysToRace = Infinity, setting
   // 目標のレンジ [下限, 上限]。目標値（真ん中の目安）はこの中に入る
   const ranges = {
     kcal: [r10(kcal * 0.92), r10(kcal * 1.05)],                                    // 減らしすぎ・食べすぎの間
-    protein: [Math.round(weightKg * 1.8), Math.round(weightKg * 2.4)],              // 体重×1.8〜2.4g
-    fat: [Math.round(weightKg * 0.6), Math.round(weightKg * 1.0)],                  // 体重×0.6〜1.0g
+    protein: [Math.round(Math.min(weightKg * 1.8, protein * 0.9)), Math.round(Math.max(weightKg * 2.4, protein * 1.2))], // 体重×1.8〜2.4g（設定の目標は必ず含む）
+    fat: [Math.round(Math.min(weightKg * 0.6, fat * 0.75)), Math.round(Math.max(weightKg * 1.0, fat * 1.25))],             // 体重×0.6〜1.0g（同上）
     carbs: [Math.max(carbFloor, Math.round(carbs * 0.85)), Math.round(Math.max(carbs, carbFloor) * 1.15)], // 練習内容の下限は必ず
     salt: [0, settings.saltMaxG],
   };

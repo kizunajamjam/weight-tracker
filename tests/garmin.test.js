@@ -182,3 +182,11 @@ test('タイムトライアルの日: 5km 前後のアクティビティだけ�
   assert.equal(inferRunType({ distanceKm: 9.1 }, tt), 'easy', '1本で記録した場合は全力区間がわからない');
   assert.equal(inferRunType({ distanceKm: 10, eventType: 'race' }, tt), 'race', 'Garmin でレースにしたものはレース');
 });
+
+test('食事のまとめて記録: 1つでもおかしければ何も記録しない', () => {
+  const repo = new Repo(new MemStorage(), () => '2026-12-01');
+  const ok = { date: '2026-12-01', slot: 'lunch', name: 'ごはん', amount: '', kcal: 234, protein: 3.8, fat: 0.5, carbs: 55.7, salt: 0 };
+  assert.throws(() => repo.importMeals([ok, { ...ok, date: '2026-12-05' }]));
+  assert.equal(repo.state.meals.length, 0);
+  assert.equal(repo.importMeals([ok]), 1);
+});

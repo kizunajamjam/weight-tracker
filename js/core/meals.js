@@ -114,6 +114,7 @@ export function intakeAdvice(ev, dayType, { complete = false } = {}) {
   if (ev.carbs.status === 'low') out.push({ tone: 'warn', text: `炭水化物が目安（${ev.carbs.min}〜${ev.carbs.max}g）より ${ev.carbs.remaining}g 少なめでした。${dayType === 'rest' ? '' : '練習日は特に、'}不足すると疲労回復と走力が落ちます。ごはん・バナナ・オートミールなどを追加しましょう。` });
   if (ev.kcal.status === 'low') out.push({ tone: 'warn', text: `カロリーが目安（${ev.kcal.min.toLocaleString()}〜${ev.kcal.max.toLocaleString()}kcal）より少なめです。減らしすぎは筋量低下・怪我の原因になります。` });
   if (ev.fat.status === 'high') out.push({ tone: 'danger', text: `脂質が目安の上限（${ev.fat.max}g）より ${ev.fat.over}g 多めです。揚げ物・脂身・ドレッシングを控えると減らしやすくなります。` });
+  if (ev.fat.status === 'low') out.push({ tone: 'warn', text: `脂質が目安（${ev.fat.min}〜${ev.fat.max}g）より ${ev.fat.remaining}g 少なめでした。少なすぎるとホルモンや体調に響きます。卵・魚・ナッツ・オリーブオイルなどで少し足しましょう。` });
   if (ev.salt.status === 'high') out.push({ tone: 'danger', text: `食塩が上限（${ev.salt.max}g）より ${ev.salt.over}g 多めです。汁物・麺類のスープ・加工食品に注意しましょう。` });
   if (ev.kcal.status === 'high') out.push({ tone: 'danger', text: `カロリーが目安の上限（${ev.kcal.max.toLocaleString()}kcal）を ${ev.kcal.over}kcal 超えています。間食や脂質の多い食品を見直しましょう。` });
   if (!out.length && complete) out.push({ tone: 'good', text: '目標どおりの食事ができました。' });

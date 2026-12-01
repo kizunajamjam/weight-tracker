@@ -93,12 +93,14 @@ function prompt(ctx) {
 async function onAi(act, el, root, ctx, today) {
   if (act === 'ai-copy' || act === 'ai-open') {
     const text = prompt(ctx);
-    try { await navigator.clipboard.writeText(text); toast('AI への文をコピーしました。AI に貼り付けて送ってください'); } catch { toast('コピーできませんでした'); }
+    // タップの直後（await の前）にコピーと新しいタブを始める。待ってからだと iPhone でブロックされる
+    const copying = navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('no clipboard'));
     if (act === 'ai-open') {
       const q = encodeURIComponent(text);
       const url = el.dataset.target === 'claude' ? `https://claude.ai/new?q=${q}` : `https://chatgpt.com/?q=${q}`;
       window.open(url, '_blank', 'noopener');
     }
+    try { await copying; toast('AI への文をコピーしました。AI に貼り付けて送ってください'); } catch { toast('コピーできませんでした'); }
     return;
   }
   if (act === 'ai-paste') {
@@ -110,7 +112,11 @@ async function onAi(act, el, root, ctx, today) {
     return renderMeals(root, ctx);
   }
   if (act === 'ai-import' && ui.aiResult?.ok) {
-    const n = ctx.repo.importMeals(ui.aiResult.meals);
+    let n;
+    try { n = ctx.repo.importMeals(ui.aiResult.meals); } catch (err) {
+      toast(`記録できませんでした: ${Object.values(err.errors ?? {})[0] ?? err.message}`);
+      return;
+    }
     ui.date = ui.aiResult.date;
     ui.aiText = ''; ui.aiReply = ''; ui.aiResult = null; ui.aiOpen = false;
     toast(`${n}品を記録しました`);

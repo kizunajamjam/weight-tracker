@@ -80,3 +80,15 @@ test('目安のレンジ: 下限〜上限に入っていれば適正。タンパ
   assert.equal(mid.protein.remaining, 66);
   assert.equal(mid.protein.toMax, 108);
 });
+
+test('脂質が少なすぎる日はアドバイスを出す。レンジは設定の目標を必ず含む', async () => {
+  const { dailyTargets } = await import('../js/core/nutrition.js');
+  const { DEFAULT_SETTINGS } = await import('../js/core/config.js');
+  const t = dailyTargets({ weightKg: 70, session: null, settings: DEFAULT_SETTINGS.nutrition });
+  const ev = evaluateIntake({ kcal: t.ranges.kcal[0] + 20, protein: 150, fat: 30, carbs: t.ranges.carbs[0] + 5, salt: 5 }, t, { complete: true });
+  const adv = intakeAdvice(ev, 'rest', { complete: true });
+  assert.match(adv[0].text, /脂質が目安/);
+  assert.ok(!adv.some((a) => a.tone === 'good'));
+  const t2 = dailyTargets({ weightKg: 70, session: null, settings: { ...DEFAULT_SETTINGS.nutrition, fatGPerKg: 1.2 } });
+  assert.ok(t2.ranges.fat[0] <= t2.fat && t2.fat <= t2.ranges.fat[1]);
+});

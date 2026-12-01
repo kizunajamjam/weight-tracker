@@ -29,3 +29,8 @@ test('練習の流れに心拍の目安も付く', () => {
   assert.deepEqual(st[1].hr, hr.threshold);
   assert.deepEqual(st[0].hr, hr.easy, 'ウォームアップはジョグの心拍');
 });
+
+test('おかしな安静時心拍（7日平均が 0 など）は使わない', () => {
+  const state = { garmin: { data: { activities: [{ date: '2026-11-10', maxHr: 188 }], daily: { ...daily, '2026-12-01': { restingHr: 50, restingHr7d: 0 } } } }, runs: [] };
+  assert.equal(hrBasis(state, '2026-12-01').restHr, 50);
+});

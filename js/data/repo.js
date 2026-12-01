@@ -272,7 +272,9 @@ export class Repo {
   plannedOn(date) {
     const p = this.state.planSessions.find((x) => x.date === date && !x.optional) ?? this.state.planSessions.find((x) => x.date === date);
     if (!p) return null;
-    return p.adjustment?.applied ? { type: p.adjustment.to.type, distanceKm: p.adjustment.to.distanceKm } : { type: p.type, distanceKm: p.distanceKm, tt: !!p.tt };
+    return p.adjustment?.applied
+      ? { type: p.adjustment.to.type, distanceKm: p.adjustment.to.distanceKm, tt: !!p.tt && p.adjustment.to.type === 'race' }
+      : { type: p.type, distanceKm: p.distanceKm, tt: !!p.tt };
   }
 
   /**
@@ -280,8 +282,9 @@ export class Repo {
    * ユーザーが編集したラン（updatedAt が作成時と違う）は変更しない。
    */
   retypeGarminRunsOnce() {
-    if (this.state.meta.garminRetyped >= 1) return 0;
-    this.state.meta.garminRetyped = 1;
+    // 版 2: タイムトライアルの日の推定を追加
+    if (this.state.meta.garminRetyped >= 2) return 0;
+    this.state.meta.garminRetyped = 2;
     let changed = 0;
     for (const r of this.state.runs) {
       if (r.source !== 'garmin' || r.updatedAt !== r.createdAt) continue;
@@ -505,9 +508,16 @@ export class Repo {
 
   /** AI の答えから読み取った食事をまとめて記録 */
   importMeals(list) {
-    for (const m of list) this.addMealSilently(m);
-    if (list.length) this.persist();
-    return list.length;
+    // 先に全部を確かめる（途中で失敗して一部だけ入るのを防ぐ）
+    const checked = list.map((m) => {
+      const res = validateMeal(m, { today: this.today() });
+      if (!res.ok) throw new ValidationError(res.errors);
+      return res.value;
+    });
+    const now = new Date().toISOString();
+    for (const v of checked) this.state.meals.push({ id: newId(), ...v, createdAt: now, updatedAt: now });
+    if (checked.length) this.persist();
+    return checked.length;
   }
 
   /** 前日の同じ区分の食事をコピー */
