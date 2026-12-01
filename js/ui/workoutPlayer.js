@@ -1,0 +1,237 @@
+// 筋トレの音声ガイド（カウントダウン・テンポ・休憩を音と声で案内）
+//
+// - 開始ボタンのタップで音（Web Audio）と読み上げ（speechSynthesis）を有効にする（iPhone はタップが必要）
+// - 画面が消えないよう Wake Lock を使う。アプリが裏に回ったら自動で一時停止
+// - 時間は performance.now() の差で計算する（タイマーの遅れで狂わない）
+
+import { esc, toast } from './dom.js';
+import { buildTimeline, timelineSec, repPosition } from '../core/workoutSession.js';
+import { STRENGTH_MENUS } from '../core/strengthPlan.js';
+
+let audio = null;
+const FREQ = { down: 440, up: 880, hold: 660, tick: 1000, go: 1320, end: 523 };
+
+function beep(kind = 'tick', ms = 120) {
+  if (!audio) return;
+  try {
+    const o = audio.createOscillator();
+    const g = audio.createGain();
+    o.frequency.value = FREQ[kind] ?? 880;
+    o.type = 'sine';
+    g.gain.setValueAtTime(0.0001, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.4, audio.currentTime + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + ms / 1000);
+    o.connect(g).connect(audio.destination);
+    o.start();
+    o.stop(audio.currentTime + ms / 1000 + 0.02);
+  } catch { /* 音が出せなくても続行 */ }
+}
+
+function say(text, opts) {
+  if (!opts.voice || !('speechSynthesis' in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ja-JP';
+    u.rate = 1.1;
+    const v = speechSynthesis.getVoices().find((x) => x.lang?.startsWith('ja'));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch { /* 読み上げできなくても続行 */ }
+}
+
+const fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+
+/**
+ * 音声ガイドを開く
+ * @param {object} menu STRENGTH_MENUS の1つ
+ * @param {{ onFinish?: () => void }} [hooks]
+ */
+export function openWorkoutPlayer(menu, { onFinish } = {}) {
+  const ov = document.createElement('div');
+  ov.className = 'sheet-overlay ct wplayer-overlay';
+  const maxSetsOf = Math.max(...menu.items.map((it) => it.sets));
+  const opts = { voice: true, maxSets: null };
+  ov.innerHTML = `<div class="sheet wplayer" role="dialog" aria-modal="true" aria-label="${esc(menu.title)}">
+    <div class="sheet-head"><h2>${esc(menu.title)}</h2><button class="icon-btn" data-wp="close" aria-label="閉じる">✕</button></div>
+    <div data-wp-body></div></div>`;
+  document.body.appendChild(ov);
+  const body = ov.querySelector('[data-wp-body]');
+
+  let steps = [];
+  let idx = 0;
+  let stepStart = 0;      // 現在のステップを始めた時刻（一時停止分を差し引く）
+  let pausedAt = null;
+  let timer = null;
+  let lock = null;
+  let last = { idx: -1, rep: 0, phase: -1, sec: -1 };
+
+  const requestLock = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch { lock = null; } };
+  const releaseLock = () => { try { lock?.release(); } catch { /* なし */ } lock = null; };
+  const onVis = () => { if (document.hidden && timer && pausedAt == null) pause(); else if (!document.hidden && timer) requestLock(); };
+  document.addEventListener('visibilitychange', onVis);
+
+  const close = () => {
+    clearInterval(timer); timer = null; releaseLock();
+    try { speechSynthesis.cancel(); } catch { /* なし */ }
+    document.removeEventListener('visibilitychange', onVis);
+    ov.remove();
+  };
+
+  // ---------- 開始前 ----------
+  const renderStart = () => {
+    const total = Math.round(timelineSec(buildTimeline(menu, { maxSets: opts.maxSets })) / 60);
+    body.innerHTML = `
+      <div class="small">声とビープ音で、カウントダウン・動きのテンポ・休憩を案内します。</div>
+      <ul class="how-steps xsmall mt8">
+        <li>低い音＝下ろす（ゆっくり）、高い音＝上げる、中くらいの音＝止める</li>
+        <li>回数は声で数えます。休憩の残り3秒でピッ・ピッ・ピッ</li>
+        <li>マナーモードだと音が出ないことがあります。音量も確認してください</li>
+      </ul>
+      <label class="row small mt8"><input type="checkbox" data-wp-opt="voice" ${opts.voice ? 'checked' : ''} style="width:auto"> 声で案内する（オフならビープ音だけ）</label>
+      ${maxSetsOf > 2 ? `<label class="row small mt4"><input type="checkbox" data-wp-opt="less" ${opts.maxSets ? 'checked' : ''} style="width:auto"> 今日は2セット（2周）にする</label>` : ''}
+      <div class="xsmall muted mt8">所要 約${total}分</div>
+      <button class="btn btn-primary btn-block mt12" data-wp="start">▶ スタート</button>`;
+  };
+
+  // ---------- 再生中 ----------
+  const renderPlaying = () => {
+    body.innerHTML = `
+      <div class="wp-sub xsmall muted" data-wp-sub></div>
+      <div class="wp-title" data-wp-title></div>
+      <div class="wp-phase" data-wp-phase></div>
+      <div class="wp-big" data-wp-big></div>
+      <div class="wp-bar"><div data-wp-bar></div></div>
+      <div class="xsmall muted center mt4" data-wp-next></div>
+      <div class="btn-row mt12">
+        <button class="btn btn-ghost" data-wp="prev">⏮ 戻る</button>
+        <button class="btn btn-primary" data-wp="pause">⏸ 一時停止</button>
+        <button class="btn btn-ghost" data-wp="skip">⏭ 次へ</button>
+      </div>`;
+  };
+
+  const el = (k) => body.querySelector(`[data-wp-${k}]`);
+
+  const startStep = (i) => {
+    idx = i;
+    stepStart = performance.now();
+    pausedAt = null;
+    last = { idx: -1, rep: 0, phase: -1, sec: -1 };
+    if (idx >= steps.length) return finish();
+    const st = steps[idx];
+    if (st.kind === 'prep') say(st.say, opts);
+    else if (st.kind === 'rest') say(st.say, opts);
+    else if (st.kind === 'hold') { beep('go', 250); say('スタート', opts); }
+  };
+
+  const tick = () => {
+    if (pausedAt != null || idx >= steps.length) return;
+    const st = steps[idx];
+    const elapsed = (performance.now() - stepStart) / 1000;
+    const left = st.sec - elapsed;
+    if (left <= 0) { startStep(idx + 1); return; }
+    const secLeft = Math.ceil(left);
+    el('sub').textContent = `${st.sub ?? ''}　${idx + 1}/${steps.length}`;
+    el('title').textContent = st.kind === 'rest' ? '休憩' : st.title;
+    el('bar').style.width = `${Math.min(100, (elapsed / st.sec) * 100)}%`;
+    const nxt = steps.slice(idx + 1).find((x) => x.kind !== 'rest');
+    el('next').textContent = st.kind === 'rest' ? (st.sub ?? '') : nxt ? `次: ${nxt.title}${nxt.sub ? `（${nxt.sub}）` : ''}` : '最後の種目です';
+
+    if (st.kind === 'reps') {
+      const pos = repPosition(st, elapsed);
+      el('phase').textContent = pos.label;
+      el('phase').dataset.tone = pos.tone;
+      el('big').innerHTML = `${pos.rep}<span class="wp-of">/${st.reps}回</span>`;
+      if (pos.rep !== last.rep || pos.phase !== last.phase) {
+        beep(pos.tone, pos.phase === 0 ? 160 : 110);
+        if (pos.phase === 0) say(String(pos.rep), opts);
+        else if (pos.rep === 1) say(pos.label, opts); // 1回目だけ動きも声で
+      }
+      last = { ...last, rep: pos.rep, phase: pos.phase };
+    } else {
+      el('phase').textContent = st.kind === 'prep' ? '準備' : st.kind === 'rest' ? '' : 'キープ';
+      el('phase').dataset.tone = st.kind === 'hold' ? 'hold' : '';
+      el('big').textContent = st.kind === 'rest' || st.kind === 'hold' ? fmt(secLeft) : String(secLeft);
+      if (secLeft !== last.sec) {
+        if (secLeft <= 3) beep(secLeft === 1 && st.kind !== 'hold' ? 'go' : 'tick', secLeft === 1 ? 200 : 100);
+        if (st.kind === 'hold' && secLeft === 10 && st.sec > 15) say('あと10秒', opts);
+        if (st.kind === 'rest' && secLeft === 10) say('あと10秒', opts);
+      }
+      last.sec = secLeft;
+    }
+  };
+
+  const pause = () => {
+    if (pausedAt != null) return;
+    pausedAt = performance.now();
+    try { speechSynthesis.cancel(); } catch { /* なし */ }
+    const b = body.querySelector('[data-wp="pause"]');
+    if (b) b.textContent = '▶ 再開';
+  };
+  const resume = () => {
+    if (pausedAt == null) return;
+    stepStart += performance.now() - pausedAt;
+    pausedAt = null;
+    const b = body.querySelector('[data-wp="pause"]');
+    if (b) b.textContent = '⏸ 一時停止';
+  };
+
+  const finish = () => {
+    clearInterval(timer); timer = null; releaseLock();
+    beep('end', 300); setTimeout(() => beep('go', 400), 320);
+    say('お疲れさまでした', opts);
+    body.innerHTML = `<div class="center mt12"><div class="wp-big">🎉</div><div class="mid">お疲れさまでした！</div></div>
+      ${onFinish ? '<button class="btn btn-primary btn-block mt12" data-wp="record">✓ 記録する</button>' : ''}
+      <button class="btn btn-ghost btn-block mt8" data-wp="close">閉じる</button>`;
+  };
+
+  ov.addEventListener('click', (e) => {
+    const optEl = e.target.closest('[data-wp-opt]');
+    if (optEl) {
+      if (optEl.dataset.wpOpt === 'voice') opts.voice = optEl.checked;
+      if (optEl.dataset.wpOpt === 'less') { opts.maxSets = optEl.checked ? 2 : null; renderStart(); }
+      return;
+    }
+    const act = e.target.closest('[data-wp]')?.dataset.wp;
+    if (!act) return;
+    if (act === 'close') {
+      if (timer && !confirm('ガイドを終了しますか？')) return;
+      close();
+    } else if (act === 'start') {
+      try { audio ??= new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); } catch { audio = null; }
+      say('はじめます', opts); // タップの中で一度鳴らして、読み上げを有効にする
+      steps = buildTimeline(menu, { maxSets: opts.maxSets });
+      renderPlaying();
+      requestLock();
+      startStep(0);
+      timer = setInterval(tick, 100);
+      tick();
+    } else if (act === 'pause') {
+      if (pausedAt == null) pause(); else resume();
+    } else if (act === 'skip') {
+      startStep(idx + 1);
+    } else if (act === 'prev') {
+      // 今のステップの始め（2秒以内なら1つ前）へ
+      const back = (performance.now() - stepStart) / 1000 < 2 ? Math.max(0, idx - 1) : idx;
+      startStep(back);
+    } else if (act === 'record') {
+      onFinish?.({ maxSets: opts.maxSets });
+      close();
+      toast('筋トレを記録しました');
+    }
+  });
+
+  renderStart();
+}
+
+/** 予定のメニュー（key）の音声ガイドを開き、終わったら date の筋トレとして記録できるようにする */
+export function startStrengthGuide(ctx, menuKey, date) {
+  const menu = STRENGTH_MENUS[menuKey];
+  if (!menu) return;
+  openWorkoutPlayer(menu, {
+    onFinish: ({ maxSets }) => {
+      const items = menu.items.map((it) => ({ ...it, sets: maxSets ? Math.min(it.sets, maxSets) : it.sets }));
+      ctx.repo.addStrengthFromMenu({ ...menu, items }, date);
+    },
+  });
+}

@@ -34,6 +34,9 @@ export const EXERCISES = Object.freeze([
   { id: 'pikepushup', name: 'パイクプッシュアップ', category: 'upper', unit: 'reps' },
 ]);
 
+/** 左右それぞれ行う種目 */
+export const UNILATERAL = Object.freeze(new Set(['bulgarian', 'lunge', 'stepup', 'slhipbridge', 'slrdl', 'clamshell', 'copenhagen', 'sideplank']));
+
 export const EXERCISE_BY_ID = Object.freeze(Object.fromEntries(EXERCISES.map((e) => [e.id, e])));
 
 // よく使う組み合わせ（ワンタップで入力）

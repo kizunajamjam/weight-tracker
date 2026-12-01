@@ -13,6 +13,7 @@ import { STATUS_LABELS } from '../core/plan.js';
 import { STRENGTH_MENUS } from '../core/strengthPlan.js';
 import { stepsHtml, strengthPlanHtml } from './planExtras.js';
 import { openExerciseGuide } from './exerciseGuide.js';
+import { startStrengthGuide } from './workoutPlayer.js';
 import { paceRangeFor } from '../core/fitness.js';
 import { openCheckinForm, recoverySummary, garminDailyLine, openStrengthForm, strengthLine, openQuickAdd, guessSlot } from './careForms.js';
 import { setTrainingTab } from './training.js';
@@ -182,6 +183,7 @@ function bind(root, ctx, vm) {
     else if (act === 'open-stretch') openStretchSheet(ctx, vm.today);
     else if (act === 'record-strength') openStrengthForm(ctx, {});
     else if (act === 'exercise-how') openExerciseGuide(e.target.closest('[data-act]').dataset.ex);
+    else if (act === 'strength-guide') startStrengthGuide(ctx, e.target.closest('[data-act]').dataset.menu, vm.today);
     else if (act === 'strength-done' || act === 'strength-edit') {
       const menu = STRENGTH_MENUS[e.target.closest('[data-act]').dataset.menu];
       if (!menu) return;

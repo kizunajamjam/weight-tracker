@@ -57,3 +57,22 @@ test('メニューの順番: 難しい種目を先に、体幹は最後。進め
   assert.equal(ids('baseA').at(-1), 'plank', '体幹は最後');
   assert.equal(STRENGTH_MENUS.circuitC.format, 'circuit');
 });
+
+test('音声ガイドのタイムライン: 準備 → 回数（テンポ）→ 休憩。片脚は左右。サーキットは周回', async () => {
+  const { STRENGTH_MENUS } = await import('../js/core/strengthPlan.js');
+  const { buildTimeline, repPosition, timelineSec } = await import('../js/core/workoutSession.js');
+  const t = buildTimeline(STRENGTH_MENUS.baseA);
+  assert.deepEqual(t.slice(0, 5).map((s) => s.kind), ['prep', 'reps', 'prep', 'reps', 'rest']);
+  assert.equal(t[1].sub, '1/3セット・右脚');
+  assert.equal(t[3].sub, '1/3セット・左脚');
+  assert.equal(t[1].sec, 8 * 3, 'ブルガリアン: 下ろす2秒＋上げる1秒 × 8回');
+  assert.equal(t[4].sec, 75, '脚の種目のセット間は75秒');
+  assert.ok(!t.at(-1).kind.includes('rest'), '最後は休憩で終わらない');
+  const two = buildTimeline(STRENGTH_MENUS.baseA, { maxSets: 2 });
+  assert.ok(timelineSec(two) < timelineSec(t));
+  const pos = repPosition(t[1], 4.5); // 2回目の「下ろす」
+  assert.deepEqual([pos.rep, pos.label], [2, '下ろす']);
+  const c = buildTimeline(STRENGTH_MENUS.circuitC);
+  assert.equal(c.filter((s) => s.kind === 'rest').length, 2, '3周で休憩は2回');
+  assert.ok(c.filter((s) => s.kind === 'rest').every((s) => s.sec === 60));
+});

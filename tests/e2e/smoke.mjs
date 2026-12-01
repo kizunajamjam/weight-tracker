@@ -76,6 +76,22 @@ assert.equal(await ls('weight_records'), JSON.stringify(RECORDS), '起動した�
 assert.ok((await cond()).planSessions.length > 30, '練習計画が生成される');
 await shot('01-home');
 
+// 筋トレの音声ガイド（開始 → テンポ表示 → 最後までスキップ → 記録せずに閉じる）
+await page.click('#ct-home [data-act="strength-guide"]');
+await page.waitForSelector('.wplayer [data-wp="start"]');
+await page.click('.wplayer [data-wp-opt="less"]');
+await page.waitForSelector('.wplayer >> text=今日は2セット');
+await page.click('.wplayer [data-wp="start"]');
+await page.waitForSelector('.wplayer [data-wp-title]:has-text("ブルガリアンスクワット")');
+await page.click('.wplayer [data-wp="skip"]'); // 準備を飛ばして1セット目へ
+await page.waitForSelector('.wplayer [data-wp-big]:has-text("/8回")');
+await page.waitForTimeout(400);
+await shot('01c-strength-guide');
+for (let i = 0; i < 80 && !(await page.$('.wplayer [data-wp="record"]')); i++) await page.click('.wplayer [data-wp="skip"]');
+await page.waitForSelector('.wplayer >> text=お疲れさまでした');
+await page.click('.wplayer .btn[data-wp="close"]');
+await page.waitForSelector('.wplayer', { state: 'detached' });
+
 // 2) 朝のチェックイン（体重 + 体調）→ 体重は既存の records と「入力」タブの一覧に反映
 await page.fill('[data-form="quick-weight"] [name="weight"]', '999');
 await page.click('[data-form="quick-weight"] button[type="submit"]');

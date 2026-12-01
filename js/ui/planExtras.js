@@ -3,6 +3,7 @@ import { esc } from './dom.js';
 import { fmtPace } from '../core/running.js';
 import { exerciseLink } from './exerciseGuide.js';
 import { FORMATS } from '../core/strengthPlan.js';
+import { UNILATERAL } from '../core/strength.js';
 
 const pace = (p) => (p ? ` <span class="muted">${fmtPace(p[0])}〜${fmtPace(p[1])}/km</span>` : '');
 
@@ -14,7 +15,7 @@ export function stepsHtml(steps, { open = true } = {}) {
     ${steps.map((s, i) => `<div class="xsmall wstep">${nums[i] ?? `${i + 1}.`} ${esc(s.text)}${pace(s.pace)}</div>`).join('')}</details>`;
 }
 
-const amount = (it, circuit) => `${circuit ? '' : `${it.sets}セット × `}${it.reps}${it.unit === 'sec' ? '秒' : '回'}${['bulgarian', 'lunge', 'stepup', 'slhipbridge', 'slrdl', 'clamshell', 'copenhagen', 'sideplank'].includes(it.exerciseId) ? '（左右それぞれ）' : ''}`;
+const amount = (it, circuit) => `${circuit ? '' : `${it.sets}セット × `}${it.reps}${it.unit === 'sec' ? '秒' : '回'}${UNILATERAL.has(it.exerciseId) ? '（左右それぞれ）' : ''}`;
 
 /** 順番つきのメニュー（進め方・休み方つき） */
 export function menuStepsHtml(menu) {
@@ -35,6 +36,7 @@ export function strengthPlanHtml(menu, { done = false, compact = false } = {}) {
     ${menuStepsHtml(menu)}
     <div class="xsmall muted mt4">種目名をタップするとやり方が見られます</div>
     ${menu.note ? `<div class="xsmall muted mt4">${esc(menu.note)}</div>` : ''}
+    <button class="btn btn-sm btn-ghost btn-block mt8" data-act="strength-guide" data-menu="${esc(menu.key)}">🔊 音声ガイドで始める</button>
     <div class="btn-row"><button class="btn btn-sm btn-primary" data-act="strength-done" data-menu="${esc(menu.key)}">✓ やった</button>
       <button class="btn btn-sm btn-ghost" data-act="strength-edit" data-menu="${esc(menu.key)}">変えて記録</button></div></div>`;
 }

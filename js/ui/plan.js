@@ -11,6 +11,7 @@ import { workoutSteps } from '../core/workout.js';
 import { weekStrengthPlan, STRENGTH_MENUS } from '../core/strengthPlan.js';
 import { stepsHtml, strengthPlanHtml } from './planExtras.js';
 import { openExerciseGuide } from './exerciseGuide.js';
+import { startStrengthGuide } from './workoutPlayer.js';
 import { addDays, diffDays, weekStart, formatShort, formatMD, dowJa, dayOfWeek, monthStart, daysInMonth, addMonths } from '../core/date.js';
 
 const ui = { view: 'week', anchor: null, month: null, tz: null, soccerMsg: null, raceDate: null };
@@ -84,7 +85,7 @@ function onClick(e, root, ctx, today) {
     case 'mprev': ui.month = addMonths(ui.month, -1); return renderPlan(root, ctx);
     case 'mnext': ui.month = addMonths(ui.month, 1); return renderPlan(root, ctx);
     case 'day': return openDaySheet(ctx, date, today);
-    case 'strength-done': case 'strength-edit': case 'exercise-how': return strengthAction(ctx, el, today);
+    case 'strength-done': case 'strength-edit': case 'exercise-how': case 'strength-guide': return strengthAction(ctx, el, today);
     case 'import-soccer': {
       const text = root.querySelector('[data-soccer-paste]')?.value ?? '';
       const r = ctx.repo.importSoccer(text);
@@ -107,6 +108,7 @@ function onClick(e, root, ctx, today) {
 function strengthAction(ctx, el, today) {
   const act = el.dataset.act;
   if (act === 'exercise-how') { openExerciseGuide(el.dataset.ex); return true; }
+  if (act === 'strength-guide') { startStrengthGuide(ctx, el.dataset.menu, today); return true; }
   if (act !== 'strength-done' && act !== 'strength-edit') return false;
   const menu = STRENGTH_MENUS[el.dataset.menu];
   if (!menu) return true;
