@@ -5,7 +5,7 @@
 // 画面は消さない（Wake Lock）。ポケットでの誤タップを防ぐロック付き。
 
 import { esc } from './dom.js';
-import { beep, say, unlockAudio, voicePrefs, voiceOptionsHtml, handleVoiceOption } from './workoutPlayer.js';
+import { beep, say, unlockAudio, voicePrefs, voiceOptionsHtml, handleVoiceOption, loadProgress, saveProgress, clearProgress } from './workoutPlayer.js';
 import { runTimeline } from '../core/workout.js';
 import { fmtPace } from '../core/running.js';
 import { effectiveSession } from '../core/plan.js';
@@ -33,6 +33,8 @@ export function openRunGuide(session, raceDate, zones, { onRecord } = {}) {
   if (!steps?.length) return;
   const e = effectiveSession(session);
   const opts = voicePrefs();
+  const progressKey = `run|${session.id}|${session.date}`;
+  const saved = loadProgress(progressKey);
   const ov = document.createElement('div');
   ov.className = 'sheet-overlay ct wplayer-overlay';
   ov.innerHTML = `<div class="sheet wplayer" role="dialog" aria-modal="true" aria-label="${esc(e.title)}">
@@ -63,6 +65,9 @@ export function openRunGuide(session, raceDate, zones, { onRecord } = {}) {
 
   const total = steps.reduce((a, s) => a + (s.sec ?? 0), 0);
   body.innerHTML = `
+    ${saved && saved.abs > 0 && saved.abs < steps.length ? `<div class="notice tone-ok" style="margin-top:0">前回の続きがあります: <strong>${esc(saved.sub ? `${saved.sub} ` : '')}${esc(saved.title)}</strong>から
+      <button class="btn btn-primary btn-block mt8" data-rg="resume">▶ 続きから再開</button>
+      <div class="xsmall muted mt4">最初からやり直すときは、下の「スタート」を押してください。</div></div>` : ''}
     <div class="small">区間ごとに、声とビープ音で「何を・どのペースで・あと何秒」を知らせます。</div>
     <ol class="how-steps xsmall mt8">${steps.filter((s, i, arr) => i === 0 || s.title !== arr[i - 1].title || s.sub !== arr[i - 1].sub).slice(0, 14)
       .map((s) => `<li>${esc(s.sub ? `${s.sub} ` : '')}${esc(s.title)} ${s.kind === 'open' ? '（終わったら「次へ」）' : esc(sayLen(s).replace('キロ', 'km').replace('メートル', 'm'))}${s.pace ? ` <span class="muted">${fmtPace(s.pace[0])}〜${fmtPace(s.pace[1])}/km</span>` : ''}</li>`).join('')}</ol>
@@ -109,6 +114,8 @@ export function openRunGuide(session, raceDate, zones, { onRecord } = {}) {
     segStart = at;
     lastSec = -1;
     if (idx >= steps.length) return finish();
+    // 区間の始めで位置を覚える（閉じたり、アプリが再読み込みされても続きから再開できる）
+    saveProgress({ key: progressKey, abs: idx, title: steps[idx].title, sub: steps[idx].sub });
     announce(steps[idx]);
   };
 
@@ -151,6 +158,7 @@ export function openRunGuide(session, raceDate, zones, { onRecord } = {}) {
 
   const finish = () => {
     clearInterval(timer); timer = null;
+    clearProgress(progressKey);
     try { lock?.release(); } catch { /* なし */ }
     beep('end', 300); setTimeout(() => beep('go', 400), 320);
     say('お疲れさまでした。ゆっくり歩いて、ストレッチをしましょう', opts);
@@ -181,13 +189,13 @@ export function openRunGuide(session, raceDate, zones, { onRecord } = {}) {
     if (act === 'close') {
       if (timer && !confirm('ガイドを終了しますか？')) return;
       close();
-    } else if (act === 'start') {
+    } else if (act === 'start' || act === 'resume') {
       unlockAudio();
-      say('はじめます', opts);
+      if (act === 'start') say('はじめます', opts);
       renderPlaying();
       requestLock();
       runStart = performance.now();
-      startSeg(0);
+      startSeg(act === 'resume' ? saved.abs : 0);
       timer = setInterval(tick, 200);
       tick();
     } else if (act === 'pause') {

@@ -5,7 +5,7 @@
 // - 時間は performance.now() の差で計算する（タイマーの遅れで狂わない）
 
 import { esc, toast } from './dom.js';
-import { buildTimeline, timelineSec, repPosition, INTERVAL_PRESETS } from '../core/workoutSession.js';
+import { buildTimeline, timelineSec, repPosition, INTERVAL_PRESETS, resumeTimeline } from '../core/workoutSession.js';
 import { STRENGTH_MENUS } from '../core/strengthPlan.js';
 
 let audio = null;
@@ -100,6 +100,18 @@ export function say(text, opts, { low = false, delayMs = 0 } = {}) {
   if (delayMs) setTimeout(run, delayMs); else run();
 }
 
+// ---------- 途中から再開（端末ごとに、最後のガイドの位置を覚える） ----------
+const PROGRESS_KEY = 'wt-guide-progress';
+export function loadProgress(key) {
+  try { const p = JSON.parse(localStorage.getItem(PROGRESS_KEY) || 'null'); return p && p.key === key ? p : null; } catch { return null; }
+}
+export function saveProgress(p) {
+  try { localStorage.setItem(PROGRESS_KEY, JSON.stringify({ ...p, savedAt: new Date().toISOString() })); } catch { /* 保存できなくても続行 */ }
+}
+export function clearProgress(key) {
+  try { if (loadProgress(key)) localStorage.removeItem(PROGRESS_KEY); } catch { /* なし */ }
+}
+
 /** 声の設定（開始画面に出す） */
 export function voiceOptionsHtml(opts) {
   return `<label class="row small mt8"><input type="checkbox" data-voice-opt="voice" ${opts.voice ? 'checked' : ''} style="width:auto"> 声で案内する（オフならビープ音だけ）</label>
@@ -124,7 +136,7 @@ const fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).pad
  * @param {object} menu STRENGTH_MENUS の1つ
  * @param {{ onFinish?: () => void }} [hooks]
  */
-export function openWorkoutPlayer(menu, { onFinish } = {}) {
+export function openWorkoutPlayer(menu, { onFinish, progressKey = null } = {}) {
   const ov = document.createElement('div');
   ov.className = 'sheet-overlay ct wplayer-overlay';
   const maxSetsOf = Math.max(...menu.items.map((it) => it.sets));
@@ -138,6 +150,7 @@ export function openWorkoutPlayer(menu, { onFinish } = {}) {
   const body = ov.querySelector('[data-wp-body]');
 
   let steps = [];
+  let fullLen = 0;        // 最初からのステップ数（続きから再開したときの表示用）
   let idx = 0;
   let stepStart = 0;      // 現在のステップを始めた時刻（一時停止分を差し引く）
   let pausedAt = null;
@@ -158,9 +171,13 @@ export function openWorkoutPlayer(menu, { onFinish } = {}) {
   };
 
   // ---------- 開始前 ----------
+  const saved = progressKey ? loadProgress(progressKey) : null;
   const renderStart = () => {
     const total = Math.round(timelineSec(tl()) / 60);
     body.innerHTML = `
+      ${saved ? `<div class="notice tone-ok" style="margin-top:0">前回の続きがあります: <strong>${esc(saved.title)}</strong>（${esc(saved.sub ?? '')}）から
+        <button class="btn btn-primary btn-block mt8" data-wp="resume">▶ 続きから再開</button>
+        <div class="xsmall muted mt4">最初からやり直すときは、下の「スタート」を押してください。</div></div>` : ''}
       <div class="small">声とビープ音で、カウントダウン・動きのテンポ・休憩を案内します。</div>
       <ul class="how-steps xsmall mt8">
         <li>低い音＝下ろす（ゆっくり）、高い音＝上げる、中くらいの音＝止める</li>
@@ -204,6 +221,10 @@ export function openWorkoutPlayer(menu, { onFinish } = {}) {
     last = { idx: -1, rep: 0, phase: -1, sec: -1 };
     if (idx >= steps.length) return finish();
     const st = steps[idx];
+    // 運動の始めで位置を覚える（閉じたり、アプリが再読み込みされても続きから再開できる）
+    if (progressKey && (st.kind === 'reps' || st.kind === 'hold')) {
+      saveProgress({ key: progressKey, abs: st.abs ?? idx, title: st.title, sub: st.sub, maxSets: opts.maxSets, interval: opts.interval });
+    }
     if (st.kind === 'prep') say(st.say, opts);
     else if (st.kind === 'rest') say(st.say, opts);
     else if (st.kind === 'hold') { beep('go', 250); say('スタート', opts, { delayMs: 150 }); }
@@ -216,7 +237,7 @@ export function openWorkoutPlayer(menu, { onFinish } = {}) {
     const left = st.sec - elapsed;
     if (left <= 0) { startStep(idx + 1); return; }
     const secLeft = Math.ceil(left);
-    el('sub').textContent = `${st.sub ?? ''}　${idx + 1}/${steps.length}`;
+    el('sub').textContent = `${st.sub ?? ''}　${(st.abs ?? idx) + 1}/${fullLen || steps.length}`;
     el('title').textContent = st.kind === 'rest' ? '休憩' : st.title;
     el('bar').style.width = `${Math.min(100, (elapsed / st.sec) * 100)}%`;
     const nxt = steps.slice(idx + 1).find((x) => x.kind !== 'rest');
@@ -263,6 +284,7 @@ export function openWorkoutPlayer(menu, { onFinish } = {}) {
 
   const finish = () => {
     clearInterval(timer); timer = null; releaseLock();
+    if (progressKey) clearProgress(progressKey);
     beep('end', 300); setTimeout(() => beep('go', 400), 320);
     say('お疲れさまでした', opts);
     body.innerHTML = `<div class="center mt12"><div class="wp-big">🎉</div><div class="mid">お疲れさまでした！</div></div>
@@ -284,10 +306,18 @@ export function openWorkoutPlayer(menu, { onFinish } = {}) {
     if (act === 'close') {
       if (timer && !confirm('ガイドを終了しますか？')) return;
       close();
-    } else if (act === 'start') {
+    } else if (act === 'start' || act === 'resume') {
       unlockAudio();
-      say('はじめます', opts); // タップの中で一度鳴らして、読み上げを有効にする
-      steps = tl();
+      fullLen = 0;
+      if (act === 'resume') {
+        opts.maxSets = saved.maxSets ?? null;
+        opts.interval = saved.interval ?? null;
+        steps = resumeTimeline(tl(), saved.abs);
+      } else {
+        say('はじめます', opts); // タップの中で一度鳴らして、読み上げを有効にする
+        steps = tl().map((s, i) => ({ ...s, abs: i }));
+      }
+      fullLen = tl().length;
       renderPlaying();
       requestLock();
       startStep(0);
@@ -316,6 +346,7 @@ export function startStrengthGuide(ctx, menuKey, date) {
   const menu = STRENGTH_MENUS[menuKey];
   if (!menu) return;
   openWorkoutPlayer(menu, {
+    progressKey: `strength|${date}|${menuKey}`,
     onFinish: ({ maxSets }) => {
       const items = menu.items.map((it) => ({ ...it, sets: maxSets ? Math.min(it.sets, maxSets) : it.sets }));
       ctx.repo.addStrengthFromMenu({ ...menu, items }, date);

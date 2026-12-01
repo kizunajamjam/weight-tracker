@@ -93,3 +93,15 @@ test('筋トレのインターバル形式: 運動40秒 → 休憩20秒。片脚
   assert.equal(a[1].sub, '1/2セット・右脚');
   assert.equal(a[3].sub, '1/2セット・左脚');
 });
+
+test('途中から再開: 指定位置以降の最初の運動から、「続きから」の準備を入れて始める', async () => {
+  const { STRENGTH_MENUS } = await import('../js/core/strengthPlan.js');
+  const { buildTimeline, resumeTimeline } = await import('../js/core/workoutSession.js');
+  const t = buildTimeline(STRENGTH_MENUS.baseA);
+  const r = resumeTimeline(t, 4); // 4 は休憩 → 次の運動（2セット目・右脚）から
+  assert.equal(r[0].kind, 'prep');
+  assert.match(r[0].say, /^続きから。ブルガリアンスクワット、2\/3セット・右脚/);
+  assert.equal(r[1].abs, 6);
+  assert.equal(r[1].kind, 'reps');
+  assert.equal(r.length, t.length - 6 + 1);
+});

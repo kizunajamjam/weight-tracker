@@ -108,6 +108,28 @@ for (let i = 0; i < 80 && !(await page.$('.wplayer [data-wp="record"]')); i++) a
 await page.click('.wplayer .btn[data-wp="close"]');
 await page.waitForSelector('.wplayer', { state: 'detached' });
 
+// 途中で閉じて、続きから再開
+await page.click('#ct-home [data-act="strength-guide"]');
+await page.click('.wplayer [data-wp-mode=""]');
+await page.click('.wplayer [data-wp="start"]');
+for (let i = 0; i < 5; i++) await page.click('.wplayer [data-wp="skip"]'); // 準備・右・準備・左・休憩 → 2セット目の準備
+await page.click('.wplayer [data-wp="skip"]'); // 2セット目・右脚の運動へ
+await page.waitForSelector('.wplayer [data-wp-sub]:has-text("2/3セット")');
+await page.click('.wplayer [data-wp="close"]');
+await page.waitForSelector('.wplayer', { state: 'detached' });
+await page.click('#ct-home [data-act="strength-guide"]');
+await page.waitForSelector('.wplayer >> text=前回の続きがあります');
+await page.click('.wplayer [data-wp="resume"]');
+await page.waitForSelector('.wplayer [data-wp-phase]:has-text("準備")');
+await page.waitForSelector('.wplayer [data-wp-sub]:has-text("2/3セット・右脚")');
+for (let i = 0; i < 80 && !(await page.$('.wplayer [data-wp="record"]')); i++) await page.click('.wplayer [data-wp="skip"]');
+await page.click('.wplayer .btn[data-wp="close"]');
+await page.waitForSelector('.wplayer', { state: 'detached' });
+await page.click('#ct-home [data-act="strength-guide"]');
+assert.equal(await page.$('.wplayer [data-wp="resume"]'), null, '最後までやったら続きは消える');
+await page.click('.wplayer [data-wp="close"]');
+await page.waitForSelector('.wplayer', { state: 'detached' });
+
 // ランの音声ガイド（今日のジョグ＋流し: ジョグ → 流し5本）
 await page.click('#ct-home [data-act="run-guide"]');
 await page.click('.wplayer [data-rg="start"]');

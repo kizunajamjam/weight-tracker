@@ -139,6 +139,18 @@ function intervalTimeline(menu, items, { work, rest }) {
   return steps;
 }
 
+/**
+ * 途中から再開するためのタイムライン。fromIndex 以降で最初の運動（回数・キープ）から始め、
+ * その前に「続きから」の準備（8秒）を入れる。各ステップの abs は元の並びでの位置
+ */
+export function resumeTimeline(steps, fromIndex) {
+  const withAbs = steps.map((s, i) => ({ ...s, abs: i }));
+  const w = withAbs.findIndex((s, i) => i >= fromIndex && (s.kind === 'reps' || s.kind === 'hold'));
+  if (w < 0) return withAbs.slice(fromIndex);
+  const t = withAbs[w];
+  return [{ kind: 'prep', sec: 8, title: t.title, sub: t.sub, say: `続きから。${t.title}、${t.sub}`, exerciseId: t.exerciseId, abs: w }, ...withAbs.slice(w)];
+}
+
 /** 全体の時間（秒） */
 export function timelineSec(steps) {
   return steps.reduce((a, s) => a + s.sec, 0);
