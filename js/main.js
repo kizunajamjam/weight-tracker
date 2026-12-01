@@ -108,7 +108,7 @@ function start() {
   // 日付が変わったら（朝アプリを開き直したとき等）再描画
   let lastDay = today();
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && today() !== lastDay) { lastDay = today(); render(ctx); }
+    if (document.visibilityState === 'visible' && today() !== lastDay) { lastDay = today(); repo.applyWeeklyVolume(); render(ctx); }
   });
   render(ctx);
 }

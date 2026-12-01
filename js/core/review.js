@@ -10,7 +10,9 @@ import { intensityBalance } from './intensity.js';
 import { strengthWeekSummary, WEEKLY_STRENGTH_TARGET } from './strength.js';
 import { stretchStreak } from './stretch.js';
 import { stepsFor } from './health.js';
-import { estimateFitness } from './fitness.js';
+import { estimateFitness, realisticGoal } from './fitness.js';
+import { fmtDuration } from './running.js';
+import { diffDays } from './date.js';
 
 const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
 const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
@@ -95,7 +97,8 @@ export function buildWeeklyReview(state, anyDate, today, nutritionOf = null) {
       .map((x) => ({ date: x.date, type: x.type, label: PLAN_TYPES[x.type]?.short ?? x.type, title: x.title, distanceKm: x.distanceKm })),
   };
 
-  const review = { from, to, complete, weight, plan, skipped, soccer, intensity, strength, stretchDays, recovery, meals, fitness, next };
+  const goal = fitNow ? realisticGoal(fitNow, s.race.targetTimeSec, Math.floor(diffDays(today, s.race.date) / 7)) : null;
+  const review = { from, to, complete, weight, plan, skipped, soccer, intensity, strength, stretchDays, recovery, meals, fitness, next, goal, goalTimeSec: s.race.targetTimeSec };
   review.points = reviewPoints(review);
   return review;
 }
@@ -119,6 +122,7 @@ export function reviewPoints(rv) {
   if (rv.strength < WEEKLY_STRENGTH_TARGET) add(4, 'muted', `筋トレは ${rv.strength}/${WEEKLY_STRENGTH_TARGET}回。休養日に20〜30分入れましょう。`);
   if (rv.stretchDays < 4) add(3, 'muted', `ストレッチは ${rv.stretchDays}日でした。ラン後の8分だけでも続けましょう。`);
   if (rv.fitness?.changeSec != null && rv.fitness.changeSec <= -30) add(5, 'good', `推定タイムが ${Math.round(-rv.fitness.changeSec / 60 * 10) / 10}分 縮みました！`);
+  if (rv.goal) add(6, 'ok', `今の実力はハーフ換算 ${fmtDuration(rv.fitness.halfTimeSec)}。目標の ${fmtDuration(rv.goalTimeSec)} まで km あたり約${rv.goal.gapSecPerKm}秒です。まずは ${fmtDuration(rv.goal.timeSec)} 前後を現実的な目標にし、調子が上がれば目標を狙いましょう。`);
   const key = rv.next.key.find((k) => k.type === 'soccer') ? '来週は試合があります。前後の練習は自動で調整済みです。' : null;
   if (key) add(4, 'ok', key);
   return p.sort((a, b) => b.prio - a.prio).slice(0, 4).map(({ tone, text }) => ({ tone, text }));

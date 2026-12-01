@@ -103,3 +103,15 @@ export function paceRangeFor(session, tz) {
   if (!session) return null;
   return tz?.zones?.[session.type] ?? session.paceRange ?? null;
 }
+
+/**
+ * 今の実力から見た、大会までの現実的な目標の目安。
+ * 残りの週数に応じて、週 0.5%（最大 4%）だけタイムが縮むと見込む（控えめな目安）。
+ * 目標より 3 分以上遅いときだけ返す。
+ */
+export function realisticGoal(fitness, goalTimeSec, weeksLeft) {
+  if (!fitness || fitness.halfTimeSec <= goalTimeSec + 180) return null;
+  const gain = Math.min(0.04, 0.005 * Math.max(0, weeksLeft));
+  const est = Math.round((fitness.halfTimeSec * (1 - gain)) / 60) * 60;
+  return { timeSec: Math.max(goalTimeSec, est), gapSecPerKm: Math.round((fitness.halfTimeSec - goalTimeSec) / HALF_MARATHON_KM) };
+}

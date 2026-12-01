@@ -77,8 +77,85 @@ test('weekPlanSummary: 目標距離（任意除く）と達成率', () => {
   const plan = gen();
   const runs = [{ date: '2026-12-01', distanceKm: 8 }, { date: '2026-12-02', distanceKm: 6 }];
   const w = weekPlanSummary(plan, runs, '2026-12-02', '2026-12-03');
-  assert.equal(w.targetKm, 33);
+  assert.equal(w.targetKm, 31); // 1週目は慣らし（ジョグ＋流し 6km）
   assert.equal(w.actualKm, 14);
-  assert.equal(w.pct, 42);
+  assert.equal(w.pct, 45);
   assert.equal(w.plannedRuns, 4);
+});
+
+import { weeklyVolumeCap, fitWeekToCap, PLAN_TEMPLATE_VERSION } from '../js/core/plan.js';
+import { Repo } from '../js/data/repo.js';
+
+class MemStorage2 { constructor() { this.m = new Map(); } getItem(k) { return this.m.has(k) ? this.m.get(k) : null; } setItem(k, v) { this.m.set(k, String(v)); } }
+const r = (date, km) => ({ date, distanceKm: km, durationSec: km * 330, type: 'easy' });
+
+test('1週目は慣らし（ジョグ＋流し）、2週目に 5km タイムトライアル', () => {
+  const plan = gen();
+  const w1 = plan.find((s) => s.date === '2026-12-01');
+  assert.equal(w1.type, 'easy');
+  assert.equal(w1.title, 'ジョグ＋流し');
+  const tt = plan.find((s) => s.date === '2026-12-08');
+  assert.equal(tt.type, 'race');
+  assert.equal(tt.distanceKm, 5);
+  assert.equal(tt.title, '5kmタイムトライアル');
+});
+
+test('週の上限: 前週と直近3週平均の大きいほう × 1.2（走り始めは 18km）', () => {
+  assert.equal(weeklyVolumeCap([], '2026-11-30').cap, 18);
+  assert.equal(weeklyVolumeCap([r('2026-11-25', 5.3)], '2026-11-30').cap, 18);
+  assert.equal(weeklyVolumeCap([r('2026-12-01', 10), r('2026-12-03', 8), r('2026-12-05', 12)], '2026-12-07').cap, 36);
+  // 前週を休んでも、直近3週の平均を基準にする
+  const runs = [r('2026-11-16', 30), r('2026-11-23', 30)];
+  assert.equal(weeklyVolumeCap(runs, '2026-12-07').cap, 24);
+});
+
+test('上限に合わせて縮める（下限を守り、TT・サッカー・記録済みは変えない、任意は外す）', () => {
+  const plan = gen();
+  const { sessions, changed } = fitWeekToCap(plan, '2026-11-30', 18);
+  const wk = sessions.filter((s) => s.date >= '2026-11-30' && s.date <= '2026-12-06');
+  const core = wk.filter((s) => !s.optional).reduce((a, s) => a + s.distanceKm, 0);
+  assert.ok(core <= 19, `${core}`);
+  assert.ok(changed > 0);
+  assert.ok(wk.every((s) => !s.optional), '任意のランを外す');
+  assert.ok(wk.find((s) => s.type === 'long').distanceKm >= 6);
+  assert.equal(wk.find((s) => s.date === '2026-12-01').scaledFrom, 6);
+  // 上限より少なければ変えない
+  assert.equal(fitWeekToCap(plan, '2026-11-30', 40).changed, 0);
+  const tt = fitWeekToCap(plan, '2026-12-07', 10).sessions.find((s) => s.date === '2026-12-08');
+  assert.equal(tt.distanceKm, 5, 'タイムトライアルは縮めない');
+});
+
+test('Repo: 週の距離の調整は週に1回・自動の調整では updatedAt を進めない', () => {
+  const st = new MemStorage2();
+  const repo = new Repo(st, () => '2026-12-01');
+  assert.equal(repo.state.meta.volumeWeek, '2026-11-30');
+  assert.equal(repo.state.meta.volumeCap.cap, 18);
+  assert.equal(repo.state.meta.updatedAt, '', 'クラウドのデータを上書きしないように');
+  const before = JSON.stringify(repo.state.planSessions);
+  assert.equal(repo.applyWeeklyVolume(), 0, '同じ週は2回目は何もしない');
+  assert.equal(JSON.stringify(repo.state.planSessions), before);
+});
+
+test('Repo: ひな形が古い計画は、未着手の分だけ作り直す（サッカー・記録済みは残す）', () => {
+  const st = new MemStorage2();
+  const repo = new Repo(st, () => '2026-12-01');
+  repo.importSoccer('12/13(日) 試合');
+  repo.state.planSessions.find((s) => s.date === '2026-12-02').status = 'done';
+  repo.state.meta.planTemplateVersion = 1;
+  repo.state.planSessions.find((s) => s.date === '2026-12-08').type = 'interval'; // 古いひな形の内容
+  repo.persist();
+  const repo2 = new Repo(st, () => '2026-12-01');
+  assert.equal(repo2.state.meta.planTemplateVersion, PLAN_TEMPLATE_VERSION);
+  assert.equal(repo2.state.planSessions.find((s) => s.date === '2026-12-08').type, 'race');
+  assert.ok(repo2.state.planSessions.some((s) => s.type === 'soccer' && s.date === '2026-12-13'));
+  assert.equal(repo2.state.planSessions.find((s) => s.date === '2026-12-02').status, 'done');
+});
+
+test('回復週・調整期は前週の実績の8割まで／サッカーで移したロング走も縮める', () => {
+  const runs = [r('2026-12-15', 10), r('2026-12-16', 10), r('2026-12-19', 10)];
+  assert.equal(weeklyVolumeCap(runs, '2026-12-21', { lighter: true }).cap, 24);
+  assert.equal(weeklyVolumeCap(runs, '2026-12-21').cap, 36);
+  const plan = gen().map((s) => (s.date === '2026-12-12' ? { ...s, date: '2026-12-10', edited: true, moved: { from: '2026-12-12', reason: 'サッカー' } } : s));
+  const { sessions } = fitWeekToCap(plan, '2026-12-07', 22);
+  assert.ok(sessions.find((s) => s.date === '2026-12-10').distanceKm < 14, '移動したロング走も縮める');
 });

@@ -110,7 +110,7 @@ test('アプリへの取り込み: ランを追加し、同じものは二重に
   assert.equal(repo.receiveGarmin(garminJson([a, cycling]), '2026-12-01T00:00:00Z', null), 1, 'ランだけ取り込む');
   const run = repo.state.runs[0];
   assert.equal(run.source, 'garmin');
-  assert.equal(run.type, 'threshold', '12/1 の計画（閾値走）を種類に使う');
+  assert.equal(run.type, 'easy', '12/1 の計画（ジョグ＋流し・6km）に近い距離なので計画の種類を使う');
   assert.equal(run.durationSec, 2550);
   assert.equal(run.garmin.aerobicTE, 3.2);
   assert.equal(repo.receiveGarmin(garminJson([a]), '2026-12-01T01:00:00Z', null), 0, '2回目は追加しない');

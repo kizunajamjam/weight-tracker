@@ -71,7 +71,7 @@ await shot('00-weekly-report');
 await page.click('.sheet button[data-close]:has-text("OK")');
 await page.waitForSelector('.sheet', { state: 'detached' });
 assert.ok(await page.isVisible('#page-home'), '起動時はホーム');
-await page.waitForSelector('#ct-home .card.hero >> text=閾値走');
+await page.waitForSelector('#ct-home .card.hero >> text=ジョグ＋流し'); // 1週目は慣らし
 assert.equal(await ls('weight_records'), JSON.stringify(RECORDS), '起動しただけでは既存の体重記録を変更しない');
 assert.ok((await cond()).planSessions.length > 30, '練習計画が生成される');
 await shot('01-home');
@@ -106,9 +106,10 @@ assert.equal((await page.evaluate(() => window.__conditionRepo.state.weights['20
 
 // 4) 今日の予定を完了として記録
 await page.click('text=✓ 完了を記録');
+await page.fill('.sheet [name="distanceKm"]', '8');
 await page.fill('.sheet [name="dm"]', '42');
 await page.fill('.sheet [name="ds"]', '30');
-assert.equal(await page.textContent('.sheet [data-pace]'), '5:19');
+assert.equal(await page.textContent('.sheet [data-pace]'), '5:19'); // 8km 42:30
 await page.click('.sheet [data-seg="rpe"] button[data-v="8"]');
 await shot('02-run-form');
 await page.click('.sheet button[type="submit"]');

@@ -69,3 +69,12 @@ test('今週の練習ペース: 実力が目標より遅いときだけ遅くし
 test('Garmin で「レース」として記録したアクティビティはレース扱い', () => {
   assert.equal(inferRunType({ distanceKm: 5, eventType: 'race' }, { type: 'easy', distanceKm: 6 }), 'race');
 });
+
+import { realisticGoal } from '../js/core/fitness.js';
+test('現実的な目標の目安: 目標より3分以上遅いときだけ、残り週数に応じて控えめに', () => {
+  assert.equal(realisticGoal({ halfTimeSec: 5400 + 120 }, 5400, 8), null);
+  const g = realisticGoal({ halfTimeSec: 6600 }, 5400, 8); // 1:50:00 から 8週 → 4% 短縮 → 1:45:36 → 1:46
+  assert.equal(g.timeSec, 106 * 60);
+  assert.ok(g.gapSecPerKm > 50);
+  assert.equal(realisticGoal({ halfTimeSec: 5700 }, 5400, 20).timeSec, 5472 > 5400 ? Math.round(5700 * 0.96 / 60) * 60 : 5400);
+});

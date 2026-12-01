@@ -4,7 +4,7 @@ import { validateSettings } from '../core/validation.js';
 import { parseDuration, fmtDuration, fmtPace } from '../core/running.js';
 import { evaluatePlan, RATE_LEVELS } from '../core/weight.js';
 import { formatYMD, formatShort } from '../core/date.js';
-import { trainingZones } from '../core/fitness.js';
+import { trainingZones, realisticGoal } from '../core/fitness.js';
 import { openWeeklyReport } from './review.js';
 import { ValidationError } from '../data/repo.js';
 
@@ -62,7 +62,8 @@ function paceCard(ctx) {
   return `<div class="card" data-form="pace">
     <div class="card-title">練習ペースの基準</div>
     ${f ? `<div class="small">今の実力: ハーフ換算 <strong>${fmtDuration(f.halfTimeSec)}</strong>（${fmtPace(f.racePaceSec)}/km）</div>
-      <div class="xsmall muted">${esc(formatShort(f.basedOn.date))} の ${f.basedOn.distanceKm}km ${fmtDuration(f.basedOn.durationSec)}（直近8週の全力の記録 ${f.count}回のうち最高）から換算 · ${esc(formatShort(tz.asOf))} までのデータ</div>`
+      <div class="xsmall muted">${esc(formatShort(f.basedOn.date))} の ${f.basedOn.distanceKm}km ${fmtDuration(f.basedOn.durationSec)}（直近8週の全力の記録 ${f.count}回のうち最高）から換算 · ${esc(formatShort(tz.asOf))} までのデータ</div>
+      ${(() => { const g = realisticGoal(f, ctx.repo.state.settings.race.targetTimeSec, Math.floor(tz.daysToRace / 7)); return g ? `<div class="notice tone-ok">目標まで km あたり約${g.gapSecPerKm}秒。大会までの練習で縮む分を見込むと、<strong>${fmtDuration(g.timeSec)} 前後</strong>が現実的な目安です。目標タイムは上の「大会・目標」で変えられます。</div>` : ''; })()}`
       : '<div class="small muted">まだ全力の記録がありません。レースや5kmのタイムトライアルを種類「レース」、またはきつさ8以上で記録すると、ハーフのタイムに換算します。それまでは目標タイムからペースを計算します。</div>'}
     <table class="tbl mt8"><tbody>
       ${row('ジョグ', tz.zones.easy)}${row('ロング走', tz.zones.long)}${row('閾値走', tz.zones.threshold)}${row('インターバル', tz.zones.interval)}${row('大会ペース', tz.zones.race)}

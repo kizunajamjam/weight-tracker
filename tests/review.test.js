@@ -31,8 +31,8 @@ test('週の振り返り: 体重・練習・強度・回復をまとめる', () 
   assert.equal(rv.weight.change, -0.6);
   assert.equal(rv.weight.level, 'fast'); // 0.6 / 70 = 0.86%/週
   assert.equal(rv.plan.actualKm, 27);
-  assert.equal(rv.plan.targetKm, 33);
-  assert.equal(rv.plan.pct, 82);
+  assert.equal(rv.plan.targetKm, 18, '先週の実績がないので、走り始めの上限 18km に合わせる');
+  assert.equal(rv.plan.pct, 150);
   assert.ok(rv.intensity.easy > 70);
   assert.equal(rv.recovery.sleep, 6.1);
   assert.equal(rv.stretchDays, 1);

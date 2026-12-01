@@ -9,7 +9,7 @@
 import { loadState, saveState, serialize, parseState, weightsFromRecords } from './storage.js';
 import { validateWeight, validateRun, validatePlanSession, validateSkip, validateMilestones, validateMeal, validatePreset, validateRecovery, validateStrength } from '../core/validation.js';
 import { scaleNutrients, amountLabel } from '../core/meals.js';
-import { generatePlan, mergeRegeneratedPlan } from '../core/plan.js';
+import { generatePlan, mergeRegeneratedPlan, PLAN_TEMPLATE_VERSION, weeklyVolumeCap, fitWeekToCap, phaseFor } from '../core/plan.js';
 import { parseSoccerSchedule, arrangeAroundSoccer } from '../core/soccer.js';
 import { weekStart } from '../core/date.js';
 import { isRunType, activityToRunInput, inferRunType } from '../core/garmin.js';
@@ -59,9 +59,48 @@ export class Repo {
     if (!this.state.meta.planGeneratedAt && this.state.planSessions.length === 0) {
       this.state.planSessions = this.buildPlan(weekStart(todayFn()));
       this.state.meta.planGeneratedAt = todayFn();
+      this.state.meta.planTemplateVersion = PLAN_TEMPLATE_VERSION;
       // 自動生成は「ユーザーの変更」ではないので updatedAt を進めない（クラウドの既存データを優先させるため）
       saveState(this.storage, this.state);
     }
+    this.upgradePlanTemplate();
+    this.applyWeeklyVolume();
+  }
+
+  /** 計画のひな形が新しくなったら、未着手の予定だけ作り直す（記録済み・編集済み・サッカーは残す） */
+  upgradePlanTemplate() {
+    if ((this.state.meta.planTemplateVersion ?? 1) >= PLAN_TEMPLATE_VERSION || !this.state.planSessions.length) return false;
+    this.state.meta.planTemplateVersion = PLAN_TEMPLATE_VERSION;
+    this.rebuildPlan();
+    this.saveQuietly();
+    return true;
+  }
+
+  /**
+   * 自動の調整（ひな形の更新・週の距離）を保存する。ユーザーの変更ではないので updatedAt を進めず、
+   * クラウドへも送らない（古いデータの端末が、起動しただけで新しいクラウドのデータを上書きしないように）。
+   * 各端末は同じ記録から同じ結果を計算する。
+   */
+  saveQuietly() {
+    saveState(this.storage, this.state);
+    this.notify();
+  }
+
+  /**
+   * 週の始め（その週に初めて開いたとき）に、今週の距離を実際に走った量に合わせる。
+   * 上限 = 前週の実績と直近3週の平均の大きいほう × 1.2（走り始めは 18km）
+   * @returns {number} 変更した予定の数
+   */
+  applyWeeklyVolume() {
+    const ws = weekStart(this.today());
+    if (this.state.meta.volumeWeek === ws || !this.state.planSessions.length) return 0;
+    const { cap, prev } = weeklyVolumeCap(this.state.runs, ws, { lighter: ['回復週', '調整期'].includes(phaseFor(ws, this.state.settings.race.date)) });
+    const { sessions, changed } = fitWeekToCap(this.state.planSessions, ws, cap);
+    this.state.planSessions = sessions;
+    this.state.meta.volumeWeek = ws;
+    this.state.meta.volumeCap = { week: ws, cap, prev, applied: changed > 0 };
+    this.saveQuietly();
+    return changed;
   }
 
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
@@ -112,7 +151,9 @@ export class Repo {
       this.attachExternal();
       this.applyProfile();
       saveState(this.storage, this.state);
-      this.notify();
+      // 別の端末のデータに、ひな形の更新・今週の距離の調整がまだなければ行う（どちらも保存は静かに）
+      this.upgradePlanTemplate();
+      if (this.state.meta.volumeWeek !== weekStart(this.today())) this.applyWeeklyVolume(); else this.notify();
       return 'adopted';
     }
     return remote < local ? 'push' : 'same';
@@ -286,11 +327,23 @@ export class Repo {
     return generatePlan({ startDate, raceDate: s.race.date, racePaceSec: this.racePaceSec(), weekdays: s.training.weekdays });
   }
 
-  regeneratePlan() {
+  /** 未着手の予定を作り直す（保存はしない） */
+  rebuildPlan() {
     const today = this.today();
     const generated = this.buildPlan(weekStart(today));
     this.state.planSessions = arrangeAroundSoccer(mergeRegeneratedPlan(this.state.planSessions, generated, today), today).sessions;
     this.state.meta.planGeneratedAt = today;
+    // 作り直した今週の分にも、距離の上限をかけ直す
+    const ws = weekStart(today);
+    const { cap, prev } = weeklyVolumeCap(this.state.runs, ws, { lighter: ['回復週', '調整期'].includes(phaseFor(ws, this.state.settings.race.date)) });
+    const fit = fitWeekToCap(this.state.planSessions, ws, cap);
+    this.state.planSessions = fit.sessions;
+    this.state.meta.volumeWeek = ws;
+    this.state.meta.volumeCap = { week: ws, cap, prev, applied: fit.changed > 0 };
+  }
+
+  regeneratePlan() {
+    this.rebuildPlan();
     this.persist();
   }
 

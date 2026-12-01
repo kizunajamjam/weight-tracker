@@ -70,6 +70,11 @@ export function arrangeAroundSoccer(input, today) {
       sessions = sessions.filter((x) => x !== s);
       changes.push({ type: 'removed', from: d, title: s.title });
     }
+    // 試合の翌日の任意のランは外す（回復を優先）
+    for (const s of sessions.filter((x) => x.date === addDays(d, 1) && x.optional && pending(x))) {
+      sessions = sessions.filter((x) => x !== s);
+      changes.push({ type: 'removed', from: s.date, title: s.title });
+    }
     // 2・3. 当日・前日・翌日のハードな練習を移す
     const targets = sessions.filter((s) => s !== match && isRunSession(s) && pending(s) && HARD_TYPES.includes(eff(s).type)
       && (s.date === d || s.date === addDays(d, -1) || s.date === addDays(d, 1)));
@@ -107,6 +112,6 @@ export function describeChanges(changes) {
     const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
     if (c.type === 'moved') return `${md(c.from)} の${c.title} → ${md(c.to)} に移動`;
     if (c.type === 'eased') return `${md(c.from)} の${c.title} → 軽いジョグに変更`;
-    return `${md(c.from)} の${c.title} → 試合のため休み`;
+    return `${md(c.from)} の${c.title} → 試合の前後のため休み`;
   });
 }

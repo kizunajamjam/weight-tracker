@@ -96,3 +96,8 @@ test('Repo: 貼り付けで取り込み、同じ日の試合は重複しない',
   assert.equal(repo.state.planSessions.filter((s) => s.type === 'soccer').length, 3, '再生成しても試合は残る');
   assert.equal(repo.state.planSessions.filter((s) => s.date === '2026-12-12').length, 0);
 });
+
+test('試合の翌日の任意ランは外す', () => {
+  const { sessions } = planWithMatches();
+  assert.equal(sessions.filter((s) => s.date === '2027-01-17').length, 0, '1/16(土) 試合の翌日');
+});

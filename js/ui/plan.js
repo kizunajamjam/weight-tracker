@@ -123,6 +123,7 @@ function weekView(ctx, today) {
       <span>実績 <strong>${sum.actualKm}km</strong>（${sum.actualRuns}回）</span></div>
     <div class="prog ${sum.pct >= 100 ? 'green' : ''}"><div style="width:${Math.min(100, sum.pct ?? 0)}%"></div></div>
     <div class="xsmall muted mb8">達成率 ${sum.pct ?? '--'}%</div>
+    ${(() => { const vc = ctx.repo.state.meta.volumeCap; return vc?.week === from && vc.applied ? `<div class="notice tone-ok" style="margin-top:0">今週の距離は、先週の実績（${vc.prev}km）から無理なく増やせる量（約${vc.cap}km）に合わせています。こなせたら来週はさらに増えます。</div>` : ''; })()}
     ${days.map((d) => dayRow(ctx, d, today)).join('')}
   </div>`;
 }
@@ -167,6 +168,7 @@ function sessionBlock(s, dayRuns, date, today) {
       ${tone ? toneChip(tone, `${lbl.icon} ${lbl.label}`) : ''}</div>
     ${(() => { const pr = paceRangeFor(e, ui.tz); return pr ? `<div class="xsmall muted">${fmtPace(pr[0])}〜${fmtPace(pr[1])}/km</div>` : ''; })()}
     ${e.detail ? `<div class="xsmall">${esc(e.detail)}</div>` : ''}
+    ${s.scaledFrom ? `<div class="xsmall muted">今週の実績に合わせて ${s.scaledFrom}km → ${e.distanceKm}km</div>` : ''}
     ${s.moved ? `<div class="xsmall muted">⚽ サッカーのため ${esc(formatMD(s.moved.from))} から${s.moved.eased ? '変更' : '移動'}</div>` : ''}
     ${s.adjustment?.applied ? `<div class="xsmall muted">体調に合わせて調整（元: ${esc(s.title)} ${s.distanceKm}km） <button class="link" data-act="revert" data-id="${s.id}">戻す</button></div>` : ''}
     ${st === 'skipped' ? `<div class="xsmall muted">理由: ${esc(SKIP_REASONS[s.skipReason] ?? '')}${s.skipNote ? ` – ${esc(s.skipNote)}` : ''} <button class="link" data-act="clear" data-id="${s.id}">取消</button></div>` : ''}
