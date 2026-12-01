@@ -70,6 +70,8 @@ function paceCard(ctx) {
     <table class="tbl mt8"><tbody>
       ${row('ジョグ', tz.zones.easy)}${row('ロング走', tz.zones.long)}${row('閾値走', tz.zones.threshold)}${row('インターバル', tz.zones.interval)}${row('大会ペース', tz.zones.race)}
     </tbody></table>
+    <label class="row small mt8"><input type="checkbox" name="aggressive" ${t.progression !== 'standard' ? 'checked' : ''}> 🔥 攻めモード（調子がいい週は距離を多めに増やす）</label>
+    <div class="xsmall muted">前の週を予定どおりこなし、痛み・強い疲労・睡眠不足・HRV の低下・計画より速い減量がないときだけ、週の距離を前週比 +30%（最大 +8km）まで増やします。サインがあれば +20%、痛みがあれば +10% に抑えます。次の週から反映されます。</div>
     <label class="row small mt8"><input type="checkbox" name="adaptivePace" ${t.adaptivePace !== false ? 'checked' : ''}> 実力が目標より遅いときは練習ペースを遅めにする（おすすめ）</label>
     <div class="xsmall muted">今の実力が目標より遅いときだけ、練習ペースを遅めにします（目標タイム ${fmtDuration(ctx.repo.state.settings.race.targetTimeSec)} のペースより速くはしません）。大会ペース走は常に目標ペースです。</div>
   </div>`;
@@ -154,6 +156,10 @@ function bind(root, ctx) {
   });
 
   const paceBox = root.querySelector('[data-form="pace"]');
+  paceBox.querySelector('[name="aggressive"]').addEventListener('change', (e) => {
+    ctx.repo.updateSettings({ training: { progression: e.target.checked ? 'aggressive' : 'standard' } });
+    toast('保存しました');
+  });
   paceBox.querySelector('[name="adaptivePace"]').addEventListener('change', () => {
     ctx.repo.updateSettings({ training: { adaptivePace: paceBox.querySelector('[name="adaptivePace"]').checked } });
     toast('保存しました');

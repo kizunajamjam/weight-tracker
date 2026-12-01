@@ -31,6 +31,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
     // 曜日割当（0=日…6=土）
     weekdays: { quality: 2, easy1: 3, easy2: 5, long: 6, optional: 0 },
     adaptivePace: true, // 練習ペースを今の走力に合わせる
+    progression: 'aggressive', // 週の距離の増やし方: 'aggressive'（調子がいい週は +30%）/ 'standard'（+20%）
     maxHr: null,        // 最大心拍（未設定ならランの記録から推定）
   },
   nutrition: {

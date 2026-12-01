@@ -9,6 +9,7 @@
 import { loadState, saveState, serialize, parseState, weightsFromRecords } from './storage.js';
 import { validateWeight, validateRun, validatePlanSession, validateSkip, validateMilestones, validateMeal, validatePreset, validateRecovery, validateStrength } from '../core/validation.js';
 import { scaleNutrients, amountLabel } from '../core/meals.js';
+import { progressionFor } from '../core/progression.js';
 import { generatePlan, mergeRegeneratedPlan, PLAN_TEMPLATE_VERSION, weeklyVolumeCap, fitWeekToCap, phaseFor } from '../core/plan.js';
 import { parseSoccerSchedule, arrangeAroundSoccer } from '../core/soccer.js';
 import { weekStart } from '../core/date.js';
@@ -91,14 +92,21 @@ export class Repo {
    * 上限 = 前週の実績と直近3週の平均の大きいほう × 1.2（走り始めは 18km）
    * @returns {number} 変更した予定の数
    */
+  /** 今週の距離の上限（回復週・調整期は前週の8割まで。それ以外は前週の調子で増やし方を決める） */
+  volumeCapFor(ws) {
+    const lighter = ['回復週', '調整期'].includes(phaseFor(ws, this.state.settings.race.date));
+    const pg = lighter ? { mode: 'lighter', factor: 1.2, maxStepKm: Infinity, reason: null } : progressionFor(this.state, ws);
+    return { ...weeklyVolumeCap(this.state.runs, ws, { lighter, factor: pg.factor, maxStepKm: pg.maxStepKm }), mode: pg.mode, reason: pg.reason };
+  }
+
   applyWeeklyVolume() {
     const ws = weekStart(this.today());
     if (this.state.meta.volumeWeek === ws || !this.state.planSessions.length) return 0;
-    const { cap, prev } = weeklyVolumeCap(this.state.runs, ws, { lighter: ['回復週', '調整期'].includes(phaseFor(ws, this.state.settings.race.date)) });
+    const { cap, prev, mode, reason } = this.volumeCapFor(ws);
     const { sessions, changed } = fitWeekToCap(this.state.planSessions, ws, cap);
     this.state.planSessions = sessions;
     this.state.meta.volumeWeek = ws;
-    this.state.meta.volumeCap = { week: ws, cap, prev, applied: changed > 0 };
+    this.state.meta.volumeCap = { week: ws, cap, prev, applied: changed > 0, mode, reason };
     this.saveQuietly();
     return changed;
   }
@@ -335,11 +343,11 @@ export class Repo {
     this.state.meta.planGeneratedAt = today;
     // 作り直した今週の分にも、距離の上限をかけ直す
     const ws = weekStart(today);
-    const { cap, prev } = weeklyVolumeCap(this.state.runs, ws, { lighter: ['回復週', '調整期'].includes(phaseFor(ws, this.state.settings.race.date)) });
+    const { cap, prev, mode, reason } = this.volumeCapFor(ws);
     const fit = fitWeekToCap(this.state.planSessions, ws, cap);
     this.state.planSessions = fit.sessions;
     this.state.meta.volumeWeek = ws;
-    this.state.meta.volumeCap = { week: ws, cap, prev, applied: fit.changed > 0 };
+    this.state.meta.volumeCap = { week: ws, cap, prev, applied: fit.changed > 0, mode, reason };
   }
 
   regeneratePlan() {

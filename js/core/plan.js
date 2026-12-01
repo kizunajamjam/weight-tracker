@@ -193,12 +193,12 @@ const half = (v) => Math.round(v * 2) / 2;
  * その週に走ってよい距離の上限。前の週の実績と、直近3週の平均の大きいほうの 1.2 倍。
  * 急に距離を増やすと故障しやすいため（目安は前週比 +10〜20%）。
  */
-export function weeklyVolumeCap(runs, ws, { lighter = false } = {}) {
+export function weeklyVolumeCap(runs, ws, { lighter = false, factor = 1.2, maxStepKm = Infinity } = {}) {
   const sum = (from, to) => runs.filter((r) => r.date >= from && r.date <= to).reduce((a, r) => a + (r.distanceKm || 0), 0);
   const prev = sum(addDays(ws, -7), addDays(ws, -1));
   const avg3 = sum(addDays(ws, -21), addDays(ws, -1)) / 3;
   const base = Math.max(prev, avg3);
-  let cap = Math.max(START_WEEK_KM, Math.round(base * 1.2));
+  let cap = Math.max(START_WEEK_KM, Math.round(Math.min(base * factor, base + maxStepKm)));
   // 回復週・調整期は、前の週の実績より軽く（8割まで）
   if (lighter && prev > 0) cap = Math.min(cap, Math.max(START_WEEK_KM, Math.round(prev * 0.8)));
   return { cap, prev: Math.round(prev * 10) / 10, base: Math.round(base * 10) / 10 };

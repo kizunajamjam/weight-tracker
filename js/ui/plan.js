@@ -141,7 +141,10 @@ function weekView(ctx, today) {
       <span>実績 <strong>${sum.actualKm}km</strong>（${sum.actualRuns}回）</span></div>
     <div class="prog ${sum.pct >= 100 ? 'green' : ''}"><div style="width:${Math.min(100, sum.pct ?? 0)}%"></div></div>
     <div class="xsmall muted mb8">達成率 ${sum.pct ?? '--'}%</div>
-    ${(() => { const vc = ctx.repo.state.meta.volumeCap; return vc?.week === from && vc.applied ? `<div class="notice tone-ok" style="margin-top:0">今週の距離は、先週の実績（${vc.prev}km）から無理なく増やせる量（約${vc.cap}km）に合わせています。こなせたら来週はさらに増えます。</div>` : ''; })()}
+    ${(() => { const vc = ctx.repo.state.meta.volumeCap; if (vc?.week !== from) return '';
+      const tone = vc.mode === 'aggressive' ? 'good' : vc.mode === 'hold' ? 'warn' : 'ok';
+      const base = vc.applied ? `今週の距離は、先週の実績（${vc.prev}km）から無理なく増やせる量（約${vc.cap}km）に合わせています。` : '';
+      return base || vc.reason ? `<div class="notice tone-${tone}" style="margin-top:0">${base}${vc.reason ? `${vc.mode === 'aggressive' ? '🔥 ' : ''}${esc(vc.reason)}。` : 'こなせたら来週はさらに増えます。'}</div>` : ''; })()}
     ${days.map((d) => dayRow(ctx, d, today)).join('')}
   </div>`;
 }
