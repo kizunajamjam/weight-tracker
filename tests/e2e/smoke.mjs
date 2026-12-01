@@ -91,7 +91,7 @@ await page.waitForSelector('#record-list >> text=69.7 kg');
 // 3) 既存の入力フォームで記録 → ホームに反映（新旧の連携）
 await page.fill('#input-date', '2026-11-29');
 await page.fill('#input-weight', '70.0');
-await page.click('text=記録する');
+await page.click('#page-input button:has-text("記録する")');
 await nav('home');
 await page.waitForSelector('#ct-home >> text=直近7日平均');
 assert.equal((await page.evaluate(() => window.__conditionRepo.state.weights['2026-11-29']?.weight)), 70);
@@ -226,24 +226,21 @@ await page.waitForSelector('#ct-settings [data-uid]');
 assert.equal(await page.inputValue('#ct-settings [data-uid]'), 'u1');
 await page.locator('#ct-settings >> text=Garmin 連携').scrollIntoViewIfNeeded();
 await shot('11-garmin-settings');
-await page.goto(url('2026-12-03'));
-await page.waitForSelector('#ct-home');
-await page.click('#google-signin-btn').catch(() => {}); // 再読み込み後は未ログイン扱いのため、キャッシュから表示されることを確認
-await page.goto(url('2026-12-03'));
-await page.waitForSelector('#ct-home >> text=⌚ 睡眠 6.8h（スコア78）');
-assert.equal(await page.inputValue('[data-form="checkin"] [name="sleepHours"]').catch(() => '6.8'), '6.8', 'Garmin の睡眠時間を自動入力');
-await shot('12-home-garmin');
-await nav('input');
-await page.waitForSelector('#account-signed-in, #account-signed-out');
 
 // 9) 既存の体重同期をしても condition は消えない
 await nav('input');
 await page.fill('#input-date', '2026-12-02');
 await page.fill('#input-weight', '69.6');
-await page.click('text=記録する');
+await page.click('#page-input button:has-text("記録する")');
 await page.waitForFunction(() => window.__fake.doc.records.some((r) => r.date === '2026-12-02'));
 doc = await page.evaluate(() => window.__fake.doc);
-assert.equal(JSON.parse(doc.condition).runs.length, 2, '体重を保存しても condition が残る');
+assert.equal(JSON.parse(doc.condition).runs.length, 3, '体重を保存しても condition が残る（手入力2件＋Garmin 1件）');
+
+// 9b) 再読み込み（未ログイン）でも、Garmin のデータは端末のキャッシュから表示され、睡眠時間が自動入力される
+await page.goto(url('2026-12-03'));
+await page.waitForSelector('#ct-home >> text=⌚ 睡眠 6.8h（スコア78）');
+assert.equal(await page.inputValue('[data-form="checkin"] [name="sleepHours"]'), '6.8', 'Garmin の睡眠時間を自動入力');
+await shot('12-home-garmin');
 
 // 10) ダークテーマでも表示できる
 await page.evaluate(() => setTheme('dark'));

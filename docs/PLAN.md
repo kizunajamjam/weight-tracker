@@ -201,9 +201,24 @@ recovery:    { 'YYYY-MM-DD': { sleepHours, sleepQuality, fatigue, soreness, pain
 - 体重はチェックインから入力しても、既存の `records` に保存される
 - Firestore の1ドキュメントの上限は1MB。食事1件はおよそ200バイトなので、1日5件×1年でも約0.4MB。上限に近づいたら、食事を年ごとの別ドキュメントに分ける（その際はセキュリティルールの変更が必要）
 
-## 7. 次の段階（候補）
+## 7. Garmin 連携（実装済み）
 
-- Garmin 等の取り込み（`runs.source` / `externalId` で重複を防止）
+- 方式: Garmin Connect の **Personal API**（自分のデータを読める個人向けの API。無料）を、**GitHub Actions**（公開リポジトリのため無料）から定期的に呼び出す
+  - 取得したデータは Firestore `users/{uid}` の `garminData`（JSON 文字列）、`garminSyncedAt`、`garminError` に保存する
+  - アプリはそれを読み込んで反映する
+- ブラウザから Garmin を直接呼ばない理由
+  - Garmin の API はブラウザからのアクセス（CORS）を許可していない
+  - キーはパスワード相当なので、ブラウザに置くべきではない
+- 構成:
+  - `scripts/garmin-sync.mjs`: 外部パッケージなし。Firestore へは REST で、更新するフィールドを指定して書き込む
+  - `.github/workflows/garmin-sync.yml`
+  - `js/core/garmin.js`: 変換・統合・体調判定。スクリプトとアプリの両方で使う
+- 公開ログには件数・HTTP ステータス・項目名だけを出す（テストで確認済み）
+- 設定手順: [GARMIN_SETUP.md](GARMIN_SETUP.md)
+- 未確認: Garmin の応答の項目名は公式に公開されていない。Garmin Connect で一般的な項目名を候補にして実装しているので、初回は `debug_schema` で実際の項目名を確認する
+
+## 8. 次の段階（候補）
+
 - 大会後の維持期の計画
 - 同期を記録単位のマージにする（2台でオフライン編集した場合の取りこぼし防止）
 
