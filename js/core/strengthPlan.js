@@ -32,7 +32,7 @@ export const FORMATS = Object.freeze({
 });
 
 export const STRENGTH_MENUS = Object.freeze({
-  baseA: { key: 'baseA', format: 'sets', title: '筋トレA（脚・お尻）', minutes: 25, note: 'ノルディックは少ない回数から。翌日に強い筋肉痛が出ない範囲で', items: items([['squat', 3, 15], ['nordic', 3, 3], ['hipbridge', 3, 15], ['calf', 3, 20], ['plank', 3, 40]]) },
+  baseA: { key: 'baseA', format: 'sets', title: '筋トレA（脚・お尻）', minutes: 25, note: 'ブルガリアンとノルディックは、初めての週は2セットでOK。翌日に強い筋肉痛が出ない範囲で', items: items([['bulgarian', 3, 8], ['nordic', 3, 3], ['hipbridge', 3, 15], ['calf', 3, 20], ['plank', 3, 40]]) },
   baseB: { key: 'baseB', format: 'sets', title: '筋トレB（股関節・体幹）', minutes: 15, note: '膝・股関節の痛みの予防に', items: items([['clamshell', 2, 15], ['monsterwalk', 2, 15], ['sideplank', 2, 30], ['deadbug', 2, 10]]) },
   buildA: { key: 'buildA', format: 'sets', title: '筋トレA（片脚で強く）', minutes: 30, note: '片脚ずつ。ゆっくり下ろす。カーフは片脚で', items: items([['bulgarian', 3, 8], ['nordic', 3, 5], ['slrdl', 3, 8], ['calf', 3, 15], ['copenhagen', 3, 20]]) },
   buildB: { key: 'buildB', format: 'sets', title: '筋トレB（体幹・上半身）', minutes: 20, note: '後半に腕振りとフォームが崩れないように', items: items([['pushup', 3, 12], ['birddog', 2, 10], ['plank', 3, 45], ['sideplank', 3, 30]]) },
