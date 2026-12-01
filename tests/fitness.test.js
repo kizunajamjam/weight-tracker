@@ -58,6 +58,11 @@ test('今週の練習ペース: 実力に合わせ、大会ペースは目標の
   state.garmin.data.daily['2026-12-01'] = { vo2max: 55 };
   assert.equal(trainingZones(state, '2026-12-06').basisPace, tz.basisPace);
   assert.ok(trainingZones(state, '2026-12-07').basisPace < tz.basisPace, '翌週に反映');
+  // 先週までのデータがなければ（最初の週）、今日までのデータで推定する
+  const first = { settings: clone(DEFAULT_SETTINGS), runs: [], garmin: { data: { daily: { '2026-12-01': { vo2max: 50 } } } } };
+  const tzFirst = trainingZones(first, '2026-12-02');
+  assert.equal(tzFirst.asOf, '2026-12-02');
+  assert.equal(tzFirst.fitness.garminVo2, 50);
   // オフにすると目標ペース
   state.settings.training.adaptivePace = false;
   assert.equal(trainingZones(state, '2026-12-02').basisPace, goal);

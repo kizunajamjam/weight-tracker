@@ -108,8 +108,12 @@ export function estimateFitness({ runs, garminDaily = {}, asOf, maxHrOverride = 
 export function trainingZones(state, today) {
   const s = state.settings;
   const goalPace = s.race.targetTimeSec / s.race.distanceKm;
-  const asOf = addDays(weekStart(today), -1);
-  const fitness = estimateFitness({ runs: state.runs, garminDaily: state.garmin?.data?.daily ?? {}, asOf, maxHrOverride: s.training?.maxHr ?? null });
+  const lastSunday = addDays(weekStart(today), -1);
+  const opts = { runs: state.runs, garminDaily: state.garmin?.data?.daily ?? {}, maxHrOverride: s.training?.maxHr ?? null };
+  // 先週までのデータでまだ推定できない（データが届き始めた最初の週）ときだけ、今日までのデータを使う
+  let asOf = lastSunday;
+  let fitness = estimateFitness({ ...opts, asOf });
+  if (!fitness) { fitness = estimateFitness({ ...opts, asOf: today }); if (fitness) asOf = today; }
   const adaptive = s.training?.adaptivePace !== false && !!fitness;
   const basisPace = adaptive ? fitness.racePaceSec : goalPace;
   const zones = paceZones(basisPace);
