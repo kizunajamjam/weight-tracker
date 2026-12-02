@@ -572,22 +572,6 @@ export class Repo {
     this.persist();
   }
 
-  // ---------- AI の1日の振り返り ----------
-  /** parseDailyReviewReply の review を保存（同じ日は上書き） */
-  saveDailyReview(review) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(review?.date ?? '') || review.date > this.today()) throw new Error('日付が正しくありません');
-    if (!Number.isInteger(review.score) || review.score < 0 || review.score > 100) throw new Error('点数が正しくありません');
-    const { date, ...rest } = review;
-    this.state.dailyReviews[date] = { ...rest, savedAt: new Date().toISOString() };
-    this.persist();
-    return this.state.dailyReviews[date];
-  }
-
-  deleteDailyReview(date) {
-    delete this.state.dailyReviews[date];
-    this.persist();
-  }
-
   // ---------- ストレッチ ----------
   /** その日のストレッチの完了を切り替える */
   toggleStretch(date, routineId) {

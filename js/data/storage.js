@@ -39,7 +39,6 @@ export function createEmptyState(today) {
     strength: [],       // [{ id, date, items: [{ exerciseId, name, category, unit, sets, reps }], note, createdAt, updatedAt }]
     stretchLog: {},     // { 'YYYY-MM-DD': ['preRun', 'postRun'] } 完了したストレッチ
     recovery: {},       // { 'YYYY-MM-DD': { sleepHours, sleepQuality, fatigue, soreness, painLevel, painLocation, condition, note, updatedAt } }
-    dailyReviews: {},   // { 'YYYY-MM-DD': { score, scores, summary, good, improve, tomorrow, savedAt } } AI による1日の振り返り
     meta: { createdAt: today, updatedAt: '', planGeneratedAt: null },
   };
 }
@@ -126,7 +125,6 @@ export function migrate(current, today, weights = {}) {
   for (const k of ['runs', 'planSessions', 'meals', 'mealPresets', 'strength']) if (!Array.isArray(state[k])) state[k] = [];
   if (!state.recovery || typeof state.recovery !== 'object') state.recovery = {};
   if (!state.stretchLog || typeof state.stretchLog !== 'object' || Array.isArray(state.stretchLog)) state.stretchLog = {};
-  if (!state.dailyReviews || typeof state.dailyReviews !== 'object' || Array.isArray(state.dailyReviews)) state.dailyReviews = {};
   state.meta = { createdAt: today, updatedAt: '', planGeneratedAt: null, ...(state.meta || {}) };
   state.weights = weights;
   if (!state.settings.weightPlan.milestones?.length) {

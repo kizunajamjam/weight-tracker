@@ -256,20 +256,11 @@ const aiMeals = (await cond()).meals.slice(-3);
 assert.equal(aiMeals.find((m) => m.name === 'ごはん').kcal, 234, '登録メニューの値');
 assert.ok(aiMeals.every((m) => m.slot === 'dinner'));
 
-// 4b') AI の1日の振り返り（答えを貼り付け → 点数と改善点を記録 → ホームに表示）
+// 4b') AI の1日の振り返り（ホームから送るだけ）
 await nav('home');
 await page.evaluate(() => { const d = document.querySelector('#ct-home details[data-dr-card]'); if (d) d.open = true; });
-await page.fill('#ct-home [data-dr-reply]', '今日は72点です。\n```json\n{"score":72,"scores":{"training":65,"nutrition":80,"recovery":70,"weight":75},"summary":"ジョグが少し速かった","good":["食事を全部記録した"],"improve":["ジョグは心拍の目安を守る","寝る前のストレッチ"],"tomorrow":"ゆっくり走る"}\n```');
-await page.click('#ct-home [data-dr="save"]');
-await page.waitForSelector('#ct-home .dr-score');
-const reviews = Object.values((await cond()).dailyReviews);
-assert.equal(reviews.length, 1);
-assert.equal(reviews[0].score, 72);
-assert.deepEqual(reviews[0].improve, ['ジョグは心拍の目安を守る', '寝る前のストレッチ']);
+assert.equal(await page.locator('#ct-home [data-dr="open"]').count(), 2, 'ChatGPT・Claude に送るボタン');
 await page.locator('#ct-home [data-dr-card]').scrollIntoViewIfNeeded();
-await page.waitForTimeout(1800); // 点数のカウントアップを待つ
-assert.equal(await page.textContent('#ct-home [data-dr-num]'), '72');
-assert.equal(await page.locator('#ct-home .dr-mission').count(), 1, '明日のミッション');
 await shot('07c-daily-review');
 
 // 4c) 筋トレ（テンプレート）と回復の記録

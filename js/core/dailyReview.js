@@ -1,8 +1,8 @@
 // 1日の振り返りを AI（ChatGPT・Claude など）にしてもらう（純粋関数）
 //
-// 1. buildDailyReviewPrompt: その日のすべて（目標・体重・練習の予定と実績・筋トレ・ストレッチ・歩数・食事・体調・今週・明日の予定）を
-//    まとめて、「総合点（100点満点）・項目ごとの点・よかった点・改善点・明日やること」を頼む文を作る
-// 2. parseDailyReviewReply: AI の答え（説明文のあとに JSON）から、点数と改善点を読み取る
+// buildDailyReviewPrompt: その日のすべて（目標・体重・練習の予定と実績・筋トレ・ストレッチ・歩数・食事・体調・今週・明日の予定）を
+// まとめて、「総合点（100点満点）・項目ごとの点・よかった点・改善点・明日のミッション」を、絵文字とバーで楽しく見せてもらう文を作る。
+// 点数は AI の答えの中で見る（アプリには取り込まない）
 
 import { buildDashboard } from './summary.js';
 import { sessionsOn, effectiveSession, weekPlanSummary } from './plan.js';
@@ -11,15 +11,6 @@ import { RUN_TYPES, PLAN_TYPES } from './config.js';
 import { MEAL_SLOTS } from './meals.js';
 import { ROUTINES, stretchDay } from './stretch.js';
 import { strengthPlanOn } from './strengthPlan.js';
-import { extractJson } from './mealImport.js';
-
-/** 項目ごとの点（AI に付けてもらう） */
-export const REVIEW_AREAS = Object.freeze([
-  { key: 'training', label: '練習' },
-  { key: 'nutrition', label: '食事' },
-  { key: 'recovery', label: '回復' },
-  { key: 'weight', label: '体重' },
-]);
 
 const pace = (sec) => (sec ? `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}` : '-');
 const range = (r, f = (v) => v) => (r ? `${f(r[0])}〜${f(r[1])}` : '-');
@@ -134,58 +125,27 @@ export function buildDailyReviewPrompt(state, date) {
     `- 今週のラン: ${r1(wk.actualKm ?? 0)} / ${r1(wk.targetKm ?? 0)}km、筋トレ ${d.strength.week?.count ?? 0} / ${d.strength.target}回`,
     `- 明日（${formatMD(addDays(date, 1))}）: ${sessionText(tmr.find((x) => !x.optional) ?? tmr[0] ?? null, s.race.date)}${tPlan ? ` ＋ ${tPlan.title}` : ''}`);
 
-  // 直近の振り返り（同じ指摘をくり返さないように）
-  const prev = state.dailyReviews?.[addDays(date, -1)];
-  if (prev) add('', `【昨日の振り返り】${prev.score}点。改善点: ${(prev.improve ?? []).join(' / ')}`);
 
   return `あなたはランニングコーチ兼管理栄養士です。下の1日の記録を全部見て、今日を評価してください。
 私は${s.body?.heightCm ?? s.body?.height ? `身長${s.body.heightCm ?? s.body.height}cmの` : ''}市民ランナーで、ハーフマラソンの記録更新と減量を同時に目指しています${state.planSessions.some((x) => x.type === 'soccer') ? '（サッカーもしています）' : ''}。
 
-書いてほしいこと（日本語・やさしい言葉で短く）:
-1. 総合点（100点満点）と、項目ごとの点（練習・食事・回復・体重、各100点満点）。目標に対して厳しめに
-2. よかった点（2〜3個）
-3. 改善点（2〜3個。具体的に、明日からできること）
-4. 明日いちばん大事なこと（1つ）
+日本語・やさしい言葉で、短く。次の形で、絵文字とバーを使って楽しく見やすく書いてください。総合点（100点満点）と項目ごとの点は、目標に対して厳しめに採点:
 
-最後に、アプリに取り込むため、次の形の JSON を \`\`\`json のコードブロックで付けてください（値は上の評価と同じ）:
-{"date":"${date}","score":75,"scores":{"training":80,"nutrition":70,"recovery":75,"weight":70},"summary":"1〜2文のまとめ","good":["…"],"improve":["…"],"tomorrow":"…"}
+## 🏅 今日の点数: ○○点 / 100（ひとこと。例: すばらしい！・いい感じ！・明日ばん回！）
+点数に合わせた絵文字をひとつ大きく（90点以上 🎉、80点台 🔥、70点台 😊、60点台 💪、60点未満 🌱）
+
+### 📊 項目ごとの点
+| 項目 | 点 | バー |
+|---|---|---|
+| 🏃 練習 | ○○ | 🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ |
+| 🍚 食事 | ○○ | … |
+| 😴 回復 | ○○ | … |
+| ⚖️ 体重 | ○○ | … |
+（バーは10マスで1マス10点。80点以上は 🟩、60〜79点は 🟨、60点未満は 🟥、残りは ⬜）
+
+### ✨ よかった点（2〜3個）
+### 🔧 改善点（2〜3個。明日からできる具体的なこと）
+### 🔥 明日のミッション（いちばん大事なことを1つ、1行で）
 
 ${L.join('\n')}`;
-}
-
-const clampScore = (v) => {
-  const n = typeof v === 'number' ? v : Number(String(v ?? '').match(/\d+(\.\d+)?/)?.[0]);
-  return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : null;
-};
-const strs = (v, max = 3, len = 140) => (Array.isArray(v) ? v : v ? [v] : [])
-  .map((x) => String(x ?? '').trim()).filter(Boolean).slice(0, max).map((x) => x.slice(0, len));
-
-/**
- * AI の答えを読む
- * @returns {{ ok: true, review: object } | { ok: false, error: string }}
- */
-export function parseDailyReviewReply(text, { defaultDate, today }) {
-  const json = extractJson(text);
-  if (!json || typeof json !== 'object') return { ok: false, error: '答えの中に JSON が見つかりませんでした。AI の答えを最後まで全部コピーして貼り付けてください' };
-  const score = clampScore(json.score ?? json.total ?? json.totalScore ?? json['総合点']);
-  if (score == null) return { ok: false, error: '総合点（score）が読み取れませんでした' };
-  let date = typeof json.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(json.date) ? json.date : defaultDate;
-  if (today && date > today) date = defaultDate;
-  const sc = json.scores && typeof json.scores === 'object' ? json.scores : {};
-  const scores = Object.fromEntries(REVIEW_AREAS.map(({ key, label }) => [key, clampScore(sc[key] ?? sc[label])]).filter(([, v]) => v != null));
-  return {
-    ok: true,
-    review: {
-      date, score, scores,
-      summary: String(json.summary ?? '').trim().slice(0, 300),
-      good: strs(json.good),
-      improve: strs(json.improve ?? json.improvements),
-      tomorrow: String(json.tomorrow ?? '').trim().slice(0, 160),
-    },
-  };
-}
-
-/** 点数の色分け */
-export function scoreTone(score) {
-  return score >= 80 ? 'good' : score >= 60 ? 'ok' : 'warn';
 }
