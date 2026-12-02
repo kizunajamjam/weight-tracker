@@ -57,6 +57,6 @@ export function strengthPlanHtml(menu, { done = false, compact = false, record =
     <div class="xsmall muted mt4">左の○で種目ごとに完了。種目名をタップするとやり方が見られます</div>
     ${menu.note ? `<div class="xsmall muted mt4">${esc(menu.note)}</div>` : ''}
     <button class="btn btn-sm btn-ghost btn-block mt8" data-act="strength-guide" data-menu="${esc(menu.key)}">${icon('sound')}音声ガイドで始める</button>
-    <div class="btn-row"><button class="btn btn-sm btn-primary" data-act="strength-done" data-menu="${esc(menu.key)}">✓ ${n ? '残りも全部完了' : '全部やった'}</button>
+    <div class="btn-row"><button class="btn btn-sm btn-ghost" data-act="strength-done" data-menu="${esc(menu.key)}">✓ ${n ? '残りも全部完了' : '全部やった'}</button>
       <button class="btn btn-sm btn-ghost" data-act="strength-edit" data-menu="${esc(menu.key)}">変えて記録</button></div></div>`;
 }

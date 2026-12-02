@@ -262,11 +262,14 @@ details.guide-item .guide-text { margin-top: 8px; }
 .ct .chip-btn.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 
 /* 筋トレの種目ごとの完了 */
-.ct .chk-list { list-style: none; padding-left: 0; }
-.ct .chk-item { display: flex; align-items: flex-start; gap: 8px; padding: 3px 0; }
+.ct .chk-list { list-style: none; padding-left: 0; font-size: 13px; line-height: 1.5; }
+.ct .chk-item { display: flex; align-items: center; gap: 4px; padding: 0; }
 .ct .chk-item.is-done > span { opacity: .55; text-decoration: line-through; }
-.ct .chk { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--tone-ok-fg, #2563eb); background: transparent; color: #fff; font-weight: 800; font-size: 14px; line-height: 1; cursor: pointer; padding: 0; }
-.ct .chk.on { background: var(--good, #16a34a); border-color: var(--good, #16a34a); }
+/* 種目ごとの○: 見た目は小さく控えめ（18px・細い線）、押せる範囲は 32px */
+.ct .chk { flex: 0 0 auto; position: relative; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-left: -7px; border: 0; border-radius: 50%; background: transparent; color: #fff; line-height: 1; cursor: pointer; padding: 0; }
+.ct .chk::before { content: ''; position: absolute; inset: 7px; border-radius: 50%; border: 1.5px solid var(--muted); opacity: .7; }
+.ct .chk.on::before { background: var(--good, #16a34a); border-color: var(--good, #16a34a); opacity: 1; }
+.ct .chk svg { position: relative; width: 12px; height: 12px; }
 
 /* ボタンを続けて押したときの「ダブルタップでズーム」を止める（2本指のピンチでの拡大はできるまま） */
 html, body, * { touch-action: manipulation; }
@@ -330,7 +333,6 @@ html, body, * { touch-action: manipulation; }
 .ct input[type="checkbox"] { width: 24px; height: 24px; flex: 0 0 auto; }
 .ct label.row { min-height: 40px; cursor: pointer; }
 .ct .how-link { display: inline-block; min-height: 26px; padding: 3px 0; }
-.ct .chk { width: 30px; height: 30px; }
 .ct summary { min-height: 32px; display: list-item; padding: 4px 0; cursor: pointer; }
 .ct .plan-line { min-height: 36px; }
 /* キーボードで操作したとき、今どこにいるかを見えるように */
