@@ -8,7 +8,8 @@ import { esc, toast } from './dom.js';
 import { icon } from './icons.js';
 import { buildTimeline, timelineSec, repPosition, INTERVAL_PRESETS, resumeTimeline } from '../core/workoutSession.js';
 import { STRENGTH_MENUS } from '../core/strengthPlan.js';
-import { figureSvg, lerpPose, STRENGTH_POSES, stretchPoses, STAND_POSE } from './stickFigure.js';
+import { figureSvg, STRENGTH_POSES, stretchPoses, STAND_POSE } from './stickFigure.js';
+import { figureMotion, celebrateMotion } from './figureMotion.js';
 
 let audio = null;
 
@@ -268,35 +269,16 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
     drawFigure();
   };
 
-  // 棒人間を今の時間に合わせて描く（requestAnimationFrame で滑らかに）
-  const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
+  // 棒人間を今の時間に合わせて描く（requestAnimationFrame で滑らかに）。動き・飾りは figureMotion
+  const reduceMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
   const drawFigure = () => {
     const svg = body.querySelector('[data-fig]');
     const st = steps[idx];
     if (!svg || !st || !figPoses) return;
     const now = pausedAt ?? performance.now();
     const elapsed = Math.max(0, (now - stepStart) / 1000);
-    const { a, b } = figPoses;
-    let pose = a;
-    if (st.kind === 'reps') {
-      const pos = repPosition(st, elapsed);
-      const ph = st.tempo[pos.phase];
-      const k = ease(1 - pos.phaseLeft / ph.sec);
-      if (ph.tone === 'down') pose = lerpPose(a, b, k);
-      else if (ph.tone === 'up') pose = lerpPose(b, a, k);
-      else {
-        // 止める: 直前の動きの終わりの姿勢のまま
-        const prev = [...st.tempo.slice(0, pos.phase)].reverse().find((t) => t.tone !== 'hold') ?? [...st.tempo].reverse().find((t) => t.tone !== 'hold');
-        pose = prev?.tone === 'up' ? a : b;
-      }
-    } else if (st.kind === 'hold' && (st.move || (st.interval && a !== b))) {
-      // 動く種目・インターバル: 2つの姿勢を行き来する
-      const period = st.interval ? 3 : 2.5;
-      pose = lerpPose(a, b, (1 - Math.cos((elapsed / period) * 2 * Math.PI)) / 2);
-    } else if (st.kind === 'hold') {
-      pose = b;
-    }
-    svg.innerHTML = figureSvg(pose);
+    const { pose, fx } = figureMotion({ step: st, elapsed, poses: figPoses, prevKind: steps[idx - 1]?.kind ?? null, reduce: reduceMotion() });
+    svg.innerHTML = figureSvg(pose, fx);
   };
   let raf = 0;
   const loop = () => { drawFigure(); raf = requestAnimationFrame(loop); };
@@ -337,6 +319,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
         beep(pos.tone, pos.phase === 0 ? 160 : 110);
         // 回数だけを読む（動きはビープ音の高さで。前の案内は途中で切らない）
         if (pos.phase === 0) say(String(pos.rep), opts, { low: pos.rep > 1, delayMs: 120 });
+        if (pos.phase === 0 && pos.rep !== last.rep) popBig();
       }
       last = { ...last, rep: pos.rep, phase: pos.phase };
     } else {
@@ -351,6 +334,15 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
       }
       last.sec = secLeft;
     }
+  };
+
+  // 回数が増えたら、数字をポンと弾ませる
+  const popBig = () => {
+    const big = el('big');
+    if (!big) return;
+    big.classList.remove('pop');
+    void big.offsetWidth; // アニメーションをやり直す
+    big.classList.add('pop');
   };
 
   // その種目の最後の運動が終わったら、種目を完了にする（ホーム・計画のチェックが付く）
@@ -384,9 +376,19 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
     if (progressKey) clearProgress(progressKey);
     beep('end', 300); setTimeout(() => beep('go', 400), 320);
     say('お疲れさまでした', opts);
-    body.innerHTML = `<div class="center mt12"><div class="wp-big">${icon('party')}</div><div class="mid">お疲れさまでした！</div></div>
+    body.innerHTML = `<div class="center mt12"><svg class="sf sf-lg" viewBox="0 0 120 100" aria-hidden="true" data-cheer></svg><div class="mid mt8">${icon('party')}お疲れさまでした！</div></div>
       ${onFinish ? `<div class="xsmall muted mt8 center">${marked.size ? `${marked.size}種目を完了にしました。` : ''}${simple ? '' : '飛ばした種目も含めて記録するなら↓'}</div><button class="btn btn-primary btn-block mt8" data-wp="record">${esc(finishLabel)}</button>` : ''}
       <button class="btn btn-ghost btn-block mt8" data-wp="close">閉じる</button>`;
+    // ジャンプしてバンザイ、紙吹雪（「視差効果を減らす」ではバンザイの絵だけ）
+    const t0 = performance.now();
+    const cheer = () => {
+      const svg = body.querySelector('[data-cheer]');
+      if (!svg) return;
+      const { pose, fx } = celebrateMotion((performance.now() - t0) / 1000, reduceMotion());
+      svg.innerHTML = figureSvg(pose, fx);
+      if (!reduceMotion()) raf = requestAnimationFrame(cheer);
+    };
+    cheer();
   };
 
   ov.addEventListener('click', (e) => {

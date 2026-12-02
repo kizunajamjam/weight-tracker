@@ -8,7 +8,7 @@
 
 // アイコン（Phosphor の person-simple-run）に合わせて、頭は大きめで首との間をあける
 const L = { torso: 28, neck: 12, head: 8, upper: 13, fore: 13, thigh: 17, shin: 17, foot: 5 };
-const GROUND = 90;
+export const GROUND = 90;
 const rad = (d) => (d * Math.PI) / 180;
 const limb = (p, ang, len) => [p[0] + Math.sin(rad(ang)) * len, p[1] + Math.cos(rad(ang)) * len];
 
@@ -50,19 +50,47 @@ export function lerpPose(a, b, k) {
 const f1 = (v) => Math.round(v * 10) / 10;
 const poly = (pts, cls) => `<polyline points="${pts.map((q) => `${f1(q[0])},${f1(q[1])}`).join(' ')}" class="${cls}"/>`;
 
+const n2 = (v) => (Math.abs(v - 1) < 1e-4 ? '1' : v.toFixed(3));
+/** キラキラ（4つの角の星） */
+const star = (x, y, r) => `M${f1(x)} ${f1(y - r)}Q${f1(x)} ${f1(y)} ${f1(x + r)} ${f1(y)}Q${f1(x)} ${f1(y)} ${f1(x)} ${f1(y + r)}Q${f1(x)} ${f1(y)} ${f1(x - r)} ${f1(y)}Q${f1(x)} ${f1(y)} ${f1(x)} ${f1(y - r)}Z`;
+/** 汗のしずく */
+const drop = (x, y, r) => `M${f1(x)} ${f1(y - r * 2)}Q${f1(x + r * 1.5)} ${f1(y)} ${f1(x)} ${f1(y + r)}Q${f1(x - r * 1.5)} ${f1(y)} ${f1(x)} ${f1(y - r * 2)}Z`;
+const CONFETTI = ['#ffffff', '#ffe066', '#8ff0c8', '#a8d8ff', '#ffc2e0'];
+
+/** 人の線（奥の手足 → 胴体と手前の手足 → 頭） */
+function bodyMarkup(g, cls = '') {
+  const far = poly([g.H, ...g.legs[1]], `sf-far${cls}`) + poly([g.S, ...g.arms[1]], `sf-far${cls}`);
+  const near = poly([g.S, g.H, ...g.legs[0]], `sf-near${cls}`) + poly([g.S, ...g.arms[0]], `sf-near${cls}`);
+  return `${far}${near}<circle cx="${f1(g.head[0])}" cy="${f1(g.head[1])}" r="${L.head}" class="sf-head${cls}"/>`;
+}
+
 /**
  * SVG の中身（viewBox 0 0 120 100）。アプリのアイコンと同じ、オレンジの背景に白い人。
  * 手前の手足は白、奥の手足は少し透ける白。関節は丸くつなぐ
+ * fx（楽しく動かすための飾り。省略すると止まった絵）:
+ *   dx, dy: 体ごと動かす（弾む・ジャンプ）/ sx, sy: 足元を中心に伸び縮み / rot: 足元を中心に傾ける
+ *   ghosts: [{ pose, o }] 動きの残像 / shadow: 足元の影（跳ぶと小さくなる）
+ *   sparkles: [{ x, y, r, o }] キラキラ / drops: [{ x, y, o }] 汗 / confetti: [{ x, y, a, c, o }] 紙吹雪
  */
-export function figureSvg(p) {
+export function figureSvg(p, fx = {}) {
   const g = layout(p);
+  const { dx = 0, dy = 0, sx = 1, sy = 1, rot = 0, ghosts = [], shadow = false, sparkles = [], drops = [], confetti = [] } = fx;
+  const px = f1(g.H[0]);
+  const moved = dx || dy || sx !== 1 || sy !== 1 || rot;
+  const tf = moved ? ` transform="translate(${f1(px + dx)} ${f1(GROUND + dy)}) rotate(${f1(rot)}) scale(${n2(sx)} ${n2(sy)}) translate(${-px} ${-GROUND})"` : '';
   const props = g.props.map((r) => `<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" rx="2.5" class="sf-prop"/>`).join('');
-  const far = poly([g.H, ...g.legs[1]], 'sf-far') + poly([g.S, ...g.arms[1]], 'sf-far');
-  const near = poly([g.S, g.H, ...g.legs[0]], 'sf-near') + poly([g.S, ...g.arms[0]], 'sf-near');
+  const shade = shadow ? `<ellipse cx="${f1(px + dx)}" cy="${GROUND + 3.5}" rx="${f1(15 * Math.max(0.45, 1 + Math.min(0, dy) / 28))}" ry="2.6" class="sf-shadow"/>` : '';
+  const trail = ghosts.map(({ pose, o }) => `<g opacity="${f1(o * 100) / 100}">${bodyMarkup(layout(pose), ' sf-ghost')}</g>`).join('');
+  const fxs = sparkles.map((k) => `<path d="${star(k.x, k.y, k.r)}" class="sf-spark" opacity="${f1(k.o * 100) / 100}"/>`).join('')
+    + drops.map((d) => `<path d="${drop(d.x, d.y, 2.3)}" class="sf-drop" opacity="${f1(d.o * 100) / 100}"/>`).join('')
+    + confetti.map((c) => `<rect x="${f1(c.x - 2)}" y="${f1(c.y - 1)}" width="4" height="2.2" rx=".6" fill="${CONFETTI[c.c % CONFETTI.length]}" opacity="${f1(c.o * 100) / 100}" transform="rotate(${Math.round(c.a)} ${f1(c.x)} ${f1(c.y)})"/>`).join('');
   return `<defs><linearGradient id="sf-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a2e"/><stop offset="1" stop-color="#ff4a1c"/></linearGradient></defs>
     <rect x="0" y="0" width="120" height="100" rx="20" fill="url(#sf-bg)"/>
-    <line x1="8" y1="${GROUND + 3.5}" x2="112" y2="${GROUND + 3.5}" class="sf-ground"/>${props}${far}${near}<circle cx="${f1(g.head[0])}" cy="${f1(g.head[1])}" r="${L.head}" class="sf-head"/>`;
+    <line x1="8" y1="${GROUND + 3.5}" x2="112" y2="${GROUND + 3.5}" class="sf-ground"/>${shade}${props}<g${tf}>${trail}${bodyMarkup(g)}</g>${fxs}`;
 }
+
+/** 頭の位置（キラキラや汗を出す場所） */
+export function headOf(p) { return layout(p).head; }
 
 // ---------------- ポーズ ----------------
 // 省略形: P(t, [腕0, 腕1], [脚0, 脚1], anchor, at, props)
@@ -160,5 +188,15 @@ export function stretchPoses(name) {
 }
 
 export const ALL_STRETCH_KEYS = Object.keys(S);
+
+/** 休憩中の足踏み（腕も振る）と、ジャンプ（しゃがむ → 空中でバンザイ） */
+export const MARCH_POSES = [
+  P(2, [[-28, 30], [30, 95]], [[68, 0], [0, 0]], 'ankle1', [62, GROUND]),
+  P(2, [[30, 95], [-28, 30]], [[0, 0], [68, 0]], 'ankle0', [62, GROUND]),
+];
+export const JUMP_POSES = {
+  crouch: P(22, [[-45, -25], [-40, -20]], [[58, -26], [56, -28]], 'ankle0', [60, GROUND]),
+  air: P(-4, [[138, 150], [126, 138]], [[8, -12, 130], [-10, -26, 120]], 'ankle0', [60, GROUND]),
+};
 export const STAND_POSE = STAND;
 export { S as STRETCH_POSE_LIB };

@@ -263,7 +263,7 @@ await page.click('#ct-runs [data-act="add"]');
 await page.click('.sheet [data-tpl="hip"]');
 await page.click('.sheet button[type="submit"]');
 await page.waitForSelector('.sheet', { state: 'detached' });
-await page.waitForSelector('#ct-runs >> text=片脚ヒップリフト');
+await page.waitForSelector('#ct-runs .title:has-text("片脚ヒップリフト")');
 assert.equal((await cond()).strength[0].items.length, 4);
 await shot('08-strength');
 // 種目のやり方

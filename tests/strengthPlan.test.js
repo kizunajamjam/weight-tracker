@@ -14,7 +14,7 @@ test('週3回（A: 脚・B: 股関節・C: 減量サーキット）、調整期�
   const plan = gen();
   const w = weekStrengthPlan(plan, '2026-12-14', RACE); // 強化期
   assert.equal(w.length, 3);
-  assert.deepEqual(w.map((x) => x.menu.key), ['buildA', 'buildB', 'circuitC']);
+  assert.deepEqual(w.map((x) => x.menu.key), ['buildA', 'buildBPlus', 'circuitCPlus'], 'B・C は筋トレだけの日なので増量版');
   assert.equal(w[2].date, '2026-12-20', 'C はロング走の翌日の休養日（日曜）');
   assert.equal(weekStrengthPlan(plan, '2027-01-04', RACE)[2].menu.key, 'circuitLight', '特異期は軽め');
   assert.equal(weekStrengthPlan(plan, '2026-11-30', RACE)[0].menu.key, 'baseA');
@@ -30,8 +30,8 @@ test('脚の筋トレはポイント練習の日に。きつい練習・試合�
       const next = plan.filter((s) => s.date === addDays(date, 1) && !s.optional).map((s) => s.type);
       const same = plan.filter((s) => s.date === date).map((s) => s.type);
       assert.ok(!same.includes('soccer') && !same.includes('race'), `${date} 試合・大会の日`);
-      if (menu.key.endsWith('A')) assert.ok(!next.some((t) => HARD.includes(t)), `${date} ${menu.key} の翌日が ${next}`);
-      else if (menu.key.endsWith('B')) assert.ok(!next.includes('soccer') && !next.includes('race'), `${date} B の翌日が試合`);
+      if (menu.slot === 'A') assert.ok(!next.some((t) => HARD.includes(t)), `${date} ${menu.key} の翌日が ${next}`);
+      else if (menu.slot === 'B') assert.ok(!next.includes('soccer') && !next.includes('race'), `${date} B の翌日が試合`);
       else assert.ok(!next.includes('soccer') && addDays(date, 1) !== RACE, `${date} C の翌日が試合・大会`);
     }
   }
@@ -42,8 +42,8 @@ test('A と B は2日以上あける', () => {
   const plan = gen();
   for (let ws = '2026-11-30'; ws < '2027-01-18'; ws = addDays(ws, 7)) {
     const w = weekStrengthPlan(plan, ws, RACE);
-    const a = w.find((x) => x.menu.key.endsWith('A'));
-    const b = w.find((x) => x.menu.key.endsWith('B'));
+    const a = w.find((x) => x.menu.slot === 'A');
+    const b = w.find((x) => x.menu.slot === 'B');
     if (a && b) assert.ok(Math.abs(Date.parse(b.date) - Date.parse(a.date)) >= 2 * 864e5, ws);
     assert.equal(new Set(w.map((x) => x.date)).size, w.length, `${ws} 同じ日に2つ入れない`);
   }
@@ -104,4 +104,28 @@ test('途中から再開: 指定位置以降の最初の運動から、「続き
   assert.equal(r[1].abs, 6);
   assert.equal(r[1].kind, 'reps');
   assert.equal(r.length, t.length - 6 + 1);
+});
+
+test('筋トレだけの日（ランのない休養日）は増量版。ランのある日・回復週・調整期は通常版', async () => {
+  const { STRENGTH_MENUS } = await import('../js/core/strengthPlan.js');
+  const plan = gen();
+  const types = (d) => plan.filter((s) => s.date === d && !s.optional && s.status !== 'skipped').map((s) => s.type);
+  for (let ws = '2026-11-30'; ws < '2027-01-31'; ws = addDays(ws, 7)) {
+    for (const { date, menu } of weekStrengthPlan(plan, ws, RACE)) {
+      if (menu.plus) assert.ok(types(date).every((t) => t === 'rest'), `${date} ${menu.key} はランのない日だけ`);
+    }
+  }
+  assert.ok(weekStrengthPlan(plan, '2026-12-21', RACE).every((x) => !x.menu.plus), '回復週は増やさない');
+  assert.ok(weekStrengthPlan(plan, '2026-11-30', RACE).some((x) => x.menu.key === 'baseBPlus'));
+  // 増量版は通常版より多く、脚の重い種目（ブルガリアン・ノルディック）は増やさない
+  const sets = (k) => STRENGTH_MENUS[k].items.reduce((a, i) => a + i.sets, 0);
+  const heavy = (k) => STRENGTH_MENUS[k].items.filter((i) => ['bulgarian', 'nordic', 'slrdl'].includes(i.exerciseId)).reduce((a, i) => a + i.sets, 0);
+  for (const [base, plus] of [['baseA', 'baseAPlus'], ['buildA', 'buildAPlus'], ['baseB', 'baseBPlus'], ['buildB', 'buildBPlus'], ['peakB', 'peakBPlus'], ['circuitC', 'circuitCPlus']]) {
+    assert.ok(sets(plus) > sets(base), `${plus} のほうが多い`);
+    assert.equal(heavy(plus), heavy(base), `${plus} で脚の重い種目は増やさない`);
+    assert.equal(STRENGTH_MENUS[plus].slot, STRENGTH_MENUS[base].slot);
+    assert.equal(STRENGTH_MENUS[plus].format, STRENGTH_MENUS[base].format);
+    assert.ok(STRENGTH_MENUS[plus].key.length <= 20, 'menuKey の保存形式に収まる');
+  }
+  assert.equal(STRENGTH_MENUS.baseBPlus.items.at(-1).category, 'core', '体幹は最後');
 });

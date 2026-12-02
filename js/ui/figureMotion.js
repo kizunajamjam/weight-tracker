@@ -1,0 +1,185 @@
+// 棒人間を「楽しく」動かす（純粋関数。時間 → ポーズと飾り）
+//
+// - 回数の種目: 下ろすはなめらかに沈み、上げるはバネのように少し行き過ぎて戻る。動きの残像つき。
+//   1回終わるごとに頭のまわりにキラキラ。止めるところは力を入れて小さくプルプル
+// - 秒数の種目（プランクなど）: 呼吸に合わせて体がふくらむ。残り10秒は汗をかいてプルプル
+// - ストレッチ: 4秒吸って6秒吐く呼吸に合わせて、ゆっくりふくらむ・小さく揺れる
+// - 準備: 立つ種目はその場でぴょんぴょん / 休憩: 運動のあとにバンザイで小ジャンプ → 足踏み
+// - 完了: ジャンプしてバンザイ、紙吹雪
+// 「視差効果を減らす」の設定では、飾りをつけず姿勢だけを変える。
+
+import { lerpPose, MARCH_POSES, JUMP_POSES, STAND_POSE, headOf, GROUND } from './stickFigure.js';
+import { repPosition } from '../core/workoutSession.js';
+
+const clamp01 = (k) => Math.max(0, Math.min(1, k));
+export const easeInOut = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
+/** 少し行き過ぎて戻る（バネ）。0 → 0、1 → 1、途中で 1 を少し超える */
+export const easeOutBack = (k, s = 1.3) => { const x = clamp01(k) - 1; return 1 + (s + 1) * x ** 3 + s * x ** 2; };
+
+/** 立っている姿勢か（弾ませてよいか） */
+export const isStanding = (p) => String(p.anchor ?? 'ankle0').startsWith('ankle') && Math.abs(p.t) < 35;
+
+/** 頭のまわりに広がるキラキラ（k: 0 → 1 で広がって消える） */
+export function burst([cx, cy], k, n = 6) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const ang = (i / n) * 2 * Math.PI + 0.4;
+    const d = 7 + 15 * easeInOut(k);
+    out.push({ x: cx + Math.cos(ang) * d, y: cy + Math.sin(ang) * d * 0.85, r: 1.2 + 2.8 * (1 - k), o: 1 - k * k });
+  }
+  return out;
+}
+
+/** 汗のしずく（頭の左右から、0.8秒ごとに交互に飛ぶ） */
+const sweat = (head, e) => {
+  const i = Math.floor(e / 0.8) % 2;
+  const k = (e % 0.8) / 0.8;
+  const side = i ? 1 : -1;
+  return [{ x: head[0] + side * (7 + k * 7), y: head[1] - 7 + k * 12, o: 1 - k * k }];
+};
+
+/**
+ * @param {object} o
+ * @param {object} o.step 今のステップ（buildTimeline / stretchTimeline の1つ）
+ * @param {number} o.elapsed ステップを始めてからの秒数
+ * @param {{a: object, b: object}} o.poses 始めと終わりのポーズ（筋トレは top / bottom）
+ * @param {string|null} [o.prevKind] 1つ前のステップの種類
+ * @param {boolean} [o.reduce] 動きを減らす
+ * @returns {{ pose: object, fx: object }}
+ */
+export function figureMotion({ step, elapsed, poses, prevKind = null, reduce = false }) {
+  const { a, b } = poses;
+  const e = Math.max(0, elapsed);
+  const left = (step.sec ?? 0) - e;
+  const fx = {};
+  if (step.kind === 'reps') {
+    const pos = repPosition(step, e);
+    const ph = step.tempo[pos.phase];
+    const k = clamp01(1 - pos.phaseLeft / ph.sec);
+    let pose;
+    if (ph.tone === 'down') pose = lerpPose(a, b, easeInOut(k));
+    else if (ph.tone === 'up') pose = reduce ? lerpPose(b, a, easeInOut(k)) : lerpPose(b, a, easeOutBack(k));
+    else {
+      // 止める: 直前の動きの終わりの姿勢のまま
+      const prev = [...step.tempo.slice(0, pos.phase)].reverse().find((t) => t.tone !== 'hold') ?? [...step.tempo].reverse().find((t) => t.tone !== 'hold');
+      pose = prev?.tone === 'up' ? a : b;
+    }
+    if (reduce) return { pose, fx };
+    if (ph.tone === 'down' || ph.tone === 'up') {
+      // 残像（少し前の姿勢を薄く）
+      const at = (kk) => (ph.tone === 'down' ? lerpPose(a, b, easeInOut(kk)) : lerpPose(b, a, easeOutBack(kk)));
+      fx.ghosts = [0.24, 0.12].filter((d) => k > d).map((d, i) => ({ pose: at(k - d), o: i ? 0.3 : 0.16 }));
+      if (isStanding(a)) {
+        fx.shadow = true;
+        fx.sy = ph.tone === 'down' ? 1 - 0.035 * easeInOut(k) : 1 + 0.045 * Math.sin(Math.PI * k);
+        fx.sx = 2 - fx.sy;
+      }
+    } else {
+      fx.dx = Math.sin(e * 52) * 0.4; // 力を入れてプルプル
+      if (isStanding(a)) fx.shadow = true;
+    }
+    // 1回終わったらキラキラ
+    const per = step.tempo.reduce((s, t) => s + t.sec, 0);
+    const since = e - (pos.rep - 1) * per;
+    if (pos.rep > 1 && since < 0.6) fx.sparkles = burst(headOf(a), since / 0.6);
+    return { pose, fx };
+  }
+  if (step.kind === 'hold') {
+    if (step.move || (step.interval && a !== b)) {
+      // 動く種目・インターバル: 2つの姿勢を行き来する
+      const period = step.interval ? 3 : 2.5;
+      const kk = (x) => (1 - Math.cos((x / period) * 2 * Math.PI)) / 2;
+      const pose = lerpPose(a, b, kk(e));
+      if (reduce) return { pose, fx };
+      fx.ghosts = [0.3, 0.15].map((d, i) => ({ pose: lerpPose(a, b, kk(Math.max(0, e - d))), o: i ? 0.3 : 0.16 }));
+      if (isStanding(a)) { fx.shadow = true; fx.dy = -1.2 * Math.abs(Math.sin((e / period) * 2 * Math.PI)); }
+      if (step.exerciseId && left <= 10 && step.sec > 15) fx.drops = sweat(headOf(pose), e);
+      return { pose, fx };
+    }
+    const pose = b;
+    if (reduce) return { pose, fx };
+    if (isStanding(pose)) fx.shadow = true;
+    if (step.breathe || step.how) {
+      // ストレッチ: 4秒吸って6秒吐く。吸うとふくらみ、吐くと戻る。ゆっくり揺れる
+      const c = e % 10;
+      const amp = c < 4 ? easeInOut(c / 4) : 1 - easeInOut((c - 4) / 6);
+      fx.sy = 1 + 0.03 * amp;
+      fx.sx = 1 + 0.012 * amp;
+      fx.rot = Math.sin((e / 7) * 2 * Math.PI) * 1.2;
+      if (left > 0 && left <= 0.8) fx.sparkles = burst(headOf(pose), 1 - left / 0.8, 4);
+      return { pose, fx };
+    }
+    // 筋トレのキープ（プランクなど）: 呼吸でふくらむ。残り10秒は汗とプルプル
+    fx.sy = 1 + 0.015 * Math.sin((e / 3) * 2 * Math.PI);
+    if (left <= 10 && step.sec > 15) {
+      fx.dx = Math.sin(e * 50) * 0.45;
+      fx.drops = sweat(headOf(pose), e);
+    }
+    return { pose, fx };
+  }
+  if (step.kind === 'rest') {
+    const afterWork = prevKind === 'reps' || prevKind === 'hold';
+    if (afterWork && e < 0.9) {
+      // おつかれのバンザイ小ジャンプ
+      const q = e / 0.9;
+      const pose = q < 0.25 ? lerpPose(STAND_POSE, JUMP_POSES.crouch, easeInOut(q / 0.25))
+        : q < 0.7 ? lerpPose(JUMP_POSES.crouch, JUMP_POSES.air, easeOutBack((q - 0.25) / 0.2))
+          : lerpPose(JUMP_POSES.air, STAND_POSE, easeInOut((q - 0.7) / 0.3));
+      if (reduce) return { pose: STAND_POSE, fx };
+      fx.shadow = true;
+      if (q >= 0.25 && q < 0.85) fx.dy = -6 * Math.sin(Math.PI * clamp01((q - 0.25) / 0.6));
+      // 腕が枠からはみ出さないよう、跳ぶ間だけ少し小さく
+      const sc = 1 - 0.16 * Math.sin(Math.PI * q);
+      fx.sx = sc; fx.sy = sc;
+      fx.sparkles = burst(headOf(JUMP_POSES.air), clamp01((q - 0.3) / 0.7), 7).map((s) => ({ ...s, y: GROUND - (GROUND - s.y) * sc + (fx.dy ?? 0) }));
+      return { pose, fx };
+    }
+    if (reduce) return { pose: STAND_POSE, fx };
+    // 足踏み（腕も振る）
+    const period = 1.3;
+    const w = ((e - (afterWork ? 0.9 : 0)) / period) * 2 * Math.PI;
+    const pose = lerpPose(MARCH_POSES[0], MARCH_POSES[1], (1 - Math.cos(w)) / 2);
+    fx.shadow = true;
+    fx.dy = -1.4 * Math.abs(Math.sin(w));
+    return { pose, fx };
+  }
+  // 準備: 立つ種目はその場でぴょんぴょん。寝る種目は呼吸だけ
+  const pose = a;
+  if (reduce) return { pose, fx };
+  if (isStanding(pose)) {
+    const h = Math.abs(Math.sin((e / 0.9) * Math.PI));
+    fx.shadow = true;
+    fx.dy = -3.2 * h;
+    fx.sy = 1 + 0.04 * h - 0.04 * (1 - h) ** 4;
+    fx.sx = 2 - fx.sy;
+  } else {
+    fx.sy = 1 + 0.015 * Math.sin((e / 3) * 2 * Math.PI);
+  }
+  return { pose, fx };
+}
+
+/** 完了: くり返しジャンプしてバンザイ。紙吹雪が降る（t: 秒） */
+export function celebrateMotion(t, reduce = false) {
+  if (reduce) return { pose: JUMP_POSES.air, fx: {} };
+  const period = 1.1;
+  const p = (t % period) / period;
+  let pose;
+  let dy = 0;
+  if (p < 0.22) pose = lerpPose(STAND_POSE, JUMP_POSES.crouch, easeInOut(p / 0.22));
+  else if (p < 0.72) {
+    const q = (p - 0.22) / 0.5;
+    pose = lerpPose(JUMP_POSES.crouch, JUMP_POSES.air, easeOutBack(Math.min(1, q * 2.5)));
+    dy = -13 * Math.sin(Math.PI * q);
+  } else {
+    const q = (p - 0.72) / 0.28;
+    pose = q < 0.4 ? lerpPose(JUMP_POSES.air, JUMP_POSES.crouch, easeInOut(q / 0.4)) : lerpPose(JUMP_POSES.crouch, STAND_POSE, easeInOut((q - 0.4) / 0.6));
+  }
+  const confetti = Array.from({ length: 18 }, (_, i) => {
+    const speed = 16 + ((i * 37) % 13);
+    return { x: ((i * 53) % 104) + 8 + Math.sin(t * 2 + i) * 4, y: ((t * speed + i * 29) % 115) - 10, a: t * 220 + i * 40, c: i, o: 1 };
+  });
+  const sparkles = p >= 0.35 && p < 0.72 ? burst(headOf(JUMP_POSES.air), (p - 0.35) / 0.37, 6).map((s) => ({ ...s, y: s.y + dy })) : [];
+  // 跳んでも枠からはみ出さないよう、少し小さく描く
+  const k = 0.82;
+  return { pose, fx: { dy, shadow: true, confetti, sparkles: sparkles.map((s) => ({ ...s, y: GROUND - (GROUND - s.y) * k })), sy: (dy < 0 ? 1.03 : 1) * k, sx: (dy < 0 ? 0.97 : 1) * k } };
+}

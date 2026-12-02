@@ -297,11 +297,11 @@ html, body, * { touch-action: manipulation; }
 /* 棒人間（アプリのアイコンと同じ、オレンジの背景に白い人） */
 .ct .wp-stage { gap: 8px; }
 .ct .wp-stage .sf { width: 132px; height: 110px; overflow: hidden; border-radius: 22px; box-shadow: 0 4px 14px rgba(255, 90, 30, .25); }
-.ct .wp-stage .sf .sf-near, .ct .wp-stage .sf .sf-far { fill: none; stroke: #fff; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
-.ct .wp-stage .sf .sf-far { opacity: .5; }
-.ct .wp-stage .sf .sf-head { fill: #fff; }
-.ct .wp-stage .sf .sf-ground { stroke: rgba(255, 255, 255, .45); stroke-width: 2; stroke-linecap: round; }
-.ct .wp-stage .sf .sf-prop { fill: rgba(255, 255, 255, .35); }
+.ct .sf .sf-near, .ct .sf .sf-far { fill: none; stroke: #fff; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+.ct .sf .sf-far { opacity: .5; }
+.ct .sf .sf-head { fill: #fff; }
+.ct .sf .sf-ground { stroke: rgba(255, 255, 255, .45); stroke-width: 2; stroke-linecap: round; }
+.ct .sf .sf-prop { fill: rgba(255, 255, 255, .35); }
 .ct .wp-ind.small { width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; }
 .ct .wp-ind.small .ring { width: 64px; height: 64px; }
 .ct .wp-ind.small .breath { width: 64px; height: 64px; }
@@ -364,3 +364,13 @@ html, body, * { touch-action: manipulation; }
 .ct .icon-btn .ic, .ct [data-rg="lock"] .ic { margin: 0; }
 .ct .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: 0; }
 .ct .chip.tone-good .ic, .ct .chip.tone-warn .ic, .ct .chip.tone-danger .ic { color: inherit; }
+
+/* 棒人間の飾り（残像・影・キラキラ・汗）と、完了のジャンプ */
+.ct .sf .sf-shadow { fill: rgba(120, 30, 0, .22); }
+.ct .sf .sf-spark { fill: #fff6b8; }
+.ct .sf .sf-drop { fill: #d6f0ff; }
+.ct .sf.sf-lg { width: 180px; height: 150px; border-radius: 30px; overflow: hidden; box-shadow: 0 6px 18px rgba(255, 90, 30, .3); display: block; margin: 0 auto; }
+.ct .sf.sf-lg .sf-near, .ct .sf.sf-lg .sf-far { stroke-width: 6; }
+/* 回数が増えたら数字がポンと弾む */
+.ct .wp-big.pop { animation: wp-pop .35s cubic-bezier(.34, 1.8, .64, 1); }
+@keyframes wp-pop { 0% { transform: scale(1.28); color: var(--accent, #ff7a1a); } 100% { transform: scale(1); } }
