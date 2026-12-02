@@ -18,6 +18,16 @@ export function stepsHtml(steps, { open = true } = {}) {
 
 const amount = (it, circuit) => `${circuit ? '' : `${it.sets}セット × `}${it.reps}${it.unit === 'sec' ? '秒' : '回'}${UNILATERAL.has(it.exerciseId) ? '（左右それぞれ）' : ''}`;
 
+/** 休み方の説明（強化版は休憩が短い・インターバル） */
+function restText(menu, f) {
+  if (menu.interval) {
+    const [w, r] = menu.interval.split('-');
+    return `1種目${w}秒（回数は目安。時間いっぱい続ける）→ ${r}秒休んで次の種目へ。片脚の種目は右・左で1回ずつ。1周したら1分休む`;
+  }
+  if (menu.rest) return `セットの間は、脚・お尻の種目は${menu.rest.legs}秒、ほかは${menu.rest.other}秒だけ休む（短め）。全部のセットを終えてから次の種目へ`;
+  return f.rest;
+}
+
 /** 順番つきのメニュー（進め方・休み方つき） */
 export function menuStepsHtml(menu, { doneIds = null } = {}) {
   const f = FORMATS[menu.format] ?? FORMATS.sets;
@@ -32,7 +42,7 @@ export function menuStepsHtml(menu, { doneIds = null } = {}) {
   };
   return `<div class="xsmall mt4"><strong>進め方:</strong> ${esc(f.label)}${circuit ? ` × ${rounds}周` : ''}</div>
     <ol class="how-steps xsmall ${doneIds ? 'chk-list' : ''}">${menu.items.map(li).join('')}</ol>
-    <div class="xsmall muted">${esc(f.rest)}。始める前に、その場足踏みと脚の前後スイングを30秒ずつ（ランの直後ならなしでOK）。</div>`;
+    <div class="xsmall muted">${esc(restText(menu, f))}。始める前に、その場足踏みと脚の前後スイングを30秒ずつ（ランの直後ならなしでOK）。</div>`;
 }
 
 /** 筋トレの予定（記録ボタン付き） */

@@ -106,7 +106,7 @@ test('途中から再開: 指定位置以降の最初の運動から、「続き
   assert.equal(r.length, t.length - 6 + 1);
 });
 
-test('筋トレだけの日（ランのない休養日）は増量版。ランのある日・回復週・調整期は通常版', async () => {
+test('筋トレだけの日（ランのない休養日）は強化版。ランのある日・回復週・調整期は通常版', async () => {
   const { STRENGTH_MENUS } = await import('../js/core/strengthPlan.js');
   const plan = gen();
   const types = (d) => plan.filter((s) => s.date === d && !s.optional && s.status !== 'skipped').map((s) => s.type);
@@ -117,15 +117,25 @@ test('筋トレだけの日（ランのない休養日）は増量版。ラン�
   }
   assert.ok(weekStrengthPlan(plan, '2026-12-21', RACE).every((x) => !x.menu.plus), '回復週は増やさない');
   assert.ok(weekStrengthPlan(plan, '2026-11-30', RACE).some((x) => x.menu.key === 'baseBPlus'));
-  // 増量版は通常版より多く、脚の重い種目（ブルガリアン・ノルディック）は増やさない
-  const sets = (k) => STRENGTH_MENUS[k].items.reduce((a, i) => a + i.sets, 0);
+  // 強化版は「時間は増やさず、きつく」: ガイドの時間は30分以内、運動している時間の割合は通常版より高い。
+  // 脚の重い種目（ブルガリアン・ノルディック・片脚RDL）のセット数は増やさない
+  const { buildTimeline, timelineSec, INTERVAL_PRESETS } = await import('../js/core/workoutSession.js');
+  const guide = (k) => {
+    const m = STRENGTH_MENUS[k];
+    const t = buildTimeline(m, { interval: INTERVAL_PRESETS.find((p) => p.key === (m.interval ?? (m.format === 'circuit' ? '40-20' : null))) ?? null });
+    const total = timelineSec(t);
+    return { min: total / 60, density: t.filter((x) => x.kind === 'reps' || x.kind === 'hold').reduce((a, x) => a + x.sec, 0) / total };
+  };
   const heavy = (k) => STRENGTH_MENUS[k].items.filter((i) => ['bulgarian', 'nordic', 'slrdl'].includes(i.exerciseId)).reduce((a, i) => a + i.sets, 0);
   for (const [base, plus] of [['baseA', 'baseAPlus'], ['buildA', 'buildAPlus'], ['baseB', 'baseBPlus'], ['buildB', 'buildBPlus'], ['peakB', 'peakBPlus'], ['circuitC', 'circuitCPlus']]) {
-    assert.ok(sets(plus) > sets(base), `${plus} のほうが多い`);
-    assert.equal(heavy(plus), heavy(base), `${plus} で脚の重い種目は増やさない`);
+    const g = guide(plus);
+    assert.ok(g.min <= 30, `${plus} は30分以内（${g.min.toFixed(1)}分）`);
+    assert.ok(Math.abs(g.min - STRENGTH_MENUS[plus].minutes) <= 3, `${plus} の表示の分数`);
+    assert.ok(g.density > guide(base).density + 0.05, `${plus} は運動の密度が高い`);
+    assert.equal(heavy(plus), heavy(base), `${plus} で脚の重い種目のセット数は増やさない`);
     assert.equal(STRENGTH_MENUS[plus].slot, STRENGTH_MENUS[base].slot);
-    assert.equal(STRENGTH_MENUS[plus].format, STRENGTH_MENUS[base].format);
     assert.ok(STRENGTH_MENUS[plus].key.length <= 20, 'menuKey の保存形式に収まる');
   }
-  assert.equal(STRENGTH_MENUS.baseBPlus.items.at(-1).category, 'core', '体幹は最後');
+  const a = buildTimeline(STRENGTH_MENUS.baseAPlus);
+  assert.equal(a.find((x) => x.kind === 'rest').sec, 45, 'A＋ の脚の休憩は45秒（通常75秒）');
 });

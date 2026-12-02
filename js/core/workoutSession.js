@@ -92,7 +92,9 @@ export function buildTimeline(menu, { maxSets = null, interval = null } = {}) {
       const last = s === it.sets;
       const next = last ? items[i + 1] : it;
       if (!next) continue;
-      const sec = last ? 60 : restSecFor(it.category);
+      // メニューに休憩の指定があれば（強化版は短め）それを使う
+      const heavy = ['lower', 'hip', 'hamstring'].includes(it.category);
+      const sec = last ? (menu.rest?.next ?? 60) : menu.rest ? (heavy ? menu.rest.legs : menu.rest.other) : restSecFor(it.category);
       const nextName = EXERCISE_BY_ID[next.exerciseId]?.name ?? next.name;
       steps.push({ kind: 'rest', sec, title: '休憩', sub: last ? `次は ${nextName}` : `次は ${s + 1}セット目`, say: last ? `休憩${sec}秒。次は${nextName}。` : `休憩${sec}秒。` });
     }

@@ -143,8 +143,8 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
   const ov = document.createElement('div');
   ov.className = 'sheet-overlay ct wplayer-overlay';
   const maxSetsOf = Math.max(...menu.items.map((it) => it.sets));
-  // サーキットは最初からインターバル形式（40秒運動・20秒休憩）
-  const opts = { ...voicePrefs(), maxSets: null, interval: menu.format === 'circuit' ? '40-20' : null };
+  // サーキットは最初からインターバル形式（40秒運動・20秒休憩。強化版は45秒・15秒）
+  const opts = { ...voicePrefs(), maxSets: null, interval: menu.interval ?? (menu.format === 'circuit' ? '40-20' : null) };
   const tl = () => (timeline ? timeline() : buildTimeline(menu, { maxSets: opts.maxSets, interval: INTERVAL_PRESETS.find((p) => p.key === opts.interval) ?? null }));
   ov.innerHTML = `<div class="sheet wplayer" role="dialog" aria-modal="true" aria-label="${esc(menu.title)}">
     <div class="sheet-head"><h2>${esc(menu.title)}</h2><button class="icon-btn" data-wp="close" aria-label="閉じる">✕</button></div>
