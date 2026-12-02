@@ -44,3 +44,9 @@ test('AI の答えを読む: 説明文のあとの JSON。点数は0〜100に収
   assert.equal(parseDailyReviewReply('{"summary":"x"}', { defaultDate: DATE, today: DATE }).ok, false);
   assert.deepEqual([scoreTone(85), scoreTone(65), scoreTone(40)], ['good', 'ok', 'warn']);
 });
+
+test('点数のひとことと、棒人間の喜び方', async () => {
+  const { scoreRank } = await import('../js/ui/dailyReviewCard.js');
+  assert.deepEqual([95, 82, 72, 61, 40].map((s) => scoreRank(s).mood), ['cheer', 'cheer', 'dance', 'dance', 'fight']);
+  assert.equal(scoreRank(40).word, '明日ばん回！');
+});

@@ -267,6 +267,9 @@ assert.equal(reviews.length, 1);
 assert.equal(reviews[0].score, 72);
 assert.deepEqual(reviews[0].improve, ['ジョグは心拍の目安を守る', '寝る前のストレッチ']);
 await page.locator('#ct-home [data-dr-card]').scrollIntoViewIfNeeded();
+await page.waitForTimeout(1800); // 点数のカウントアップを待つ
+assert.equal(await page.textContent('#ct-home [data-dr-num]'), '72');
+assert.equal(await page.locator('#ct-home .dr-mission').count(), 1, '明日のミッション');
 await shot('07c-daily-review');
 
 // 4c) 筋トレ（テンプレート）と回復の記録

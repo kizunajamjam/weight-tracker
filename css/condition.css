@@ -387,3 +387,44 @@ html, body, * { touch-action: manipulation; }
 .ct .dr-score.dr-warn { color: var(--warn); }
 .ct .dr-list { margin: 4px 0 0; padding-left: 1.2em; }
 .ct .dr-list li { margin: 2px 0; }
+.ct .dr-hero { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; margin: 8px 0 4px; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; }
+.ct .dr-hero .dr-fig { width: 132px; height: 110px; border-radius: 24px; overflow: hidden; box-shadow: 0 4px 14px rgba(255, 90, 30, .25); flex: 0 0 auto; }
+.ct .dr-ring { position: relative; width: 116px; height: 116px; flex: 0 0 auto; }
+.ct .dr-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ct .dr-ring-bg { fill: none; stroke: var(--progress-track, #e5e7eb); stroke-width: 10; }
+.ct .dr-ring-fg { fill: none; stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset 1.3s cubic-bezier(.22, 1, .36, 1); }
+.ct .dr-ring-fg.dr-good { stroke: var(--good); } .ct .dr-ring-fg.dr-ok { stroke: #f59e0b; } .ct .dr-ring-fg.dr-warn { stroke: var(--warn); }
+.ct .dr-ring-in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ct .dr-ring-in .dr-score { font-size: 34px; }
+.ct .dr-score.pop { animation: wp-pop .45s cubic-bezier(.34, 1.8, .64, 1); }
+.ct .dr-rank { font-size: 13px; font-weight: 800; margin-top: 2px; }
+.ct .dr-areas { margin-top: 8px; }
+.ct .dr-area { display: grid; grid-template-columns: 76px 1fr 30px; align-items: center; gap: 8px; margin: 6px 0; font-size: 13px; font-weight: 700; }
+.ct .dr-alabel { white-space: nowrap; }
+.ct .dr-abar { height: 12px; border-radius: 6px; background: var(--progress-track, #e5e7eb); overflow: hidden; }
+.ct .dr-afill { display: block; height: 100%; border-radius: 6px; transition: width .9s cubic-bezier(.34, 1.4, .64, 1); }
+.ct .dr-afill.dr-good, .ct .dr-wbar.dr-good { background: linear-gradient(90deg, #34d399, var(--good)); }
+.ct .dr-afill.dr-ok, .ct .dr-wbar.dr-ok { background: linear-gradient(90deg, #fcd34d, #f59e0b); }
+.ct .dr-afill.dr-warn, .ct .dr-wbar.dr-warn { background: linear-gradient(90deg, #fca5a5, var(--warn)); }
+.ct .dr-anum { text-align: right; font-variant-numeric: tabular-nums; }
+.ct .dr-summary { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--tone-info-bg, rgba(124, 58, 237, .08)); }
+.ct .dr-sec { margin-top: 10px; }
+.ct .dr-sec-title { font-size: 13px; font-weight: 800; margin-bottom: 4px; }
+.ct .dr-sec-title.good { color: var(--good); } .ct .dr-sec-title.imp { color: var(--tone-warn-fg); }
+.ct .dr-item { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; margin: 4px 0; border-radius: 10px; font-size: 13px; line-height: 1.45; }
+.ct .dr-item.good { background: rgba(25, 123, 69, .09); }
+.ct .dr-item.imp { background: rgba(245, 158, 11, .12); }
+.ct .dr-item .ic { color: var(--good); margin-top: 1px; }
+.ct .dr-n { flex: 0 0 auto; width: 20px; height: 20px; border-radius: 50%; background: #f59e0b; color: #fff; font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+.ct .dr-mission { display: flex; gap: 10px; align-items: center; margin-top: 12px; padding: 12px 14px; border-radius: 16px; color: #fff; background: linear-gradient(135deg, #ff9a2e, #ff4a1c); box-shadow: 0 4px 14px rgba(255, 90, 30, .25); }
+.ct .dr-mission .ic { width: 28px; height: 28px; margin: 0; flex: 0 0 auto; }
+.ct .dr-mission-t { font-size: 12px; font-weight: 800; opacity: .95; }
+.ct .dr-mission-b { font-size: 15px; font-weight: 800; line-height: 1.4; }
+.ct .dr-week { display: flex; gap: 6px; margin-top: 14px; height: 92px; align-items: stretch; }
+.ct .dr-wcol { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.ct .dr-wnum { font-size: 11px; font-weight: 700; height: 14px; color: var(--text2); }
+.ct .dr-wbar-wrap { flex: 1; width: 70%; display: flex; align-items: flex-end; }
+.ct .dr-wbar { width: 100%; border-radius: 5px 5px 2px 2px; }
+.ct .dr-wbar.dr-none { background: var(--progress-track, #e5e7eb); }
+.ct .dr-wday { font-size: 11px; color: var(--text2); margin-top: 2px; }
+.ct .dr-wcol.is-today .dr-wday, .ct .dr-wcol.is-today .dr-wnum { color: var(--text); font-weight: 800; }
