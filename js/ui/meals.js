@@ -5,7 +5,7 @@ import { buildMealPrompt, parseMealReply } from '../core/mealImport.js';
 import { openMealForm, openQuickAdd, openPresetForm } from './careForms.js';
 import { nutritionDay } from '../core/summary.js';
 import { MEAL_SLOTS, NUTRIENTS, INTAKE_STATUS, mealsBySlot, sortPresets, sumNutrients, countedNutrients, CONSERVATIVE } from '../core/meals.js';
-import { DAY_TYPE_LABELS } from '../core/nutrition.js';
+import { DAY_TYPE_LABELS, STEP_BASELINE } from '../core/nutrition.js';
 import { addDays, formatMD, formatShort } from '../core/date.js';
 
 const ui = { date: null, aiOpen: false, aiText: '', aiReply: '', aiResult: null };
@@ -155,9 +155,20 @@ function intakeCard(day, conservativeOn = true) {
     ${day.advice.map((a) => `<div class="notice tone-${a.tone}">${esc(a.text)}</div>`).join('')}
     ${!day.meals.length ? '<div class="xsmall muted mt8">下の「＋ 追加」から、よく食べるメニューをタップするだけで記録できます。</div>' : ''}
     ${deficitNote(day.deficit)}
+    ${stepsNote(day.targets)}
     ${day.meals.some((m) => !m.presetId) && conservativeOn ? `<div class="xsmall muted mt8">${icon('shield')}推定の食事（「余裕込み」）は悲観的に数えています: 食塩 +${Math.round((CONSERVATIVE.salt - 1) * 100)}%・脂質とカロリー +${Math.round((CONSERVATIVE.fat - 1) * 100)}%・タンパク質 −${Math.round((1 - CONSERVATIVE.protein) * 100)}%・炭水化物 −${Math.round((1 - CONSERVATIVE.carbs) * 100)}%。登録メニューの値はそのまま。</div>` : ''}
     <div class="xsmall muted mt8">目安は体重と${day.targets.dayType === 'rest' ? '休養日' : 'その日の練習内容'}から自動計算。レンジ（薄い帯）に入っていればOK（タンパク質 体重×1.8〜2.4g、脂質 体重×0.6〜1.0g、炭水化物は練習量に応じた下限を確保）。</div>
   </div>`;
+}
+
+/** 歩数による目標カロリーの上乗せの説明 */
+function stepsNote(t) {
+  if (t.steps == null) return '';
+  const st = `${t.steps.toLocaleString()}歩`;
+  const text = t.stepsKcal > 0 ? `歩数 ${st} の分、目標を +${t.stepsKcal}kcal（${STEP_BASELINE.toLocaleString()}歩より多い分の7割。ランの歩数は除く）`
+    : t.stepsKcal < 0 ? `歩数 ${st} が少なかった分、目標を ${t.stepsKcal}kcal`
+      : `歩数 ${st}。${STEP_BASELINE.toLocaleString()}歩（ランの分を除く）より多く歩くと、その分目標カロリーが増えます`;
+  return `<div class="xsmall muted mt8">${icon('steps')}${text}。</div>`;
 }
 
 /** 減量計画との連動の説明 */

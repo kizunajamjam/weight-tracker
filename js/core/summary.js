@@ -8,7 +8,7 @@ import { strengthPlanOn, strengthTargetFor } from './strengthPlan.js';
 import { workoutSteps } from './workout.js';
 import { mealsOn, sumNutrients, evaluateIntake, intakeAdvice, countedNutrients } from './meals.js';
 import { strengthWeekSummary, strengthAdvice } from './strength.js';
-import { stepsSummary } from './health.js';
+import { stepsSummary, stepsFor, todaySteps } from './health.js';
 import { trainingZones } from './fitness.js';
 import { recentTooHard } from './intensity.js';
 
@@ -114,7 +114,14 @@ export function nutritionDay(state, date, today) {
   const deficit = s.nutrition.deficitAuto !== false
     ? planDeficit({ milestones: s.weightPlan.milestones, date, avgWeight: windowAverage(series, date, 7)?.avg ?? null, maxKcal: s.nutrition.maxDeficitKcal ?? 700 })
     : null;
-  const targets = dailyTargets({ weightKg, session, daysToRace, settings: deficit ? { ...s.nutrition, deficitKcal: deficit.kcal } : s.nutrition });
+  // 歩数（今日は途中の値。途中では少なくても引かない）。ランの距離は実績があれば実績
+  const st = date === today ? todaySteps(state, date) : stepsFor(state, date);
+  // ランの消費は予定の距離で（控えめ）。歩数から引くランの歩数は、実際に走った距離で（多く走った日に歩きを数えすぎない）
+  const ranKm = (state.runs ?? []).filter((r) => r.date === date).reduce((a, r) => a + (r.distanceKm || 0), 0);
+  const targets = dailyTargets({
+    weightKg, session, daysToRace, settings: deficit ? { ...s.nutrition, deficitKcal: deficit.kcal } : s.nutrition,
+    steps: st ? { steps: st.steps, complete: date < today, runKm: ranKm } : null,
+  });
   const tmr = sessionsOn(state.planSessions, addDays(date, 1));
   const tomorrow = effectiveSession(tmr.find((x) => !x.optional) ?? tmr[0] ?? null);
   const tips = fuelingTips({ dayType: targets.dayType, session, tomorrow, daysToRace });

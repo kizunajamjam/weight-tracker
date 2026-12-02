@@ -54,7 +54,25 @@ export function dayTypeFor(session, daysToRace = Infinity) {
  * @param {number} [p.daysToRace]
  * @param {object} p.settings nutrition 設定
  */
-export function dailyTargets({ weightKg, session, daysToRace = Infinity, settings }) {
+/**
+ * 歩数による消費の上乗せ（kcal）。悲観的に数える:
+ * - 普段の生活の維持カロリー（体重×33kcal）には 1日 約7,000歩 が入っているとみなす
+ * - ランの歩数（1km ≒ 1,000歩）は時計の歩数に入っているが、ランの消費は別に計算しているので引く
+ * - 1歩 ≒ 体重×0.0005kcal（70kg で 1,000歩 ≒ 35kcal）
+ * - 多く歩いた分は7割だけ足す（上限 +400）。少ない分は、1日が終わってから全部引く（下限 −250。途中では引かない）
+ * @param {{ steps: number, complete: boolean, runKm?: number } | null} steps runKm: 実際に走った距離
+ */
+export const STEP_BASELINE = 7000;
+export function stepsKcal({ weightKg, steps, runKm = 0 }) {
+  if (!steps || steps.steps == null) return 0;
+  const extra = steps.steps - STEP_BASELINE - runKm * 1000;
+  const perStep = weightKg * 0.0005;
+  if (extra > 0) return Math.min(400, Math.round((extra * perStep * 0.7) / 10) * 10);
+  if (extra < 0 && steps.complete) return Math.max(-250, Math.round((extra * perStep) / 10) * 10);
+  return 0;
+}
+
+export function dailyTargets({ weightKg, session, daysToRace = Infinity, settings, steps = null }) {
   const dayType = dayTypeFor(session, daysToRace);
   const km = session && session.type !== 'rest' ? session.distanceKm || 0 : 0;
   const maintenance = weightKg * settings.maintenanceKcalPerKg;
@@ -65,7 +83,8 @@ export function dailyTargets({ weightKg, session, daysToRace = Infinity, setting
   const protein = Math.round(weightKg * settings.proteinGPerKg);
   const fat = Math.round(weightKg * settings.fatGPerKg);
   const carbFloor = Math.round(weightKg * CARB_FLOOR_G_PER_KG[dayType]);
-  const kcalBudget = maintenance + runKcal - deficit;
+  const walkKcal = stepsKcal({ weightKg, steps, runKm: Math.max(km, steps?.runKm ?? 0) });
+  const kcalBudget = maintenance + runKcal + walkKcal - deficit;
   const carbs = Math.max(carbFloor, Math.round((kcalBudget - protein * 4 - fat * 9) / 4));
   const kcal = Math.round((protein * 4 + carbs * 4 + fat * 9) / 10) * 10;
   const r10 = (v) => Math.round(v / 10) * 10;
@@ -81,7 +100,8 @@ export function dailyTargets({ weightKg, session, daysToRace = Infinity, setting
     dayType,
     kcal, protein, fat, carbs, ranges,
     saltMaxG: settings.saltMaxG,
-    estimatedDeficit: Math.round(maintenance + runKcal - kcal),
+    estimatedDeficit: Math.round(maintenance + runKcal + walkKcal - kcal),
+    stepsKcal: walkKcal, steps: steps?.steps ?? null,
     carbFloorApplied: carbs === carbFloor && kcalBudget - protein * 4 - fat * 9 < carbFloor * 4,
   };
 }

@@ -91,8 +91,9 @@ export function buildDailyReviewPrompt(state, date) {
   // 食事
   const n = d.nutrition;
   const t = n.targets;
-  add('', '【食事】（目標はその日の練習と体重から計算。記録は推定値なので、カロリー・脂質・塩分は多め、たんぱく質は少なめに数えている）',
+  add('', '【食事】（目標はその日の練習・歩数・体重から計算。記録は推定値なので、カロリー・脂質・塩分は多め、たんぱく質は少なめに数えている）',
     `- 目標: ${range(t.ranges.kcal)}kcal / たんぱく質 ${range(t.ranges.protein)}g / 脂質 ${range(t.ranges.fat)}g / 炭水化物 ${range(t.ranges.carbs)}g / 塩分 ${t.ranges.salt?.[1] ?? t.saltMaxG ?? '-'}g以下`,
+    ...(t.stepsKcal ? [`- 歩数による目標の調整: ${t.stepsKcal > 0 ? '+' : ''}${t.stepsKcal}kcal（${t.steps?.toLocaleString()}歩）`] : []),
     `- 実績: ${Math.round(n.totals.kcal)}kcal / たんぱく質 ${r1(n.totals.protein)}g / 脂質 ${r1(n.totals.fat)}g / 炭水化物 ${r1(n.totals.carbs)}g / 塩分 ${r1(n.totals.salt)}g${n.complete ? '' : '（夕食が未記録）'}`);
   if (n.meals.length) {
     for (const [slot, label] of Object.entries(MEAL_SLOTS)) {

@@ -106,3 +106,18 @@ test('推定の食事は悲観的に数える（食塩・脂質・カロリー�
   const state = { settings: structuredClone(DEFAULT_SETTINGS), weights: {}, planSessions: [], meals: [{ ...est, id: 'm1', date: '2026-12-01', slot: 'lunch' }] };
   assert.equal(nutritionDay(state, '2026-12-01', '2026-12-01').totals.salt, 2.4);
 });
+
+test('歩数の分だけ目標カロリーを調整（悲観的: 多い分は7割、少ない分は1日が終わってから。ランの歩数は除く）', async () => {
+  const { stepsKcal, dailyTargets } = await import('../js/core/nutrition.js');
+  const { DEFAULT_SETTINGS } = await import('../js/core/config.js');
+  assert.equal(stepsKcal({ weightKg: 70, steps: { steps: 12000, complete: false } }), 120, '5,000歩 × 0.035 × 0.7 ≒ 120');
+  assert.equal(stepsKcal({ weightKg: 70, steps: { steps: 12000, complete: true }, runKm: 5 }), 0, 'ランの 5km ≒ 5,000歩は除く');
+  assert.equal(stepsKcal({ weightKg: 70, steps: { steps: 3000, complete: false } }), 0, '途中では引かない');
+  assert.equal(stepsKcal({ weightKg: 70, steps: { steps: 3000, complete: true } }), -140, '終わった日は少ない分を引く');
+  assert.equal(stepsKcal({ weightKg: 70, steps: { steps: 40000, complete: true } }), 400, '上限');
+  assert.equal(stepsKcal({ weightKg: 70, steps: { steps: 0, complete: true } }), -250, '下限');
+  const base = dailyTargets({ weightKg: 70, session: null, settings: DEFAULT_SETTINGS.nutrition });
+  const walk = dailyTargets({ weightKg: 70, session: null, settings: DEFAULT_SETTINGS.nutrition, steps: { steps: 15000, complete: false } });
+  assert.ok(walk.kcal > base.kcal && walk.stepsKcal === 200);
+  assert.ok(walk.estimatedDeficit >= base.estimatedDeficit, '赤字（減量のペース）は減らない');
+});
