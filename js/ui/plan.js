@@ -32,7 +32,7 @@ export function renderPlan(root, ctx) {
   const wb = weeksBeforeRace(ui.view === 'week' ? ui.anchor : today, s.race.date);
   root.innerHTML = `
     <div class="row between mb8">
-      ${segHtml('view', [{ value: 'week', label: '週' }, { value: 'month', label: 'カレンダー' }], ui.view)}
+      ${segHtml('view', [{ value: 'week', label: '週' }, { value: 'month', label: 'カレンダー' }], ui.view, { tabs: true })}
       <div style="text-align:right">${toneChip('info', phaseFor(ui.view === 'week' ? ui.anchor : today, s.race.date))}
         ${wb > 0 ? `<div class="xsmall muted">大会まで${wb}週</div>` : ''}</div>
     </div>

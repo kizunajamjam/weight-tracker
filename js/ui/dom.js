@@ -109,8 +109,8 @@ export function bindSeg(container, onChange) {
   });
 }
 
-export function segHtml(name, options, value, { compact = false, toggle = false } = {}) {
-  return `<div class="seg ${compact ? 'compact' : ''}" data-seg="${esc(name)}" data-value="${esc(value ?? '')}" ${toggle ? 'data-toggle' : ''}>
+export function segHtml(name, options, value, { compact = false, toggle = false, tabs = false } = {}) {
+  return `<div class="seg ${compact ? 'compact' : ''} ${tabs ? 'tabs' : ''}" data-seg="${esc(name)}" data-value="${esc(value ?? '')}" ${toggle ? 'data-toggle' : ''}>
     ${options.map((o) => `<button type="button" data-v="${esc(o.value)}" class="${String(o.value) === String(value ?? '') ? 'on' : ''}">${o.icon ? icon(o.icon) : ''}${esc(o.label)}</button>`).join('')}
   </div>`;
 }

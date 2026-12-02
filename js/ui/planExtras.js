@@ -52,7 +52,7 @@ export function strengthPlanHtml(menu, { done = false, compact = false, record =
   const n = menu.items.filter((i) => doneIds.has(i.exerciseId)).length;
   if (done || n === menu.items.length) return `<div class="xsmall muted mt4">${icon('strength')}${esc(menu.title)} ${icon('done')}完了</div>`;
   if (compact) return `<div class="xsmall mt4">${icon('strength')}${esc(menu.title)}（${menu.minutes}分）${n ? ` · ${n}/${menu.items.length}種目 完了` : ''}</div>`;
-  return `<div class="notice tone-ok">${icon('strength')}<strong>${esc(menu.title)}</strong>（約${menu.minutes}分）${n ? ` <span class="chip tone-good">${n}/${menu.items.length}種目 完了</span>` : ''}
+  return `<div class="notice st-plan">${icon('strength')}<strong>${esc(menu.title)}</strong>（約${menu.minutes}分）${n ? ` <span class="chip tone-good">${n}/${menu.items.length}種目 完了</span>` : ''}
     ${menuStepsHtml(menu, { doneIds })}
     <div class="xsmall muted mt4">左の○で種目ごとに完了。種目名をタップするとやり方が見られます</div>
     ${menu.note ? `<div class="xsmall muted mt4">${esc(menu.note)}</div>` : ''}

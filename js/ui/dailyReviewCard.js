@@ -27,8 +27,8 @@ export function dailyReviewCard(state, today, hour = new Date().getHours()) {
     <summary><strong>${icon('robot')}${date === today ? '今日' : esc(formatMD(date))}の振り返りを AI に（寝る前に）</strong></summary>
     <div class="xsmall muted mt8">体重・練習・筋トレ・ストレッチ・歩数・食事・体調・明日の予定をまとめて送ると、AI が総合点（100点満点）・項目ごとの点・よかった点・改善点・明日のミッションを返してくれます。食事と体調を記録してから送るのがおすすめです。</div>
     <div class="row wrap mt8">
-      <button class="btn btn-primary btn-sm" data-dr="open" data-target="chatgpt">${icon('robot')}ChatGPT に送る</button>
-      <button class="btn btn-primary btn-sm" data-dr="open" data-target="claude">${icon('robot')}Claude に送る</button>
+      <button class="btn btn-ghost btn-sm" data-dr="open" data-target="chatgpt">${icon('robot')}ChatGPT に送る</button>
+      <button class="btn btn-ghost btn-sm" data-dr="open" data-target="claude">${icon('robot')}Claude に送る</button>
       <button class="btn btn-ghost btn-sm" data-dr="copy">${icon('copy')}文をコピーだけ</button>
     </div>
     ${pending.length ? `<div class="notice tone-info xsmall" style="margin-top:8px">${icon('calendar')}まだ点数を出していない日（${pending.map((d) => esc(formatMD(d))).join('・')}）の記録も、まとめて一緒に送ります。日ごとに点数を出してもらえます。</div>` : ''}

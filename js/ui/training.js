@@ -18,7 +18,7 @@ import { addDays, formatMD, formatShort, dateRange } from '../core/date.js';
 const ui = { tab: 'run', strengthLimit: 15, recoveryLimit: 14 };
 
 export function renderTraining(root, ctx) {
-  root.innerHTML = `<div class="mb8">${segHtml('ttab', [{ value: 'run', label: 'ラン', icon: 'run' }, { value: 'strength', label: '筋トレ', icon: 'strength' }, { value: 'stretch', label: 'ストレッチ', icon: 'stretch' }, { value: 'recovery', label: '回復', icon: 'sleep' }], ui.tab, { compact: true })}</div><div data-sub></div>`;
+  root.innerHTML = `<div class="mb8">${segHtml('ttab', [{ value: 'run', label: 'ラン', icon: 'run' }, { value: 'strength', label: '筋トレ', icon: 'strength' }, { value: 'stretch', label: 'ストレッチ', icon: 'stretch' }, { value: 'recovery', label: '回復', icon: 'sleep' }], ui.tab, { compact: true, tabs: true })}</div><div data-sub></div>`;
   bindSeg(root.querySelector('[data-seg="ttab"]'), (v) => { ui.tab = v || 'run'; renderTraining(root, ctx); });
   const sub = root.querySelector('[data-sub]');
   if (ui.tab === 'strength') renderStrength(sub, ctx);

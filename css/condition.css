@@ -380,3 +380,45 @@ html, body, * { touch-action: manipulation; }
 .ct .wp-big.pop { animation: wp-pop .35s cubic-bezier(.34, 1.8, .64, 1); }
 @keyframes wp-pop { 0% { transform: scale(1.28); color: var(--accent, #ff7a1a); } 100% { transform: scale(1); } }
 .ct .sf.sf-hero { width: 120px; height: 100px; border-radius: 26px; overflow: hidden; display: block; margin: 0 auto 10px; box-shadow: 0 4px 14px rgba(255, 90, 30, .25); }
+
+/* ---- 全体をすっきり（スマート）に: 枠線・太字・濃い色を減らし、余白と影で区切る ---- */
+.ct .card { border: none; border-radius: 16px; box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 6px 20px rgba(0, 0, 0, .04); }
+[data-theme="dark"] .ct .card { border: 1px solid var(--border); box-shadow: none; }
+.ct .card.hero { border: 1px solid; } /* 色は練習の種類（style で指定） */
+.ct .card-title, .ct .section-title { font-weight: 600; letter-spacing: .06em; }
+.ct .big, .ct .stat .val, .ct .hero-days strong, .ct .day-col .d { font-weight: 700; }
+.ct .stat { border-radius: 12px; }
+.ct .chip, .ct .type-badge { font-weight: 600; }
+.ct .notice { border-radius: 12px; padding: 8px 12px; }
+.ct .done-sec { border: none; border-radius: 12px; }
+.ct .list-item .title { font-weight: 600; }
+
+/* ボタン: 角を丸く、文字は少し細く。薄いボタンは枠線なし */
+.ct .btn { border-radius: 12px; font-weight: 600; letter-spacing: .02em; transition: opacity .15s, transform .15s; }
+.ct .btn:active { transform: scale(.98); opacity: .85; }
+.ct .btn-sm { border-radius: 10px; }
+.ct .btn-ghost { border-color: transparent; }
+.ct .chip-btn { border-color: transparent; font-weight: 600; }
+
+/* リンク: 太字と濃い下線をやめて、細い下線に */
+.ct .link, .ct .how-link { font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); }
+
+/* 入力欄・選ぶボタン */
+.ct input[type="text"], .ct select, .ct textarea { border-width: 1px; border-radius: 10px; }
+.ct .seg button { border-color: transparent; border-radius: 10px; font-weight: 600; }
+/* タブ（ラン/筋トレ…、週/カレンダー）: 1本のレールの中で、選んだものが白く浮く */
+.ct .seg.tabs { display: inline-flex; flex-wrap: nowrap; gap: 2px; padding: 3px; border-radius: 12px; background: var(--input-bg); }
+.ct .seg.compact.tabs { display: flex; }
+.ct .seg.tabs button { background: transparent; color: var(--text2); border-radius: 9px; min-height: 34px; }
+.ct .seg.tabs button.on { background: var(--card); color: var(--text); border-color: transparent; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+
+/* 上のバー・下のタブ: すりガラス風で線を薄く */
+header.topbar, nav.tabbar { background: color-mix(in srgb, var(--card) 86%, transparent); -webkit-backdrop-filter: saturate(180%) blur(16px); backdrop-filter: saturate(180%) blur(16px); }
+header.topbar { border-bottom-color: color-mix(in srgb, var(--border) 60%, transparent); }
+nav.tabbar { border-top-color: color-mix(in srgb, var(--border) 60%, transparent); }
+.topbar-title { font-weight: 700; }
+nav.tabbar button { font-weight: 600; }
+/* 筋トレの予定: 青い箱をやめて、落ち着いた灰色の箱に */
+.ct .notice.st-plan { background: var(--input-bg); color: var(--text); }
+.ct .notice.st-plan .how-steps { color: var(--text); }
+.ct .stretch-line { border: none; }
