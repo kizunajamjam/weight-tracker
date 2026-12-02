@@ -8,7 +8,7 @@
 // - 完了: ジャンプしてバンザイ、紙吹雪
 // 「視差効果を減らす」の設定では、飾りをつけず姿勢だけを変える。
 
-import { lerpPose, MARCH_POSES, JUMP_POSES, STAND_POSE, headOf, GROUND } from './stickFigure.js';
+import { lerpPose, MARCH_POSES, JUMP_POSES, STAND_POSE, ICON_RUN, headOf, GROUND } from './stickFigure.js';
 import { repPosition } from '../core/workoutSession.js';
 
 const clamp01 = (k) => Math.max(0, Math.min(1, k));
@@ -223,4 +223,16 @@ export function celebrateMotion(t, reduce = false) {
   // 跳んでも枠からはみ出さないよう、少し小さく描く
   const k = 0.82;
   return { pose, fx: { dy, shadow: true, confetti, sparkles: sparkles.map((s) => ({ ...s, y: GROUND - (GROUND - s.y) * k })), sy: (dy < 0 ? 1.03 : 1) * k, sx: (dy < 0 ? 0.97 : 1) * k } };
+}
+
+/** ガイドの開始画面: アイコンの人が楽しそうに走る（t: 秒）。動きを減らす設定ではアイコンと同じ止まった絵 */
+export function runnerMotion(t, reduce = false) {
+  if (reduce) return { pose: ICON_RUN[0], fx: {} };
+  const period = 0.8;
+  const w = (t / period) * 2 * Math.PI;
+  const at = (x) => lerpPose(ICON_RUN[0], ICON_RUN[1], (1 - Math.cos((x / period) * 2 * Math.PI)) / 2);
+  return {
+    pose: at(t),
+    fx: { dy: -3 * Math.abs(Math.sin(w)), shadow: true, ghosts: [{ pose: at(t - 0.1), o: 0.18 }] },
+  };
 }

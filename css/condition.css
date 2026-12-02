@@ -297,8 +297,9 @@ html, body, * { touch-action: manipulation; }
 /* 棒人間（アプリのアイコンと同じ、オレンジの背景に白い人） */
 .ct .wp-stage { gap: 8px; }
 .ct .wp-stage .sf { width: 132px; height: 110px; overflow: hidden; border-radius: 22px; box-shadow: 0 4px 14px rgba(255, 90, 30, .25); }
-.ct .sf .sf-near, .ct .sf .sf-far { fill: none; stroke: #fff; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
-.ct .sf .sf-far { opacity: .5; }
+/* アプリのアイコン（person-simple-run）に合わせて、細めの白い線・大きい丸い頭 */
+.ct .sf .sf-near, .ct .sf .sf-far { fill: none; stroke: #fff; stroke-width: 5.2; stroke-linecap: round; stroke-linejoin: round; }
+.ct .sf .sf-far { opacity: .62; }
 .ct .sf .sf-head { fill: #fff; }
 .ct .sf .sf-ground { stroke: rgba(255, 255, 255, .45); stroke-width: 2; stroke-linecap: round; }
 .ct .sf .sf-prop { fill: rgba(255, 255, 255, .35); }
@@ -370,7 +371,8 @@ html, body, * { touch-action: manipulation; }
 .ct .sf .sf-spark { fill: #fff6b8; }
 .ct .sf .sf-drop { fill: #d6f0ff; }
 .ct .sf.sf-lg { width: 180px; height: 150px; border-radius: 30px; overflow: hidden; box-shadow: 0 6px 18px rgba(255, 90, 30, .3); display: block; margin: 0 auto; }
-.ct .sf.sf-lg .sf-near, .ct .sf.sf-lg .sf-far { stroke-width: 6; }
+.ct .sf.sf-lg .sf-near, .ct .sf.sf-lg .sf-far { stroke-width: 5.6; }
 /* 回数が増えたら数字がポンと弾む */
 .ct .wp-big.pop { animation: wp-pop .35s cubic-bezier(.34, 1.8, .64, 1); }
 @keyframes wp-pop { 0% { transform: scale(1.28); color: var(--accent, #ff7a1a); } 100% { transform: scale(1); } }
+.ct .sf.sf-hero { width: 120px; height: 100px; border-radius: 26px; overflow: hidden; display: block; margin: 0 auto 10px; box-shadow: 0 4px 14px rgba(255, 90, 30, .25); }

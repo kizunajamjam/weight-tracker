@@ -87,3 +87,13 @@ test('準備と休憩の終わりは、次の種目の見本の動き', async ()
   assert.ok(figureMotion({ step: { kind: 'rest', sec: 15 }, elapsed: 3, poses: stand, prevKind: 'hold', next }).preview);
   assert.ok(!figureMotion({ step: { kind: 'rest', sec: 15 }, elapsed: 0.5, poses: stand, prevKind: 'hold', next }).preview, '最初はおつかれジャンプ');
 });
+
+test('開始画面: アイコンと同じ走りのポーズで走る。動きを減らす設定ではアイコンと同じ絵', async () => {
+  const { runnerMotion } = await import('../js/ui/figureMotion.js');
+  const { ICON_RUN } = await import('../js/ui/stickFigure.js');
+  assert.deepEqual(runnerMotion(1, true).pose, ICON_RUN[0]);
+  const a = runnerMotion(0.1); const b = runnerMotion(0.5);
+  assert.notDeepEqual(a.pose.legs, b.pose.legs);
+  assert.ok(!/NaN|undefined/.test(figureSvg(a.pose, a.fx)));
+  assert.match(figureSvg(ICON_RUN[0]), /<path d="M[^"]*Q/, '関節はなめらかなカーブ');
+});

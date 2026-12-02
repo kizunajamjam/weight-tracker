@@ -7,7 +7,7 @@
 // ポーズは anchor（どの関節をどこに置くか）で位置を決める。2つのポーズを補間して動かす。
 
 // アイコン（Phosphor の person-simple-run）に合わせて、頭は大きめで首との間をあける
-const L = { torso: 28, neck: 12, head: 8, upper: 13, fore: 13, thigh: 17, shin: 17, foot: 5 };
+const L = { torso: 28, neck: 12.5, head: 9.5, upper: 13, fore: 13, thigh: 17, shin: 17, foot: 5 };
 export const GROUND = 90;
 const rad = (d) => (d * Math.PI) / 180;
 const limb = (p, ang, len) => [p[0] + Math.sin(rad(ang)) * len, p[1] + Math.cos(rad(ang)) * len];
@@ -48,7 +48,22 @@ export function lerpPose(a, b, k) {
 }
 
 const f1 = (v) => Math.round(v * 10) / 10;
-const poly = (pts, cls) => `<polyline points="${pts.map((q) => `${f1(q[0])},${f1(q[1])}`).join(' ')}" class="${cls}"/>`;
+const pt = (q) => `${f1(q[0])} ${f1(q[1])}`;
+/**
+ * 関節をなめらかにつなぐ線（アイコンの棒人間のように、ひじ・ひざが角ばらずにカーブする）。
+ * 途中の関節は制御点にして、となりの骨の中点を通る
+ */
+const poly = (pts, cls) => {
+  let d = `M${pt(pts[0])}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const end = i === pts.length - 2 ? pts[i + 1] : [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2];
+    // 関節の少し手前から曲げ始める（なめらかすぎて関節の位置がぼやけないように）
+    const start = [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * 0.55, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * 0.55];
+    d += `L${pt(start)}Q${pt(pts[i])} ${pt(end)}`;
+  }
+  if (pts.length === 2) d += `L${pt(pts[1])}`;
+  return `<path d="${d}" class="${cls}"/>`;
+};
 
 const n2 = (v) => (Math.abs(v - 1) < 1e-4 ? '1' : v.toFixed(3));
 /** キラキラ（4つの角の星） */
@@ -95,8 +110,14 @@ export function headOf(p) { return layout(p).head; }
 // ---------------- ポーズ ----------------
 // 省略形: P(t, [腕0, 腕1], [脚0, 脚1], anchor, at, props)
 const P = (t, arms, legs, anchor = 'ankle0', at = [60, GROUND], props) => ({ t, arms, legs, anchor, at, props });
-const STAND = P(0, [[8, 8], [-8, -8]], [[2, 2], [-2, -2]], 'ankle0', [62, GROUND]);
+// 立ち姿は棒立ちにせず、ひじを少し曲げて元気よく
+const STAND = P(2, [[16, 42], [-14, 18]], [[3, 1], [-3, -3]], 'ankle0', [62, GROUND]);
 const BENCH = [[28, 72, 26, 18]];
+/** アプリのアイコン（person-simple-run）と同じ走り: 前に傾き、腕を前後に大きく広げ、脚は大きく開く。[0] と [1] で左右が入れ替わる */
+export const ICON_RUN = [
+  P(30, [[68, 62], [-98, -72]], [[42, 4], [-22, -82]], 'hip', [56, 60]),
+  P(30, [[-98, -72], [68, 62]], [[-22, -82], [42, 4]], 'hip', [56, 60]),
+];
 const BOX = [[62, 76, 26, 14]];
 
 /** 筋トレ: { top, bottom }。テンポの「下ろす」で bottom へ、「上げる」で top へ。hold だけの種目は top を表示 */
@@ -145,8 +166,8 @@ const S = {
   swingA: P(0, [[30, 60], [-20, -10]], [[0, 0], [-40, -30]], 'ankle0', [62, GROUND]),
   swingB: P(0, [[30, 60], [-20, -10]], [[0, 0], [60, 40]], 'ankle0', [62, GROUND]),
   kneeCircle: P(0, [[30, 60], [-20, -10]], [[0, 0], [100, 0]], 'ankle0', [62, GROUND]),
-  runA: P(12, [[-40, 60], [40, 110]], [[25, -20], [-30, -60]], 'ankle0', [64, GROUND]),
-  runB: P(12, [[40, 110], [-40, 60]], [[-30, -60], [25, -20]], 'ankle1', [64, GROUND]),
+  runA: ICON_RUN[0],
+  runB: ICON_RUN[1],
   sumoA: P(5, [[40, 80], [35, 75]], [[35, 0], [-35, 0]], 'hip', [60, 58]),
   sumoB: P(10, [[50, 90], [45, 85]], [[70, 0], [-70, 0]], 'hip', [60, 66]),
   sideA: P(0, [[20, 40], [-10, 20]], [[25, -5], [-25, 5]], 'hip', [60, 57]),
@@ -196,7 +217,8 @@ export const MARCH_POSES = [
 ];
 export const JUMP_POSES = {
   crouch: P(22, [[-45, -25], [-40, -20]], [[58, -26], [56, -28]], 'ankle0', [60, GROUND]),
-  air: P(-4, [[138, 150], [126, 138]], [[8, -12, 130], [-10, -26, 120]], 'ankle0', [60, GROUND]),
+  // 腕を前後に大きく広げてバンザイ、脚は曲げて跳ぶ
+  air: P(-6, [[150, 162], [-148, -164]], [[25, -35, 120], [-15, -60, 110]], 'ankle0', [60, GROUND]),
 };
 export const STAND_POSE = STAND;
 export { S as STRETCH_POSE_LIB };

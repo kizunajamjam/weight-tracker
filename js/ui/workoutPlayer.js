@@ -9,7 +9,7 @@ import { icon } from './icons.js';
 import { buildTimeline, timelineSec, repPosition, INTERVAL_PRESETS, resumeTimeline } from '../core/workoutSession.js';
 import { STRENGTH_MENUS } from '../core/strengthPlan.js';
 import { figureSvg, STRENGTH_POSES, stretchPoses, STAND_POSE } from './stickFigure.js';
-import { figureMotion, celebrateMotion, previewSec } from './figureMotion.js';
+import { figureMotion, celebrateMotion, previewSec, runnerMotion } from './figureMotion.js';
 
 let audio = null;
 
@@ -181,6 +181,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
   const renderStart = () => {
     const total = Math.round(timelineSec(tl()) / 60);
     body.innerHTML = `
+      <svg class="sf sf-hero" viewBox="0 0 120 100" aria-hidden="true" data-hero></svg>
       ${saved ? `<div class="notice tone-ok" style="margin-top:0">前回の続きがあります: <strong>${esc(saved.title)}</strong>（${esc(saved.sub ?? '')}）から
         <button class="btn btn-primary btn-block mt8" data-wp="resume">${icon('play')}続きから再開</button>
         <div class="xsmall muted mt4">最初からやり直すときは、下の「スタート」を押してください。</div></div>` : ''}
@@ -200,6 +201,17 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
         <div class="xsmall muted mt4">インターバルは回数を数えず、時間いっぱい正しいフォームでくり返します。${menu.format === 'circuit' ? 'サーキットは1周ごとに1分休憩。' : ''}片脚の種目は右・左で1回ずつ。</div></div>`}
       <div class="xsmall muted mt8">所要 約${total}分</div>
       <button class="btn btn-primary btn-block mt12" data-wp="start">${icon('play')}スタート</button>`;
+    // アイコンの人が走って待っている
+    const t0 = performance.now();
+    cancelAnimationFrame(raf);
+    const run = () => {
+      const svg = body.querySelector('[data-hero]');
+      if (!svg) return;
+      const { pose, fx } = runnerMotion((performance.now() - t0) / 1000, reduceMotion());
+      svg.innerHTML = figureSvg(pose, fx);
+      if (!reduceMotion()) raf = requestAnimationFrame(run);
+    };
+    run();
   };
 
   // ---------- 再生中 ----------
