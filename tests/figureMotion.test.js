@@ -95,5 +95,5 @@ test('開始画面: アイコンと同じ走りのポーズで走る。動きを
   const a = runnerMotion(0.1); const b = runnerMotion(0.5);
   assert.notDeepEqual(a.pose.legs, b.pose.legs);
   assert.ok(!/NaN|undefined/.test(figureSvg(a.pose, a.fx)));
-  assert.match(figureSvg(ICON_RUN[0]), /<path d="M[^"]*Q/, '関節はなめらかなカーブ');
+  assert.match(figureSvg(ICON_RUN[0]), /<path d="M[^"]*C/, '関節はなめらかなカーブ');
 });

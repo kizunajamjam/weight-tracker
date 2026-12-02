@@ -48,20 +48,49 @@ export function lerpPose(a, b, k) {
 }
 
 const f1 = (v) => Math.round(v * 10) / 10;
+/** カーブの強さ（1 で標準のスプライン。大きいほど丸く膨らむ） */
+export let CURVE = 1.3;
+export const setCurve = (v) => { CURVE = v; };
 const pt = (q) => `${f1(q[0])} ${f1(q[1])}`;
 /**
- * 関節をなめらかにつなぐ線（アイコンの棒人間のように、ひじ・ひざが角ばらずにカーブする）。
- * 途中の関節は制御点にして、となりの骨の中点を通る
+ * 関節をなめらかにつなぐ線（アイコンの棒人間のように、手足が弓なりのカーブになる）。
+ * 関節を通るスプライン（Catmull-Rom → 3次ベジェ）。胴体から脚もひと続きのカーブになる
  */
-const poly = (pts, cls) => {
-  let d = `M${pt(pts[0])}`;
-  for (let i = 1; i < pts.length - 1; i++) {
-    const end = i === pts.length - 2 ? pts[i + 1] : [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2];
-    // 関節の少し手前から曲げ始める（なめらかすぎて関節の位置がぼやけないように）
-    const start = [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * 0.55, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * 0.55];
-    d += `L${pt(start)}Q${pt(pts[i])} ${pt(end)}`;
+/** 手足の骨の途中を、曲がっている外側へ少しふくらませる（全体がCの字の弓なりになる）。短い足先はそのまま */
+export let BOW = 0.14;
+export const setBow = (v) => { BOW = v; };
+function bowed(pts, skipFirst = false) {
+  if (pts.length < 3 || !BOW) return pts;
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const [p, q] = [pts[i - 1], pts[i]];
+    const dx = q[0] - p[0]; const dy = q[1] - p[1];
+    const len = Math.hypot(dx, dy);
+    // となりの関節がこの骨のどちら側に曲がっているか。曲がりの外側へふくらませる（両側で逆向きなら、S字になるのでふくらませない）
+    const sideOf = (r) => { const c = (dx * (r[1] - p[1]) - dy * (r[0] - p[0])) / (len || 1); return Math.abs(c) > 4 ? Math.sign(c) : 0; };
+    const turn = (i >= 2 ? sideOf(pts[i - 2]) : 0) + (i + 1 < pts.length ? sideOf(pts[i + 1]) : 0);
+    if (len > 8 && turn && !(skipFirst && i === 1)) {
+      const nx = -dy / len; const ny = dx / len;
+      const k = -Math.sign(turn) * BOW * len;
+      out.push([(p[0] + q[0]) / 2 + nx * k, (p[1] + q[1]) / 2 + ny * k]);
+    }
+    out.push(q);
   }
-  if (pts.length === 2) d += `L${pt(pts[1])}`;
+  return out;
+}
+const poly = (all, cls, torso = false, foot = false) => {
+  // 足先は短いので、カーブにせず足首から直線で（巻いてフックのようにならないように）
+  const raw = foot ? all.slice(0, -1) : all;
+  const pts = bowed(raw, torso);
+  const P = (i) => pts[Math.max(0, Math.min(pts.length - 1, i))];
+  let d = `M${pt(pts[0])}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [p0, p1, p2, p3] = [P(i - 1), P(i), P(i + 1), P(i + 2)];
+    const c1 = [p1[0] + ((p2[0] - p0[0]) / 6) * CURVE, p1[1] + ((p2[1] - p0[1]) / 6) * CURVE];
+    const c2 = [p2[0] - ((p3[0] - p1[0]) / 6) * CURVE, p2[1] - ((p3[1] - p1[1]) / 6) * CURVE];
+    d += `C${pt(c1)} ${pt(c2)} ${pt(p2)}`;
+  }
+  if (foot) d += `L${pt(all.at(-1))}`;
   return `<path d="${d}" class="${cls}"/>`;
 };
 
@@ -74,8 +103,8 @@ const CONFETTI = ['#ffffff', '#ffe066', '#8ff0c8', '#a8d8ff', '#ffc2e0'];
 
 /** 人の線（奥の手足 → 胴体と手前の手足 → 頭） */
 function bodyMarkup(g, cls = '') {
-  const far = poly([g.H, ...g.legs[1]], `sf-far${cls}`) + poly([g.S, ...g.arms[1]], `sf-far${cls}`);
-  const near = poly([g.S, g.H, ...g.legs[0]], `sf-near${cls}`) + poly([g.S, ...g.arms[0]], `sf-near${cls}`);
+  const far = poly([g.H, ...g.legs[1]], `sf-far${cls}`, false, true) + poly([g.S, ...g.arms[1]], `sf-far${cls}`);
+  const near = poly([g.S, g.H, ...g.legs[0]], `sf-near${cls}`, true, true) + poly([g.S, ...g.arms[0]], `sf-near${cls}`);
   return `${far}${near}<circle cx="${f1(g.head[0])}" cy="${f1(g.head[1])}" r="${L.head}" class="sf-head${cls}"/>`;
 }
 
