@@ -86,7 +86,7 @@ function renderRecovery(root, ctx) {
   const dates = [...new Set([...Object.keys(manual), ...Object.keys(gDaily), ...Object.keys(hSteps)])].filter((d) => d <= today).sort().reverse();
   const last7 = dateRange(addDays(today, -6), today).map((d) => rec[d]?.sleepHours).filter((v) => v != null);
   const avgSleep = last7.length ? Math.round((last7.reduce((a, b) => a + b, 0) / last7.length) * 10) / 10 : null;
-  const readiness = assessReadiness({ runs: ctx.repo.state.runs, today, recovery: rec, garminDaily: gDaily });
+  const readiness = assessReadiness({ runs: ctx.repo.state.runs, today, recovery: rec, garminDaily: gDaily, weekCapKm: ctx.repo.state.meta?.volumeCap?.cap ?? null });
   const rl = READINESS_LEVELS[readiness.level];
   root.innerHTML = `
     <button class="btn btn-primary btn-block mb8" data-act="add">${manual[today] ? '今日のコンディションを編集' : '＋ 今日のコンディションを記録'}</button>

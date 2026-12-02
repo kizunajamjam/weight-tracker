@@ -72,7 +72,7 @@ export function buildDashboard(state, today) {
   const s = state.settings;
   const weight = weightSummary(state, today);
   const training = todayTraining(state, today);
-  const readiness = assessReadiness({ runs: state.runs, today, weightLossPctPerWeek: weight.trend?.pctPerWeek ?? null, plannedLossPctPerWeek: weight.plannedPct, recovery: recoveryWithGarmin(state), garminDaily: state.garmin?.data?.daily ?? null });
+  const readiness = assessReadiness({ runs: state.runs, today, weightLossPctPerWeek: weight.trend?.pctPerWeek ?? null, plannedLossPctPerWeek: weight.plannedPct, recovery: recoveryWithGarmin(state), garminDaily: state.garmin?.data?.daily ?? null, weekCapKm: state.meta?.volumeCap?.cap ?? null });
   const adjustment = training.session && !training.session.adjustment?.applied && !training.session.status && training.status === 'planned'
     ? suggestAdjustment(training.effective, readiness) : null;
   const daysToRace = diffDays(today, s.race.date);

@@ -148,3 +148,14 @@ test('タイムトライアルの日は大会扱いにしない（栄養はポ�
   const rest = dailyTargets({ weightKg: 70, session: null, settings: { ...s, deficitKcal: 700, maxDeficitKcal: 700 } });
   assert.ok(rest.estimatedDeficit <= 700, `休養日も上限 700kcal まで（${rest.estimatedDeficit}）`);
 });
+
+test('休み明けで負荷の倍率が大きくても、今週の上限以内なら注意にしない', () => {
+  const runs = [{ date: '2026-11-05', distanceKm: 3, durationSec: 1100, rpe: 3 }, { date: '2026-11-25', distanceKm: 5, durationSec: 1800, rpe: 3 },
+    { date: '2026-12-01', distanceKm: 3, durationSec: 1050, rpe: 3 }, { date: '2026-12-02', distanceKm: 6, durationSec: 2500, rpe: 3 }];
+  const within = assessReadiness({ runs, today: '2026-12-02', weekCapKm: 18 });
+  assert.equal(within.level, 'good');
+  assert.ok(within.reasons.some((r) => /増やしている途中/.test(r.text)));
+  const over = assessReadiness({ runs, today: '2026-12-02', weekCapKm: 5 });
+  assert.equal(over.level, 'caution');
+  assert.ok(over.reasons.some((r) => /倍です/.test(r.text)));
+});

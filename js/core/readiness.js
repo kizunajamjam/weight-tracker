@@ -18,7 +18,7 @@ export const READINESS_LEVELS = Object.freeze({
  * @param {number|null} [p.weightLossPctPerWeek] 減量ペース（%/週）
  * @param {object} [p.recovery] 毎日のコンディション { 'YYYY-MM-DD': { sleepHours, sleepQuality, fatigue, soreness, painLevel, painLocation, condition } }
  */
-export function assessReadiness({ runs, today, weightLossPctPerWeek = null, plannedLossPctPerWeek = null, recovery = {}, garminDaily = null }) {
+export function assessReadiness({ runs, today, weightLossPctPerWeek = null, plannedLossPctPerWeek = null, recovery = {}, garminDaily = null, weekCapKm = null }) {
   const reasons = [];
   let level = 'good';
   const raise = (lv) => { if (lv === 'rest' || (lv === 'caution' && level === 'good')) level = lv; };
@@ -68,8 +68,15 @@ export function assessReadiness({ runs, today, weightLossPctPerWeek = null, plan
   // 急性:慢性 負荷比
   const acwr = acuteChronicRatio(runs, today);
   if (acwr != null && acwr > 1.5) {
-    raise('caution');
-    reasons.push({ tone: 'warn', text: `直近1週間の練習負荷が普段の ${acwr} 倍です。急な増加は怪我のリスクが高まります。` });
+    // 休み明けなどで「普段」が少ないと倍率は大きくなる。直近7日の距離が、アプリが決めた今週の上限（無理なく増やせる量）以内なら、
+    // 計画どおりの増やし方なので注意にはしない（脚の違和感にだけ気をつける）
+    const acuteKm = runs.filter((r) => r.date > addDays(today, -7) && r.date <= today).reduce((s, r) => s + (r.distanceKm || 0), 0);
+    if (weekCapKm != null && acuteKm <= weekCapKm * 1.1) {
+      reasons.push({ tone: 'muted', text: '走る量を増やしている途中です。計画どおりの増やし方なので大丈夫。すね・ふくらはぎ・足の違和感には早めに気づけるように。' });
+    } else {
+      raise('caution');
+      reasons.push({ tone: 'warn', text: `直近1週間の練習負荷が普段の ${acwr} 倍です。急な増加は怪我のリスクが高まります。` });
+    }
   }
 
   // 減量ペース
