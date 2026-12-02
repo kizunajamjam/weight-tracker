@@ -9,7 +9,7 @@ import { icon } from './icons.js';
 import { buildTimeline, timelineSec, repPosition, INTERVAL_PRESETS, resumeTimeline } from '../core/workoutSession.js';
 import { STRENGTH_MENUS } from '../core/strengthPlan.js';
 import { figureSvg, STRENGTH_POSES, stretchPoses, STAND_POSE } from './stickFigure.js';
-import { figureMotion, celebrateMotion } from './figureMotion.js';
+import { figureMotion, celebrateMotion, previewSec } from './figureMotion.js';
 
 let audio = null;
 
@@ -253,6 +253,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
     return null;
   };
   let figPoses = null;
+  let nextWork = null;
   const renderStage = (st) => {
     const stage = el('stage');
     if (!stage) return;
@@ -260,6 +261,11 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
     const how = el('how');
     if (how) how.textContent = st.how && st.kind !== 'rest' ? st.how : '';
     figPoses = posesFor(st);
+    // 準備・休憩では、次の運動の見本を見せる
+    const nx = st.kind === 'prep' || st.kind === 'rest' ? steps.slice(idx + 1).find((x) => x.kind === 'reps' || x.kind === 'hold') : null;
+    const np = nx ? posesFor(nx) : null;
+    nextWork = nx && np ? { step: nx, poses: { a: np.a, b: np.b } } : null;
+    if (!figPoses && nextWork) figPoses = { a: STAND_POSE, b: STAND_POSE };
     const fig = figPoses ? '<svg class="sf" viewBox="0 0 120 100" aria-hidden="true" data-fig></svg>' : '';
     let ind;
     if (st.kind === 'reps') ind = '<div class="tempo-track"><div class="tempo-ball" data-ball></div></div>';
@@ -277,7 +283,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
     if (!svg || !st || !figPoses) return;
     const now = pausedAt ?? performance.now();
     const elapsed = Math.max(0, (now - stepStart) / 1000);
-    const { pose, fx } = figureMotion({ step: st, elapsed, poses: figPoses, prevKind: steps[idx - 1]?.kind ?? null, reduce: reduceMotion() });
+    const { pose, fx } = figureMotion({ step: st, elapsed, poses: figPoses, prevKind: steps[idx - 1]?.kind ?? null, reduce: reduceMotion(), next: nextWork });
     svg.innerHTML = figureSvg(pose, fx);
   };
   let raf = 0;
@@ -324,7 +330,8 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
       last = { ...last, rep: pos.rep, phase: pos.phase };
     } else {
       updateStage(st, elapsed, null);
-      el('phase').textContent = st.kind === 'prep' ? '準備' : st.kind === 'rest' ? '' : st.label ?? 'キープ';
+      const preview = nextWork && (st.kind === 'prep' || (st.kind === 'rest' && left <= previewSec(st)));
+      el('phase').textContent = st.kind === 'prep' ? (nextWork ? '準備（見本の動き）' : '準備') : st.kind === 'rest' ? (preview ? '次の動きの見本' : '') : st.label ?? 'キープ';
       el('phase').dataset.tone = st.kind === 'hold' ? 'hold' : '';
       el('big').textContent = st.kind === 'rest' || st.kind === 'hold' ? fmt(secLeft) : String(secLeft);
       if (secLeft !== last.sec) {

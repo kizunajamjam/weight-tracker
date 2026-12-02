@@ -66,3 +66,24 @@ test('全部の筋トレ・休憩・準備のステップで、NaN のない絵�
     });
   }
 });
+
+test('準備と休憩の終わりは、次の種目の見本の動き', async () => {
+  const { previewSec } = await import('../js/ui/figureMotion.js');
+  const t = buildTimeline(STRENGTH_MENUS.baseA);
+  const [prep, work] = t;
+  const P = { a: STRENGTH_POSES.bulgarian.top, b: STRENGTH_POSES.bulgarian.bottom };
+  const next = { step: work, poses: P };
+  const frames = [0.3, 1.2, 2.2].map((e) => figureMotion({ step: prep, elapsed: e, poses: P, next }));
+  assert.ok(frames.every((f) => f.preview), '準備中は見本');
+  assert.notDeepEqual(frames[0].pose.legs, frames[1].pose.legs, '見本が動く');
+  const ready = figureMotion({ step: prep, elapsed: prep.sec - 0.3, poses: P, next });
+  assert.deepEqual(ready.pose, P.a, '最後は始めの姿勢で構える');
+  // 休憩: 長い休憩は最後の8秒、短い休憩はジャンプのあとすぐ
+  const rest = { kind: 'rest', sec: 75 };
+  const stand = { a: STAND_POSE, b: STAND_POSE };
+  assert.ok(!figureMotion({ step: rest, elapsed: 30, poses: stand, prevKind: 'reps', next }).preview);
+  assert.ok(figureMotion({ step: rest, elapsed: 70, poses: stand, prevKind: 'reps', next }).preview);
+  assert.equal(previewSec({ sec: 15 }), 14);
+  assert.ok(figureMotion({ step: { kind: 'rest', sec: 15 }, elapsed: 3, poses: stand, prevKind: 'hold', next }).preview);
+  assert.ok(!figureMotion({ step: { kind: 'rest', sec: 15 }, elapsed: 0.5, poses: stand, prevKind: 'hold', next }).preview, '最初はおつかれジャンプ');
+});

@@ -45,9 +45,10 @@ const sweat = (head, e) => {
  * @param {{a: object, b: object}} o.poses 始めと終わりのポーズ（筋トレは top / bottom）
  * @param {string|null} [o.prevKind] 1つ前のステップの種類
  * @param {boolean} [o.reduce] 動きを減らす
+ * @param {{step: object, poses: object}|null} [o.next] 次の運動（準備・休憩の終わりに見本を見せる）
  * @returns {{ pose: object, fx: object }}
  */
-export function figureMotion({ step, elapsed, poses, prevKind = null, reduce = false }) {
+export function figureMotion({ step, elapsed, poses, prevKind = null, reduce = false, next = null }) {
   const { a, b } = poses;
   const e = Math.max(0, elapsed);
   const left = (step.sec ?? 0) - e;
@@ -134,6 +135,11 @@ export function figureMotion({ step, elapsed, poses, prevKind = null, reduce = f
       fx.sparkles = burst(headOf(JUMP_POSES.air), clamp01((q - 0.3) / 0.7), 7).map((s) => ({ ...s, y: GROUND - (GROUND - s.y) * sc + (fx.dy ?? 0) }));
       return { pose, fx };
     }
+    // 休憩の終わりは、次の種目の見本
+    if (next && left <= previewSec(step)) {
+      const d = demoMotion(next, e, left, reduce);
+      return { ...d, preview: true };
+    }
     if (reduce) return { pose: STAND_POSE, fx };
     // 足踏み（腕も振る）
     const period = 1.3;
@@ -143,19 +149,54 @@ export function figureMotion({ step, elapsed, poses, prevKind = null, reduce = f
     fx.dy = -1.4 * Math.abs(Math.sin(w));
     return { pose, fx };
   }
-  // 準備: 立つ種目はその場でぴょんぴょん。寝る種目は呼吸だけ
+  // 準備: 次の種目の見本の動きをくり返す
+  if (next) return { ...demoMotion(next, e, left, reduce), preview: true };
   const pose = a;
   if (reduce) return { pose, fx };
-  if (isStanding(pose)) {
-    const h = Math.abs(Math.sin((e / 0.9) * Math.PI));
-    fx.shadow = true;
-    fx.dy = -3.2 * h;
-    fx.sy = 1 + 0.04 * h - 0.04 * (1 - h) ** 4;
-    fx.sx = 2 - fx.sy;
-  } else {
-    fx.sy = 1 + 0.015 * Math.sin((e / 3) * 2 * Math.PI);
-  }
+  fx.sy = 1 + 0.015 * Math.sin((e / 3) * 2 * Math.PI);
   return { pose, fx };
+}
+
+/** 休憩の最後の何秒を「次の見本」にするか（短い休憩はジャンプのあとすぐ、長い休憩は最後の8秒） */
+export function previewSec(step) {
+  return step.sec <= 20 ? step.sec - 1 : 8;
+}
+
+/**
+ * 見本の動き: 回数の種目はテンポどおりに1回ずつくり返す / 動く種目は行き来 /
+ * 止まる種目（プランク・ストレッチ）は、立った姿勢からその姿勢になる（立つ種目だけ）→ 呼吸。
+ * 最後の0.8秒は始めの姿勢で構える
+ */
+export function demoMotion(next, e, left = Infinity, reduce = false) {
+  const { step, poses } = next;
+  const { a, b } = poses;
+  if (left < 0.8) {
+    const pose = step.kind === 'reps' || step.move || step.interval ? a : b;
+    return { pose, fx: !reduce && isStanding(pose) ? { shadow: true } : {} };
+  }
+  if (step.kind === 'reps') {
+    const per = step.tempo.reduce((x, t) => x + t.sec, 0);
+    // 1回やったら少し間をあける（何回もくり返して見せる）
+    const cycle = per + 0.6;
+    const t = e % cycle;
+    if (t >= per) return { pose: a, fx: !reduce && isStanding(a) ? { shadow: true } : {} };
+    const r = figureMotion({ step: { ...step, sec: per }, elapsed: t, poses, reduce });
+    return { pose: r.pose, fx: { ...r.fx, sparkles: undefined } };
+  }
+  if (step.move || (step.interval && a !== b)) {
+    const r = figureMotion({ step: { ...step, sec: 999 }, elapsed: e, poses, reduce });
+    return r;
+  }
+  // 止まる種目
+  const pose = b;
+  if (reduce) return { pose, fx: {} };
+  if (isStanding(pose) && pose !== STAND_POSE) {
+    const c = e % 5;
+    // 壁などの道具は最初から出しておく
+    if (c < 0.5) return { pose: { ...STAND_POSE, props: pose.props }, fx: { shadow: true } };
+    if (c < 1.8) return { pose: { ...lerpPose(STAND_POSE, pose, easeInOut((c - 0.5) / 1.3)), props: pose.props }, fx: { shadow: true } };
+  }
+  return { pose, fx: { shadow: isStanding(pose), sy: 1 + 0.02 * Math.sin((e / 3) * 2 * Math.PI) } };
 }
 
 /** 完了: くり返しジャンプしてバンザイ。紙吹雪が降る（t: 秒） */
