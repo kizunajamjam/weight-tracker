@@ -12,6 +12,7 @@ import { RATE_LEVELS } from '../core/weight.js';
 import { READINESS_LEVELS } from '../core/readiness.js';
 import { STATUS_LABELS } from '../core/plan.js';
 import { STRENGTH_MENUS } from '../core/strengthPlan.js';
+import { dailyReviewCard, bindDailyReview } from './dailyReviewCard.js';
 import { stepsHtml, strengthPlanHtml } from './planExtras.js';
 import { termBtn, termKeyFor } from '../core/glossary.js';
 import { openExerciseGuide } from './exerciseGuide.js';
@@ -37,8 +38,10 @@ export function renderDashboard(root, ctx) {
     ${trainingCard(vm)}
     ${morningCard(vm)}
     ${summaryCard(vm, ctx)}
+    ${dailyReviewCard(ctx.repo.state, today)}
   `;
   bind(root, ctx, vm);
+  bindDailyReview(root, ctx);
   maybeShowWeeklyReport(ctx);
 }
 

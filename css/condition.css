@@ -378,3 +378,12 @@ html, body, * { touch-action: manipulation; }
 .ct .wp-big.pop { animation: wp-pop .35s cubic-bezier(.34, 1.8, .64, 1); }
 @keyframes wp-pop { 0% { transform: scale(1.28); color: var(--accent, #ff7a1a); } 100% { transform: scale(1); } }
 .ct .sf.sf-hero { width: 120px; height: 100px; border-radius: 26px; overflow: hidden; display: block; margin: 0 auto 10px; box-shadow: 0 4px 14px rgba(255, 90, 30, .25); }
+
+/* AI の1日の振り返り */
+.ct .dr-score { font-size: 30px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.ct .dr-score small { font-size: 13px; margin-left: 2px; }
+.ct .dr-score.dr-good { color: var(--good); }
+.ct .dr-score.dr-ok { color: var(--tone-warn-fg); }
+.ct .dr-score.dr-warn { color: var(--warn); }
+.ct .dr-list { margin: 4px 0 0; padding-left: 1.2em; }
+.ct .dr-list li { margin: 2px 0; }
