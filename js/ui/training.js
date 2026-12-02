@@ -40,7 +40,7 @@ function renderStrength(root, ctx) {
   const advice = strengthAdvice(ss, today, plan.length);
   const list = [...ss].filter((s) => s.date <= today).reverse();
   root.innerHTML = `
-    <button class="btn btn-primary btn-block mb8" data-act="add">＋ 筋トレを記録</button>
+    <div class="row mb8" style="justify-content:flex-end"><button class="btn btn-ghost btn-sm" data-act="add">＋ 筋トレを記録</button></div>
     <div class="card">
       <div class="stats">
         <div class="stat"><div class="lbl">今週の回数</div><div class="val">${week.count}<span class="unit">/ ${WEEKLY_STRENGTH_TARGET}回</span></div></div>
