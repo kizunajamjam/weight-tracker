@@ -572,6 +572,14 @@ export class Repo {
     this.persist();
   }
 
+  // ---------- AI の1日の振り返り ----------
+  /** 振り返りを AI に送った日を記録（まとめて送った日も） */
+  markReviewsSent(dates) {
+    const at = new Date().toISOString();
+    for (const d of dates) if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d <= this.today()) this.state.reviewLog[d] = at;
+    this.persist();
+  }
+
   // ---------- ストレッチ ----------
   /** その日のストレッチの完了を切り替える */
   toggleStretch(date, routineId) {

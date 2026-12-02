@@ -260,6 +260,14 @@ assert.ok(aiMeals.every((m) => m.slot === 'dinner'));
 await nav('home');
 await page.evaluate(() => { const d = document.querySelector('#ct-home details[data-dr-card]'); if (d) d.open = true; });
 assert.equal(await page.locator('#ct-home [data-dr="open"]').count(), 2, 'ChatGPT・Claude に送るボタン');
+// まだ点数を出していない日（記録のある前の日）も、まとめて送る
+assert.ok(await page.locator('#ct-home [data-dr-card] >> text=まとめて一緒に送ります').count(), 'まとめて送る日の案内');
+await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+await page.click('#ct-home [data-dr="copy"]');
+await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('wt-condition')).reviewLog ?? {}).length >= 2);
+const copied = await page.evaluate(() => navigator.clipboard.readText());
+assert.match(copied, /まだ評価していなかった日/);
+await page.waitForSelector('#ct-home [data-dr-card] >> text=送信済み');
 await page.locator('#ct-home [data-dr-card]').scrollIntoViewIfNeeded();
 await shot('07c-daily-review');
 

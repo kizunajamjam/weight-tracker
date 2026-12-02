@@ -34,3 +34,24 @@ test('AI に送る文: 目標・体重・練習・筋トレ・ストレッチ・
 test('アプリに取り込む JSON は頼まない（点数は AI の答えの中で見る）', () => {
   assert.ok(!buildDailyReviewPrompt(sampleState(), DATE).includes('```json'));
 });
+
+test('点数を出していない日は、次に送るときにまとめる（最後に送った日より後で、記録がある日だけ）', async () => {
+  const { pendingReviewDates } = await import('../js/core/dailyReview.js');
+  const st = sampleState();
+  const today = '2026-12-04';
+  st.meals.push({ id: 'm3', date: '2026-12-03', slot: 'lunch', name: 'そば', kcal: 400, protein: 12, fat: 3, carbs: 70, salt: 4 });
+  // 11/29・11/30（体重あり）・12/1（記録あり）・12/2（記録なし）・12/3（記録あり）
+  assert.deepEqual(pendingReviewDates(st, today), ['2026-11-29', '2026-11-30', DATE, '2026-12-03']);
+  assert.deepEqual(pendingReviewDates(st, today, 3), [DATE, '2026-12-03'], 'さかのぼるのは決めた日数まで');
+  st.reviewLog = { [DATE]: 'x' };
+  assert.deepEqual(pendingReviewDates(st, today), ['2026-12-03'], '送った日より前は含めない');
+  st.reviewLog['2026-12-03'] = 'x';
+  assert.deepEqual(pendingReviewDates(st, today), []);
+  const p = buildDailyReviewPrompt(sampleState(), today, { extraDates: [DATE] });
+  assert.ok(p.includes('まだ評価していない日（12/1'), p.slice(0, 200));
+  assert.ok(p.includes('📅 まだ評価していなかった日'));
+  assert.ok(p.includes('===== 12/1') && p.includes('の記録（まだ評価していない日） ====='));
+  assert.ok(p.includes('豚の生姜焼き'), 'まとめた日の食事も入る');
+  assert.equal((p.match(/【目標】/g) ?? []).length, 1, '目標は1回だけ');
+  assert.ok(!/undefined|NaN/.test(p));
+});
