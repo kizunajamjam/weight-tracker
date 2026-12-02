@@ -97,3 +97,19 @@ test('開始画面: アイコンと同じ走りのポーズで走る。動きを
   assert.ok(!/NaN|undefined/.test(figureSvg(a.pose, a.fx)));
   assert.match(figureSvg(ICON_RUN[0]), /<path d="M[^"]*C/, '関節はなめらかなカーブ');
 });
+
+test('楽しげな動き: 背景の泡・頭の揺れ、休憩はダンスと音符、1回ごとに体が弾む。動きを減らす設定ではなし', () => {
+  const rest = { kind: 'rest', sec: 60 };
+  const stand = { a: STAND_POSE, b: STAND_POSE };
+  const d = figureMotion({ step: rest, elapsed: 3, poses: stand, prevKind: 'reps', clock: 40 });
+  assert.equal(d.fx.notes.length, 2);
+  assert.equal(d.fx.bubbles.length, 5);
+  assert.ok(d.fx.head);
+  assert.match(figureSvg(d.pose, d.fx), /sf-note[\s\S]*sf-bubble|sf-bubble[\s\S]*sf-note/);
+  const per = repsStep.tempo.reduce((a, t) => a + t.sec, 0);
+  const pop = figureMotion({ step: repsStep, elapsed: per + 0.17, poses: squat });
+  assert.ok(pop.fx.sx > 1 && pop.fx.sy > 1, '体がポンと弾む');
+  assert.ok(pop.fx.sparkles.some((s) => s.c != null), 'カラフルなキラキラ');
+  const calm = figureMotion({ step: rest, elapsed: 3, poses: stand, prevKind: 'reps', clock: 40, reduce: true });
+  assert.ok(!calm.fx.bubbles && !calm.fx.notes);
+});

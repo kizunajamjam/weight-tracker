@@ -265,6 +265,8 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
     return null;
   };
   let figPoses = null;
+  let guideT0 = performance.now(); // 背景の泡・頭の揺れ用の時計（一時停止の分は進めない）
+  let pauseTotal = 0;
   let nextWork = null;
   const renderStage = (st) => {
     const stage = el('stage');
@@ -295,7 +297,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
     if (!svg || !st || !figPoses) return;
     const now = pausedAt ?? performance.now();
     const elapsed = Math.max(0, (now - stepStart) / 1000);
-    const { pose, fx } = figureMotion({ step: st, elapsed, poses: figPoses, prevKind: steps[idx - 1]?.kind ?? null, reduce: reduceMotion(), next: nextWork });
+    const { pose, fx } = figureMotion({ step: st, elapsed, poses: figPoses, prevKind: steps[idx - 1]?.kind ?? null, reduce: reduceMotion(), next: nextWork, clock: ((pausedAt ?? performance.now()) - guideT0 - pauseTotal) / 1000 });
     svg.innerHTML = figureSvg(pose, fx);
   };
   let raf = 0;
@@ -383,6 +385,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
   const resume = () => {
     if (pausedAt == null) return;
     stepStart += performance.now() - pausedAt;
+    pauseTotal += performance.now() - pausedAt;
     pausedAt = null;
     el('stage')?.classList.remove('paused');
     const b = body.querySelector('[data-wp="pause"]');
@@ -439,6 +442,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
       lastWork = {};
       tl().forEach((s, i) => { if (s.exerciseId && (s.kind === 'reps' || s.kind === 'hold')) lastWork[s.exerciseId] = i; });
       renderPlaying();
+      guideT0 = performance.now(); pauseTotal = 0;
       requestLock();
       startStep(0);
       timer = setInterval(tick, 100);

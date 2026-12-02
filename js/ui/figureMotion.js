@@ -8,7 +8,7 @@
 // - 完了: ジャンプしてバンザイ、紙吹雪
 // 「視差効果を減らす」の設定では、飾りをつけず姿勢だけを変える。
 
-import { lerpPose, MARCH_POSES, JUMP_POSES, STAND_POSE, ICON_RUN, headOf, GROUND } from './stickFigure.js';
+import { lerpPose, DANCE_POSES, JUMP_POSES, STAND_POSE, ICON_RUN, headOf, GROUND } from './stickFigure.js';
 import { repPosition } from '../core/workoutSession.js';
 
 const clamp01 = (k) => Math.max(0, Math.min(1, k));
@@ -48,7 +48,7 @@ const sweat = (head, e) => {
  * @param {{step: object, poses: object}|null} [o.next] 次の運動（準備・休憩の終わりに見本を見せる）
  * @returns {{ pose: object, fx: object }}
  */
-export function figureMotion({ step, elapsed, poses, prevKind = null, reduce = false, next = null }) {
+function baseMotion({ step, elapsed, poses, prevKind = null, reduce = false, next = null }) {
   const { a, b } = poses;
   const e = Math.max(0, elapsed);
   const left = (step.sec ?? 0) - e;
@@ -82,7 +82,15 @@ export function figureMotion({ step, elapsed, poses, prevKind = null, reduce = f
     // 1回終わったらキラキラ
     const per = step.tempo.reduce((s, t) => s + t.sec, 0);
     const since = e - (pos.rep - 1) * per;
-    if (pos.rep > 1 && since < 0.6) fx.sparkles = burst(headOf(a), since / 0.6);
+    if (pos.rep > 1 && since < 0.6) fx.sparkles = burst(headOf(a), since / 0.6, 7).map((p, i) => ({ ...p, c: i }));
+    // 1回終わったら体がポンと弾む
+    if (pos.rep > 1 && since < 0.35) {
+      const pop = 1 + 0.06 * Math.sin((Math.PI * since) / 0.35);
+      fx.sx = (fx.sx ?? 1) * pop; fx.sy = (fx.sy ?? 1) * pop;
+    }
+    // 頭は少し遅れてついてくる（上げると沈み、下ろすと浮く）
+    if (ph.tone === 'up') fx.head = [0, 1.6 * Math.sin(Math.PI * k)];
+    else if (ph.tone === 'down') fx.head = [0, -1.1 * Math.sin(Math.PI * k)];
     return { pose, fx };
   }
   if (step.kind === 'hold') {
@@ -141,12 +149,20 @@ export function figureMotion({ step, elapsed, poses, prevKind = null, reduce = f
       return { ...d, preview: true };
     }
     if (reduce) return { pose: STAND_POSE, fx };
-    // 足踏み（腕も振る）
-    const period = 1.3;
-    const w = ((e - (afterWork ? 0.9 : 0)) / period) * 2 * Math.PI;
-    const pose = lerpPose(MARCH_POSES[0], MARCH_POSES[1], (1 - Math.cos(w)) / 2);
+    // ダンス: 足踏みしながらこぶしを突き上げる。頭もノリノリ、音符が飛ぶ
+    const period = 1.1;
+    const t = e - (afterWork ? 0.9 : 0);
+    const w = (t / period) * 2 * Math.PI;
+    const pose = lerpPose(DANCE_POSES[0], DANCE_POSES[1], easeInOut((1 - Math.cos(w)) / 2));
     fx.shadow = true;
-    fx.dy = -1.4 * Math.abs(Math.sin(w));
+    fx.dy = -2 * Math.abs(Math.sin(w));
+    fx.head = [Math.sin(w) * 1.2, -1.2 * Math.abs(Math.sin(w))];
+    const h = headOf(pose);
+    fx.notes = [0, 1].map((i) => {
+      const k = ((t + i * 0.8) % 1.6) / 1.6;
+      const side = i ? -1 : 1;
+      return { x: h[0] + side * (13 + k * 9), y: h[1] + 14 - k * 18, s: 1.1 + 0.3 * k, a: Math.sin(t * 5 + i) * 15, o: Math.sin(Math.PI * k) };
+    });
     return { pose, fx };
   }
   // 準備: 次の種目の見本の動きをくり返す
@@ -155,6 +171,29 @@ export function figureMotion({ step, elapsed, poses, prevKind = null, reduce = f
   if (reduce) return { pose, fx };
   fx.sy = 1 + 0.015 * Math.sin((e / 3) * 2 * Math.PI);
   return { pose, fx };
+}
+
+/**
+ * @param {object} o baseMotion と同じ。加えて clock: ガイドを始めてからの秒数（一時停止中は止まる）。背景の泡や頭の揺れに使う
+ * @returns {{ pose: object, fx: object, preview?: boolean }}
+ */
+export function figureMotion(o) {
+  const r = baseMotion(o);
+  if (o.reduce) return r;
+  const clock = o.clock ?? o.elapsed;
+  const calm = Boolean(o.step.breathe || (o.step.how && o.step.kind === 'hold'));
+  const fx = { ...r.fx, bubbles: bubbles(clock, calm) };
+  // 頭がゆらゆら（動きで頭の揺れを決めていないときだけ）
+  if (!fx.head) fx.head = [Math.sin(clock * 2.1) * 0.5, Math.sin(clock * 4.2) * (calm ? 0.3 : 0.6)];
+  return { ...r, fx };
+}
+
+/** 背景でふわふわ上っていく泡（ストレッチはゆっくり） */
+export function bubbles(clock, calm = false) {
+  return Array.from({ length: 5 }, (_, i) => {
+    const speed = (6 + i * 1.7) * (calm ? 0.5 : 1);
+    return { x: 12 + i * 22 + Math.sin(clock * 0.8 + i) * 3, y: 104 - ((clock * speed + i * 37) % 112), r: 2 + (i % 3) * 1.3, o: 0.12 + 0.06 * (i % 2) };
+  });
 }
 
 /** 休憩の最後の何秒を「次の見本」にするか（短い休憩はジャンプのあとすぐ、長い休憩は最後の8秒） */
@@ -180,11 +219,11 @@ export function demoMotion(next, e, left = Infinity, reduce = false) {
     const cycle = per + 0.6;
     const t = e % cycle;
     if (t >= per) return { pose: a, fx: !reduce && isStanding(a) ? { shadow: true } : {} };
-    const r = figureMotion({ step: { ...step, sec: per }, elapsed: t, poses, reduce });
+    const r = baseMotion({ step: { ...step, sec: per }, elapsed: t, poses, reduce });
     return { pose: r.pose, fx: { ...r.fx, sparkles: undefined } };
   }
   if (step.move || (step.interval && a !== b)) {
-    const r = figureMotion({ step: { ...step, sec: 999 }, elapsed: e, poses, reduce });
+    const r = baseMotion({ step: { ...step, sec: 999 }, elapsed: e, poses, reduce });
     return r;
   }
   // 止まる種目
@@ -222,7 +261,7 @@ export function celebrateMotion(t, reduce = false) {
   const sparkles = p >= 0.35 && p < 0.72 ? burst(headOf(JUMP_POSES.air), (p - 0.35) / 0.37, 6).map((s) => ({ ...s, y: s.y + dy })) : [];
   // 跳んでも枠からはみ出さないよう、少し小さく描く
   const k = 0.82;
-  return { pose, fx: { dy, shadow: true, confetti, sparkles: sparkles.map((s) => ({ ...s, y: GROUND - (GROUND - s.y) * k })), sy: (dy < 0 ? 1.03 : 1) * k, sx: (dy < 0 ? 0.97 : 1) * k } };
+  return { pose, fx: { dy, shadow: true, confetti, bubbles: bubbles(t), head: [0, dy < 0 ? 1.5 * Math.sin(Math.PI * clamp01((p - 0.22) / 0.5)) : 0], sparkles: sparkles.map((s) => ({ ...s, y: GROUND - (GROUND - s.y) * k, c: s.c })).map((s, i) => ({ ...s, c: i })), sy: (dy < 0 ? 1.03 : 1) * k, sx: (dy < 0 ? 0.97 : 1) * k } };
 }
 
 /** ガイドの開始画面: アイコンの人が楽しそうに走る（t: 秒）。動きを減らす設定ではアイコンと同じ止まった絵 */
@@ -233,6 +272,6 @@ export function runnerMotion(t, reduce = false) {
   const at = (x) => lerpPose(ICON_RUN[0], ICON_RUN[1], (1 - Math.cos((x / period) * 2 * Math.PI)) / 2);
   return {
     pose: at(t),
-    fx: { dy: -3 * Math.abs(Math.sin(w)), shadow: true, ghosts: [{ pose: at(t - 0.1), o: 0.18 }] },
+    fx: { dy: -3 * Math.abs(Math.sin(w)), shadow: true, ghosts: [{ pose: at(t - 0.1), o: 0.18 }], head: [0, 1.2 * Math.abs(Math.sin(w))], bubbles: bubbles(t) },
   };
 }

@@ -102,10 +102,10 @@ const drop = (x, y, r) => `M${f1(x)} ${f1(y - r * 2)}Q${f1(x + r * 1.5)} ${f1(y)
 const CONFETTI = ['#ffffff', '#ffe066', '#8ff0c8', '#a8d8ff', '#ffc2e0'];
 
 /** 人の線（奥の手足 → 胴体と手前の手足 → 頭） */
-function bodyMarkup(g, cls = '') {
+function bodyMarkup(g, cls = '', head = [0, 0]) {
   const far = poly([g.H, ...g.legs[1]], `sf-far${cls}`, false, true) + poly([g.S, ...g.arms[1]], `sf-far${cls}`);
   const near = poly([g.S, g.H, ...g.legs[0]], `sf-near${cls}`, true, true) + poly([g.S, ...g.arms[0]], `sf-near${cls}`);
-  return `${far}${near}<circle cx="${f1(g.head[0])}" cy="${f1(g.head[1])}" r="${L.head}" class="sf-head${cls}"/>`;
+  return `${far}${near}<circle cx="${f1(g.head[0] + head[0])}" cy="${f1(g.head[1] + head[1])}" r="${L.head}" class="sf-head${cls}"/>`;
 }
 
 /**
@@ -114,23 +114,26 @@ function bodyMarkup(g, cls = '') {
  * fx（楽しく動かすための飾り。省略すると止まった絵）:
  *   dx, dy: 体ごと動かす（弾む・ジャンプ）/ sx, sy: 足元を中心に伸び縮み / rot: 足元を中心に傾ける
  *   ghosts: [{ pose, o }] 動きの残像 / shadow: 足元の影（跳ぶと小さくなる）
- *   sparkles: [{ x, y, r, o }] キラキラ / drops: [{ x, y, o }] 汗 / confetti: [{ x, y, a, c, o }] 紙吹雪
+ *   sparkles: [{ x, y, r, o, c? }] キラキラ（c で色） / drops: [{ x, y, o }] 汗 / confetti: [{ x, y, a, c, o }] 紙吹雪
+ *   head: [dx, dy] 頭だけ揺らす / bubbles: [{ x, y, r, o }] 背景の泡 / notes: [{ x, y, s, a, o }] 音符
  */
 export function figureSvg(p, fx = {}) {
   const g = layout(p);
-  const { dx = 0, dy = 0, sx = 1, sy = 1, rot = 0, ghosts = [], shadow = false, sparkles = [], drops = [], confetti = [] } = fx;
+  const { dx = 0, dy = 0, sx = 1, sy = 1, rot = 0, ghosts = [], shadow = false, sparkles = [], drops = [], confetti = [], head = [0, 0], bubbles = [], notes = [] } = fx;
   const px = f1(g.H[0]);
   const moved = dx || dy || sx !== 1 || sy !== 1 || rot;
   const tf = moved ? ` transform="translate(${f1(px + dx)} ${f1(GROUND + dy)}) rotate(${f1(rot)}) scale(${n2(sx)} ${n2(sy)}) translate(${-px} ${-GROUND})"` : '';
   const props = g.props.map((r) => `<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" rx="2.5" class="sf-prop"/>`).join('');
   const shade = shadow ? `<ellipse cx="${f1(px + dx)}" cy="${GROUND + 3.5}" rx="${f1(15 * Math.max(0.45, 1 + Math.min(0, dy) / 28))}" ry="2.6" class="sf-shadow"/>` : '';
   const trail = ghosts.map(({ pose, o }) => `<g opacity="${f1(o * 100) / 100}">${bodyMarkup(layout(pose), ' sf-ghost')}</g>`).join('');
-  const fxs = sparkles.map((k) => `<path d="${star(k.x, k.y, k.r)}" class="sf-spark" opacity="${f1(k.o * 100) / 100}"/>`).join('')
+  const bub = bubbles.map((b) => `<circle cx="${f1(b.x)}" cy="${f1(b.y)}" r="${f1(b.r)}" class="sf-bubble" opacity="${f1(b.o * 100) / 100}"/>`).join('');
+  const fxs = sparkles.map((k) => `<path d="${star(k.x, k.y, k.r)}" fill="${k.c == null ? '#fff6b8' : CONFETTI[k.c % CONFETTI.length]}" class="sf-spark" opacity="${f1(k.o * 100) / 100}"/>`).join('')
+    + notes.map((n) => `<g transform="translate(${f1(n.x)} ${f1(n.y)}) rotate(${Math.round(n.a ?? 0)}) scale(${n2(n.s ?? 1)})" opacity="${f1(n.o * 100) / 100}" class="sf-note"><ellipse cx="0" cy="0" rx="2.4" ry="1.8" transform="rotate(-20)"/><path d="M2.1 -.6V-8.5Q5.6-7 5.4-3.6"/></g>`).join('')
     + drops.map((d) => `<path d="${drop(d.x, d.y, 2.3)}" class="sf-drop" opacity="${f1(d.o * 100) / 100}"/>`).join('')
     + confetti.map((c) => `<rect x="${f1(c.x - 2)}" y="${f1(c.y - 1)}" width="4" height="2.2" rx=".6" fill="${CONFETTI[c.c % CONFETTI.length]}" opacity="${f1(c.o * 100) / 100}" transform="rotate(${Math.round(c.a)} ${f1(c.x)} ${f1(c.y)})"/>`).join('');
   return `<defs><linearGradient id="sf-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a2e"/><stop offset="1" stop-color="#ff4a1c"/></linearGradient></defs>
     <rect x="0" y="0" width="120" height="100" rx="20" fill="url(#sf-bg)"/>
-    <line x1="8" y1="${GROUND + 3.5}" x2="112" y2="${GROUND + 3.5}" class="sf-ground"/>${shade}${props}<g${tf}>${trail}${bodyMarkup(g)}</g>${fxs}`;
+    ${bub}<line x1="8" y1="${GROUND + 3.5}" x2="112" y2="${GROUND + 3.5}" class="sf-ground"/>${shade}${props}<g${tf}>${trail}${bodyMarkup(g, '', head)}</g>${fxs}`;
 }
 
 /** 頭の位置（キラキラや汗を出す場所） */
@@ -243,6 +246,11 @@ export const ALL_STRETCH_KEYS = Object.keys(S);
 export const MARCH_POSES = [
   P(2, [[-28, 30], [30, 95]], [[68, 0], [0, 0]], 'ankle1', [62, GROUND]),
   P(2, [[30, 95], [-28, 30]], [[0, 0], [68, 0]], 'ankle0', [62, GROUND]),
+];
+/** 休憩中のダンス: 足踏みしながら、こぶしを交互に突き上げる */
+export const DANCE_POSES = [
+  P(4, [[118, 168], [-30, 25]], [[62, -8], [0, 0]], 'ankle1', [62, GROUND]),
+  P(4, [[-30, 25], [118, 168]], [[0, 0], [62, -8]], 'ankle0', [62, GROUND]),
 ];
 export const JUMP_POSES = {
   crouch: P(22, [[-45, -25], [-40, -20]], [[58, -26], [56, -28]], 'ankle0', [60, GROUND]),

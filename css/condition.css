@@ -368,7 +368,9 @@ html, body, * { touch-action: manipulation; }
 
 /* 棒人間の飾り（残像・影・キラキラ・汗）と、完了のジャンプ */
 .ct .sf .sf-shadow { fill: rgba(120, 30, 0, .22); }
-.ct .sf .sf-spark { fill: #fff6b8; }
+.ct .sf .sf-bubble { fill: #fff; }
+.ct .sf .sf-note ellipse { fill: #fff; }
+.ct .sf .sf-note path { fill: none; stroke: #fff; stroke-width: 1.4; stroke-linecap: round; }
 .ct .sf .sf-drop { fill: #d6f0ff; }
 .ct .sf.sf-lg { width: 180px; height: 150px; border-radius: 30px; overflow: hidden; box-shadow: 0 6px 18px rgba(255, 90, 30, .3); display: block; margin: 0 auto; }
 .ct .sf.sf-lg .sf-near, .ct .sf.sf-lg .sf-far { stroke-width: 5.6; }
