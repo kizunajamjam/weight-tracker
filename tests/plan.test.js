@@ -170,3 +170,18 @@ test('週の途中で上限をかけても、今日より前の予定は変え�
   const week = sessions.filter((s) => s.date >= '2026-11-30' && s.date <= '2026-12-06' && !s.optional);
   assert.ok(week.reduce((a, s) => a + s.distanceKm, 0) <= 18 + 3, '残りの日で上限に合わせる');
 });
+
+test('Repo: 実績に合わせて減らさない設定にすると、計画どおりの距離に戻る（オンで再び減らす）', () => {
+  const repo = new Repo(new MemStorage2(), () => '2026-12-01');
+  const wk = () => repo.state.planSessions.filter((s) => s.date >= '2026-12-01' && s.date <= '2026-12-06');
+  assert.ok(wk().some((s) => s.scaledFrom), '最初は減らしている');
+  repo.setFollowActual(false);
+  assert.equal(repo.state.settings.training.followActual, false);
+  assert.ok(wk().every((s) => !s.scaledFrom), '減らした予定がなくなる');
+  assert.equal(wk().find((s) => s.date === '2026-12-01').distanceKm, 6, '元の距離');
+  assert.ok(wk().some((s) => s.optional), '任意のランも戻る');
+  assert.equal(repo.state.meta.volumeCap.mode, 'off');
+  repo.setFollowActual(true);
+  assert.ok(wk().some((s) => s.scaledFrom), 'オンに戻すと再び減らす');
+  assert.notEqual(repo.state.meta.volumeCap.mode, 'off');
+});

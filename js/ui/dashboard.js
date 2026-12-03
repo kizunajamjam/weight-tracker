@@ -182,8 +182,8 @@ function trainingCard(vm) {
   const st = vm.strength;
   // 予定のメニューを途中まで完了しているときは出し続ける。まだのときは、体調が悪い日・今週の回数に達した週は出さない
   const rec = vm.strengthRecord;
-  const partial = rec && rec.items.length < st.plan.items.length;
-  const strengthHtml = st.plan && (partial || (!st.today.length && readiness.level !== 'rest' && st.week.count < st.target)) ? strengthPlanHtml(st.plan, { record: rec }) : '';
+  // 記録が1つでもあれば（全部完了でも）出す。完了後はたたんで、押しまちがいを戻せるようにする
+  const strengthHtml = st.plan && (rec || (!st.today.length && readiness.level !== 'rest' && st.week.count < st.target)) ? strengthPlanHtml(st.plan, { record: rec }) : '';
   const tip = vm.nutrition.tips?.[0] ? `<div class="xsmall muted mt8">${icon('meal')}${esc(vm.nutrition.tips[0])}</div>` : '';
   const done = training.runsToday.length || vm.strength.today.length
     ? `<div class="day-sec done-sec"><div class="day-tag">${icon('done')}今日やったこと</div>${training.runsToday.map(runLine).join('')}${vm.strength.today.map(strengthLine).join('')}</div>` : '';
@@ -220,10 +220,10 @@ function bind(root, ctx, vm) {
     else if (act === 'hr-zones-done') { ctx.repo.markHrZonesSeen(e.target.closest('[data-act]').dataset.sig); toast('時計の心拍ゾーンを設定済みにしました'); }
     else if (act === 'run-guide') openRunGuide(s, vm.race.date, vm.tz.zones, { hr: vm.tz.hr, onRecord: () => openRunForm(ctx, { session: s }) });
     else if (act === 'strength-guide') startStrengthGuide(ctx, e.target.closest('[data-act]').dataset.menu, vm.today);
-    else if (act === 'strength-item') {
+    else if (act === 'strength-set') {
       const el = e.target.closest('[data-act]');
       const menu = STRENGTH_MENUS[el.dataset.menu];
-      if (menu) ctx.repo.setStrengthItems(menu, vm.today, [el.dataset.ex], !el.classList.contains('on'));
+      if (menu) ctx.repo.stepStrengthSet(menu, vm.today, el.dataset.ex, Number(el.dataset.d));
     } else if (act === 'strength-done' || act === 'strength-edit') {
       const menu = STRENGTH_MENUS[e.target.closest('[data-act]').dataset.menu];
       if (!menu) return;

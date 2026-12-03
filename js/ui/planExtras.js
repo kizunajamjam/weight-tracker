@@ -3,7 +3,7 @@ import { esc } from './dom.js';
 import { icon } from './icons.js';
 import { fmtPace } from '../core/running.js';
 import { exerciseLink } from './exerciseGuide.js';
-import { FORMATS } from '../core/strengthPlan.js';
+import { FORMATS, menuProgress } from '../core/strengthPlan.js';
 import { UNILATERAL } from '../core/strength.js';
 
 const pace = (p, hr) => (p ? ` <span class="muted">${fmtPace(p[0])}〜${fmtPace(p[1])}/km${hr ? ` · ${icon('heart')}${hr[0]}〜${hr[1]}` : ''}</span>` : '');
@@ -37,41 +37,54 @@ function formatLine(menu) {
 }
 
 /** 進め方・休み方・準備運動のくわしい説明（たたんで出す） */
-function howDetails(menu, { checks = false } = {}) {
+function howDetails(menu, { checks = false, unit = 'セット' } = {}) {
   const f = FORMATS[menu.format] ?? FORMATS.sets;
   return `<details class="more st-how"><summary class="xsmall">進め方・ポイント</summary>
     <ul class="how-steps xsmall">
       <li>${esc(restText(menu, f))}</li>
       <li>始める前に、その場足踏みと脚の前後スイングを30秒ずつ（ランの直後ならなしでOK）</li>
       ${menu.note ? `<li>${esc(menu.note)}</li>` : ''}
-      ${checks ? '<li>左の○で種目ごとに完了。種目名をタップするとやり方が見られます</li>' : '<li>種目名をタップするとやり方が見られます</li>'}
+      ${checks ? `<li>左の○は1${unit}ごとに押す（数が増え、全部で完了）。押しすぎたら右の − で戻せます。種目名をタップするとやり方が見られます</li>` : '<li>種目名をタップするとやり方が見られます</li>'}
     </ul></details>`;
 }
 
 /** 順番つきのメニュー（進め方はひとこと。くわしい説明はたたむ） */
-export function menuStepsHtml(menu, { doneIds = null } = {}) {
+export function menuStepsHtml(menu, { progress = null } = {}) {
   const circuit = menu.format === 'circuit';
-  // doneIds を渡すと、種目ごとの完了ボタン付き
-  const li = (it) => {
-    if (!doneIds) return `<li>${exerciseLink(it, ` ${amount(it, circuit)}`)}</li>`;
-    const done = doneIds.has(it.exerciseId);
-    return `<li class="chk-item ${done ? 'is-done' : ''}"><button type="button" class="chk ${done ? 'on' : ''}" data-act="strength-item" data-menu="${esc(menu.key)}" data-ex="${esc(it.exerciseId)}" aria-label="${esc(it.name)}を${done ? '未完了に戻す' : '完了にする'}">${done ? icon('check') : ''}</button>
-      <span>${exerciseLink(it, ` ${amount(it, circuit)}`)}</span></li>`;
+  const unit = circuit ? '周' : 'セット';
+  // progress を渡すと、種目ごとにセットを数えるボタン付き（○を押すと +1、−で 1 つ戻す）
+  const li = (it, i) => {
+    if (!progress) return `<li>${exerciseLink(it, ` ${amount(it, circuit)}`)}</li>`;
+    const p = progress.items[i];
+    const name = esc(it.name);
+    const state = p.done ? '完了' : `${p.count}/${p.target}${unit}`;
+    const plus = p.done && p.count >= p.target
+      ? `<span class="chk on" role="img" aria-label="${name} 完了">${icon('check')}</span>`
+      : `<button type="button" class="chk ${p.done ? 'on' : p.count ? 'part' : ''}" data-act="strength-set" data-d="1" data-menu="${esc(menu.key)}" data-ex="${esc(it.exerciseId)}" aria-label="${name}（${state}）。1${unit}終わった">${p.done ? icon('check') : p.count ? `<span class="chk-n">${p.count}</span>` : ''}</button>`;
+    const minus = p.count ? `<button type="button" class="chk-back" data-act="strength-set" data-d="-1" data-menu="${esc(menu.key)}" data-ex="${esc(it.exerciseId)}" aria-label="${name}を1${unit}戻す">−</button>` : '';
+    const left = !p.done && p.count ? ` <span class="chk-of">${p.count}/${p.target}</span>` : '';
+    return `<li class="chk-item ${p.done ? 'is-done' : ''}">${plus}
+      <span>${exerciseLink(it, ` ${amount(it, circuit)}`)}${left}</span>${minus}</li>`;
   };
   return `<div class="xsmall muted mt4">${esc(formatLine(menu))}</div>
-    <ol class="how-steps xsmall ${doneIds ? 'chk-list' : ''}">${menu.items.map(li).join('')}</ol>
-    ${howDetails(menu, { checks: Boolean(doneIds) })}`;
+    <ol class="how-steps xsmall ${progress ? 'chk-list' : ''}">${menu.items.map(li).join('')}</ol>
+    ${howDetails(menu, { checks: Boolean(progress), unit })}`;
 }
 
 /** 筋トレの予定（記録ボタン付き） */
 export function strengthPlanHtml(menu, { done = false, compact = false, record = null } = {}) {
   if (!menu) return '';
-  const doneIds = new Set(record?.items.map((i) => i.exerciseId) ?? []);
-  const n = menu.items.filter((i) => doneIds.has(i.exerciseId)).length;
-  if (done || n === menu.items.length) return `<div class="xsmall muted mt4">${icon('strength')}${esc(menu.title)} ${icon('done')}完了</div>`;
+  const progress = menuProgress(menu, record);
+  const n = progress.done;
+  if (done) return `<div class="xsmall muted mt4">${icon('strength')}${esc(menu.title)} ${icon('done')}完了</div>`;
+  // 全部完了しても、押しまちがいを戻せるよう、たたんだ中に一覧を残す
+  if (n === menu.items.length) {
+    if (compact) return `<div class="xsmall muted mt4">${icon('strength')}${esc(menu.title)} ${icon('done')}完了</div>`;
+    return `<details class="more st-done mt4"><summary class="xsmall muted">${icon('strength')}${esc(menu.title)} ${icon('done')}完了</summary>${menuStepsHtml(menu, { progress })}</details>`;
+  }
   if (compact) return `<div class="xsmall mt4">${icon('strength')}${esc(menu.title)}（${menu.minutes}分）${n ? ` · ${n}/${menu.items.length}種目 完了` : ''}</div>`;
   return `<div class="notice st-plan">${icon('strength')}<strong>${esc(menu.title)}</strong> <span class="muted">約${menu.minutes}分</span>${n ? ` <span class="chip tone-good">${n}/${menu.items.length}種目 完了</span>` : ''}
-    ${menuStepsHtml(menu, { doneIds })}
+    ${menuStepsHtml(menu, { progress })}
     <button class="btn btn-sm btn-ghost btn-block mt8" data-act="strength-guide" data-menu="${esc(menu.key)}">${icon('sound')}音声ガイドで始める</button>
     <div class="btn-row"><button class="btn btn-sm btn-ghost" data-act="strength-done" data-menu="${esc(menu.key)}">✓ ${n ? '残りも全部完了' : '全部やった'}</button>
       <button class="btn btn-sm btn-ghost" data-act="strength-edit" data-menu="${esc(menu.key)}">変えて記録</button></div></div>`;

@@ -9,7 +9,7 @@ import { fmtPace } from '../core/running.js';
 import { trainingZones, paceRangeFor, hrRangeFor } from '../core/fitness.js';
 import { describeChanges } from '../core/soccer.js';
 import { workoutSteps } from '../core/workout.js';
-import { weekStrengthPlan, STRENGTH_MENUS } from '../core/strengthPlan.js';
+import { weekStrengthPlan, STRENGTH_MENUS, menuProgress } from '../core/strengthPlan.js';
 import { stepsHtml, strengthPlanHtml } from './planExtras.js';
 import { termBtn, termKeyFor } from '../core/glossary.js';
 import { openExerciseGuide } from './exerciseGuide.js';
@@ -90,7 +90,7 @@ function onClick(e, root, ctx, today) {
     case 'mprev': ui.month = addMonths(ui.month, -1); return renderPlan(root, ctx);
     case 'mnext': ui.month = addMonths(ui.month, 1); return renderPlan(root, ctx);
     case 'day': return openDaySheet(ctx, date, today);
-    case 'strength-done': case 'strength-edit': case 'strength-item': case 'exercise-how': case 'strength-guide': return strengthAction(ctx, el, today);
+    case 'strength-done': case 'strength-edit': case 'strength-set': case 'exercise-how': case 'strength-guide': return strengthAction(ctx, el, today);
     case 'import-soccer': {
       const text = root.querySelector('[data-soccer-paste]')?.value ?? '';
       const r = ctx.repo.importSoccer(text);
@@ -102,6 +102,13 @@ function onClick(e, root, ctx, today) {
       return ctx.repo.notify();
     }
     case 'add-soccer': return openSessionForm(ctx, { date: today, type: 'soccer' });
+    case 'follow-actual': {
+      const on = el.dataset.on === '1';
+      if (!on && !confirm('今週から、実績に合わせて減らさず、計画どおりの距離にします。\n先週より大きく増えるので、すね・ふくらはぎ・アキレス腱・膝に痛みが出たら、ここ（または設定）からすぐ戻してください。')) return;
+      ctx.repo.setFollowActual(on);
+      toast(on ? '実績に合わせて距離を減らします' : '計画どおりの距離に戻しました');
+      return;
+    }
     case 'regen':
       if (confirm('今日以降の未着手の予定を、現在の設定で作り直しますか？')) { ctx.repo.regeneratePlan(); toast('計画を再生成しました'); }
       return;
@@ -114,10 +121,10 @@ function strengthAction(ctx, el, today) {
   const act = el.dataset.act;
   if (act === 'exercise-how') { openExerciseGuide(el.dataset.ex); return true; }
   if (act === 'strength-guide') { startStrengthGuide(ctx, el.dataset.menu, today); return true; }
-  if (act !== 'strength-done' && act !== 'strength-edit' && act !== 'strength-item') return false;
+  if (act !== 'strength-done' && act !== 'strength-edit' && act !== 'strength-set') return false;
   const menu = STRENGTH_MENUS[el.dataset.menu];
   if (!menu) return true;
-  if (act === 'strength-item') { ctx.repo.setStrengthItems(menu, today, [el.dataset.ex], !el.classList.contains('on')); return true; }
+  if (act === 'strength-set') { ctx.repo.stepStrengthSet(menu, today, el.dataset.ex, Number(el.dataset.d)); return true; }
   if (act === 'strength-edit') openStrengthForm(ctx, { date: today, items: menu.items, note: menu.title });
   else { ctx.repo.addStrengthFromMenu(menu, today); toast('筋トレを記録しました'); }
   return true;
@@ -151,12 +158,15 @@ function weekView(ctx, today) {
     <div class="prog ${sum.pct >= 100 ? 'green' : ''}"><div style="width:${Math.min(100, sum.pct ?? 0)}%"></div></div>
     <div class="xsmall muted mb8">達成率 ${sum.pct ?? '--'}%</div>
     ${(() => { const vc = ctx.repo.state.meta.volumeCap; if (vc?.week !== from) return '';
+      if (vc.mode === 'off') return `<div class="notice tone-muted" style="margin-top:0">距離は計画どおり（実績に合わせて減らしていません）
+        <div class="row mt4"><button class="btn btn-ghost btn-sm" data-act="follow-actual" data-on="1">実績に合わせて減らす</button></div></div>`;
       const tone = vc.mode === 'aggressive' ? 'good' : vc.mode === 'hold' ? 'warn' : 'ok';
       const label = vc.mode === 'aggressive' ? '攻めモード' : vc.mode === 'hold' ? '据え置き' : '通常の増やし方';
       // ひとことだけ出して、理由はたたむ
       const head = vc.applied ? `今週は約${vc.cap}km（先週${vc.prev}kmから・${label}）` : vc.reason ? `今週の距離: ${label}` : '';
       return head ? `<div class="notice tone-${tone}" style="margin-top:0">${vc.mode === 'aggressive' ? icon('fire') : ''}${esc(head)}
-        ${vc.reason ? `<details class="more vc-why"><summary class="xsmall">理由</summary><div class="xsmall">${esc(vc.reason)}。${vc.applied ? '先週の実績から無理なく増やせる量に合わせています。' : ''}</div></details>` : ''}</div>` : ''; })()}
+        ${vc.reason ? `<details class="more vc-why"><summary class="xsmall">理由</summary><div class="xsmall">${esc(vc.reason)}。${vc.applied ? '先週の実績から無理なく増やせる量に合わせています。' : ''}</div></details>` : ''}
+        ${vc.applied ? '<div class="row mt4"><button class="btn btn-ghost btn-sm" data-act="follow-actual" data-on="0">減らさない（元の距離で走る）</button></div>' : ''}</div>` : ''; })()}
     ${daysHtml(ctx, days, today)}
   </div>`;
 }
@@ -196,7 +206,8 @@ function dayContent(ctx, date, today) {
     const rec = ctx.repo.strengthForMenu(date, menu.key);
     // 予定のメニューの記録がなく、その日に別の筋トレを記録済みなら出さない
     const other = !rec && ctx.repo.state.strength.some((x) => x.date === date);
-    if (!other && (!rec || rec.items.length < menu.items.length)) parts.push(strengthPlanHtml(menu, { compact: date !== today, record: rec }));
+    // 今日は全部完了でも（たたんで）出し、押しまちがいを戻せるようにする
+    if (!other && (date === today || !rec || menuProgress(menu, rec).done < menu.items.length)) parts.push(strengthPlanHtml(menu, { compact: date !== today, record: rec }));
   }
   const daySt = ctx.repo.state.strength.filter((x) => x.date === date);
   const done = dayRuns.length || daySt.length

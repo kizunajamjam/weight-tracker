@@ -102,13 +102,33 @@ export class Repo {
   applyWeeklyVolume() {
     const ws = weekStart(this.today());
     if (this.state.meta.volumeWeek === ws || !this.state.planSessions.length) return 0;
-    const { cap, prev, mode, reason } = this.volumeCapFor(ws);
-    const { sessions, changed } = fitWeekToCap(this.state.planSessions, ws, cap, this.today());
-    this.state.planSessions = sessions;
-    this.state.meta.volumeWeek = ws;
-    this.state.meta.volumeCap = { week: ws, cap, prev, applied: changed > 0, mode, reason };
+    const changed = this.fitThisWeek(ws);
     this.saveQuietly();
     return changed;
+  }
+
+  /** 実績に合わせて週の距離を減らすか（設定でオフにすると計画どおりの距離） */
+  get followActual() { return this.state.settings.training?.followActual !== false; }
+
+  /** 今週の距離を上限に収める（オフのときは収めない）。変えた予定の数 */
+  fitThisWeek(ws) {
+    const { cap, prev, mode, reason } = this.volumeCapFor(ws);
+    this.state.meta.volumeWeek = ws;
+    if (!this.followActual) {
+      this.state.meta.volumeCap = { week: ws, cap, prev, applied: false, mode: 'off', reason: null };
+      return 0;
+    }
+    const fit = fitWeekToCap(this.state.planSessions, ws, cap, this.today());
+    this.state.planSessions = fit.sessions;
+    this.state.meta.volumeCap = { week: ws, cap, prev, applied: fit.changed > 0, mode, reason };
+    return fit.changed;
+  }
+
+  /** 週の距離を実績に合わせるかを切り替え、未着手の予定を作り直す（オフにすると、減らしていた距離が元に戻る） */
+  setFollowActual(on) {
+    this.state.settings.training.followActual = Boolean(on);
+    this.rebuildPlan();
+    this.persist();
   }
 
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
@@ -361,12 +381,7 @@ export class Repo {
     this.state.planSessions = arrangeAroundSoccer(mergeRegeneratedPlan(this.state.planSessions, generated, today), today).sessions;
     this.state.meta.planGeneratedAt = today;
     // 作り直した今週の分にも、距離の上限をかけ直す
-    const ws = weekStart(today);
-    const { cap, prev, mode, reason } = this.volumeCapFor(ws);
-    const fit = fitWeekToCap(this.state.planSessions, ws, cap, this.today());
-    this.state.planSessions = fit.sessions;
-    this.state.meta.volumeWeek = ws;
-    this.state.meta.volumeCap = { week: ws, cap, prev, applied: fit.changed > 0, mode, reason };
+    this.fitThisWeek(weekStart(today));
   }
 
   regeneratePlan() {
@@ -616,9 +631,35 @@ export class Repo {
     const rec = this.strengthForMenu(date, menu.key);
     const have = new Set(rec?.items.map((i) => i.exerciseId) ?? []);
     for (const id of exerciseIds) { if (done) have.add(id); else have.delete(id); }
-    const prevSets = Object.fromEntries((rec?.items ?? []).map((i) => [i.exerciseId, i.sets]));
+    const prev = Object.fromEntries((rec?.items ?? []).map((i) => [i.exerciseId, i]));
     const items = menu.items.filter((it) => have.has(it.exerciseId))
-      .map((it) => ({ ...it, sets: prevSets[it.exerciseId] ?? (maxSets ? Math.min(it.sets, maxSets) : it.sets) })); // 先に完了した種目のセット数はそのまま
+      .map((it) => {
+        const p = prev[it.exerciseId];
+        if (p && !exerciseIds.includes(it.exerciseId)) return { ...it, sets: p.sets, ...(p.partial ? { partial: true } : {}) }; // ほかの種目はそのまま
+        if (p && !p.partial) return { ...it, sets: p.sets }; // 先に完了した種目のセット数はそのまま
+        return { ...it, sets: maxSets ? Math.min(it.sets, maxSets) : it.sets };
+      });
+    if (!items.length) { if (rec) this.deleteStrength(rec.id); return null; }
+    const input = { date, items, note: rec?.note || menu.title, menuKey: menu.key };
+    return rec ? this.updateStrength(rec.id, input) : this.addStrength(input);
+  }
+
+  /**
+   * 予定のメニューの種目を、1セットずつ数える（delta: +1 / -1）。
+   * 予定のセット数に届いたら完了、0 になったら外す。時間がない日に1セットだけやった、などを記録できる
+   */
+  stepStrengthSet(menu, date, exerciseId, delta) {
+    const it = menu.items.find((i) => i.exerciseId === exerciseId);
+    if (!it) return null;
+    const rec = this.strengthForMenu(date, menu.key);
+    const cur = rec?.items.find((i) => i.exerciseId === exerciseId);
+    if (delta > 0 && cur && cur.sets >= it.sets) return rec; // もう予定のセット数に届いている
+    // 完了済みでセット数が予定より少ない（ガイドで減らした）とき、+1 は予定の数まで
+    const next = Math.max(0, Math.min(it.sets, (cur?.sets ?? 0) + delta));
+    const others = (rec?.items ?? []).filter((i) => i.exerciseId !== exerciseId);
+    const byId = new Map(others.map((i) => [i.exerciseId, i]));
+    if (next > 0) byId.set(exerciseId, { ...it, sets: next, ...(next < it.sets ? { partial: true } : {}) });
+    const items = menu.items.filter((m) => byId.has(m.exerciseId)).map((m) => byId.get(m.exerciseId));
     if (!items.length) { if (rec) this.deleteStrength(rec.id); return null; }
     const input = { date, items, note: rec?.note || menu.title, menuKey: menu.key };
     return rec ? this.updateStrength(rec.id, input) : this.addStrength(input);

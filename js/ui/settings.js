@@ -111,6 +111,8 @@ function paceCard(ctx) {
       ${ctx.repo.state.meta.hrZonesSeen !== tz.hrModel.signature ? `<button class="btn btn-primary btn-sm mt8" data-act="hr-zones-done" data-sig="${tz.hrModel.signature}">✓ 時計に入れた</button>` : `<div class="xsmall mt8">${icon('done')}時計に設定済み</div>`}
       <div class="xsmall muted mt4">基準が更新されると（全力の記録が増えたときなど）、ホームでお知らせします。そのときは時計の設定も合わせて直してください。</div>
     </details>` : ''}
+    <label class="row small mt8"><input type="checkbox" name="followActual" ${t.followActual !== false ? 'checked' : ''}> 週の距離を、前の週の実績に合わせて減らす（ケガの予防）</label>
+    <div class="xsmall muted">オフにすると、計画どおりの距離になります（急に増えるので、痛みが出たらオンに戻してください）。</div>
     <label class="row small mt8"><input type="checkbox" name="aggressive" ${t.progression !== 'standard' ? 'checked' : ''}> ${icon('fire')}攻めモード（調子がいい週は距離を多めに増やす）</label>${termBtn('aggressive')}
     <div class="xsmall muted">前の週を予定どおりこなし、疲れや痛みのサインがなければ、週の距離を +30%（最大 +8km）まで増やします。サインがあれば +20%、痛みがあれば +10%。</div>
     <label class="row small mt8"><input type="checkbox" name="adaptivePace" ${t.adaptivePace !== false ? 'checked' : ''}> 実力が目標より遅いときは練習ペースを遅めにする（おすすめ）</label>
@@ -203,6 +205,10 @@ function bindTraining(root, ctx) {
   paceBox.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act="hr-zones-done"]');
     if (b) { ctx.repo.markHrZonesSeen(b.dataset.sig); toast('時計の心拍ゾーンを設定済みにしました'); }
+  });
+  paceBox.querySelector('[name="followActual"]').addEventListener('change', (e) => {
+    ctx.repo.setFollowActual(e.target.checked);
+    toast(e.target.checked ? '実績に合わせて距離を減らします' : '計画どおりの距離にしました');
   });
   paceBox.querySelector('[name="aggressive"]').addEventListener('change', (e) => {
     ctx.repo.updateSettings({ training: { progression: e.target.checked ? 'aggressive' : 'standard' } });

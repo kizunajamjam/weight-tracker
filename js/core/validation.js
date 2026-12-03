@@ -219,7 +219,9 @@ export function validateStrength(input, { today } = {}) {
     if (!Number.isInteger(sets) || sets < 1 || sets > 20) { errors.items = `${i + 1}行目: セット数は1〜20`; return; }
     const max = unit === 'sec' ? 600 : 500;
     if (!Number.isInteger(reps) || reps < 1 || reps > max) { errors.items = `${i + 1}行目: ${unit === 'sec' ? '秒数は1〜600' : '回数は1〜500'}`; return; }
-    v.items.push({ exerciseId: it.exerciseId || null, name: name.slice(0, 40), category: it.category, unit, sets, reps });
+    const item = { exerciseId: it.exerciseId || null, name: name.slice(0, 40), category: it.category, unit, sets, reps };
+    if (it.partial === true) item.partial = true; // 予定のセット数の途中まで（セットごとに数えたとき）
+    v.items.push(item);
   });
   if (v.note.length > 200) errors.note = '200文字以内にしてください';
   // 予定のメニューから記録したとき、どのメニューか（種目ごとの完了に使う）。指定がなければ持たない

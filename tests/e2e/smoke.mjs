@@ -149,15 +149,28 @@ assert.equal(await page.$('.wplayer [data-wp="resume"]'), null, '最後までや
 await page.click('.wplayer [data-wp="close"]');
 await page.waitForSelector('.wplayer', { state: 'detached' });
 
-// 種目ごとの完了（チェック → 1件の記録・「1/5種目 完了」→ 外すと記録も消える）
-await page.click('#ct-home [data-act="strength-item"][data-ex="hipbridge"]');
-await page.waitForSelector('#ct-home >> text=1/5種目 完了');
-assert.deepEqual((await cond()).strength.map((x) => x.items.map((i) => i.exerciseId)), [['hipbridge']]);
+// 種目ごとにセットを数える（○で +1 → 3セットで完了「1/5種目 完了」→ − で戻す → 0 で記録も消える）
+const setBtn = (d) => `#ct-home [data-act="strength-set"][data-ex="hipbridge"][data-d="${d}"]`;
+const hip = async () => (await cond()).strength[0]?.items.find((i) => i.exerciseId === 'hipbridge');
+await page.click(setBtn(1));
+await page.waitForSelector('#ct-home .chk-of:has-text("1/3")');
+assert.deepEqual(await hip(), { ...(await hip()), sets: 1, partial: true }, '1セットだけ（途中）');
 assert.equal((await cond()).strength[0].menuKey, 'baseA');
+await page.click(setBtn(1));
+await page.waitForSelector('#ct-home .chk-of:has-text("2/3")');
+await page.click(setBtn(1));
+await page.waitForSelector('#ct-home >> text=1/5種目 完了');
+assert.equal((await hip()).sets, 3);
+assert.equal((await hip()).partial, undefined, '予定のセット数で完了');
 await page.waitForTimeout(200);
 await shot('01f-strength-check');
-await page.click('#ct-home [data-act="strength-item"][data-ex="hipbridge"].on');
-await page.waitForFunction(() => !document.querySelector('#ct-home [data-act="strength-item"].on'));
+await page.click(setBtn(-1));
+await page.waitForSelector('#ct-home .chk-of:has-text("2/3")');
+assert.equal((await hip()).partial, true, '戻すと途中に');
+await shot('01g-strength-partial');
+await page.click(setBtn(-1));
+await page.click(setBtn(-1));
+await page.waitForFunction(() => !document.querySelector('#ct-home [data-act="strength-set"][data-d="-1"]'));
 assert.equal((await cond()).strength.length, 0);
 
 // ランの音声ガイド（今日のジョグ＋流し: ジョグ → 流し5本）

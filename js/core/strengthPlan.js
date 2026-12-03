@@ -134,3 +134,18 @@ export function strengthPlanOn(planSessions, date, raceDate) {
 export function strengthTargetFor(planSessions, date, raceDate) {
   return weekStrengthPlan(planSessions, date, raceDate).length;
 }
+
+/**
+ * 予定のメニューの、種目ごとの進み具合（セットごとに数える）。
+ * 返り値: { items: [{ exerciseId, count, target, done }], done: 完了した種目の数 }
+ * 記録に途中の印（partial）がない種目は、セット数にかかわらず完了とみなす（音声ガイドで2セットにした日など）
+ */
+export function menuProgress(menu, record) {
+  const rec = new Map((record?.items ?? []).map((i) => [i.exerciseId, i]));
+  const items = menu.items.map((it) => {
+    const r = rec.get(it.exerciseId);
+    const count = r ? r.sets : 0;
+    return { exerciseId: it.exerciseId, count, target: it.sets, done: Boolean(r && !r.partial) };
+  });
+  return { items, done: items.filter((i) => i.done).length };
+}
