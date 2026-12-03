@@ -61,8 +61,8 @@ export function pendingReviewDates(state, date, max = 6) {
   return out.reverse();
 }
 
-/** 1日分の記録（体重・練習・筋トレ・ストレッチ・歩数・食事・体調） */
-function dayLines(state, date) {
+/** 1日分の記録（体重・練習・筋トレ・ストレッチ・歩数・食事・体調）。brief: まとめて送る前の日は、練習の流れと食べたものの一覧を省く（文を短く） */
+function dayLines(state, date, { brief = false } = {}) {
   const s = state.settings;
   const d = buildDashboard(state, date);
   const L = [];
@@ -78,7 +78,7 @@ function dayLines(state, date) {
   const tr = d.training;
   const hrEasy = d.tz?.hr?.easy;
   add('', '【練習】', `- 予定: ${sessionText(tr.session, s.race.date)}`);
-  if (d.workout?.length) add(...d.workout.map((x) => `  - ${x.text}${x.pace ? `（${range(x.pace, pace)}/km${x.hr ? `・心拍${range(x.hr)}` : ''}）` : ''}`));
+  if (d.workout?.length && !brief) add(...d.workout.map((x) => `  - ${x.text}${x.pace ? `（${range(x.pace, pace)}/km${x.hr ? `・心拍${range(x.hr)}` : ''}）` : ''}`));
   if (tr.runsToday.length) {
     add(...tr.runsToday.map((r) => `- 実績: ${typeLabel(r.type)} ${r.distanceKm}km ${hms(r.durationSec)}（${pace(r.distanceKm ? r.durationSec / r.distanceKm : null)}/km）${r.avgHr ? ` 平均心拍${r.avgHr}` : ''}${r.maxHr ? ` 最大${r.maxHr}` : ''}${r.rpe ? ` きつさ${r.rpe}/10` : ''}${r.note ? `（${r.note}）` : ''}`));
   } else add('- 実績: ランなし');
@@ -106,12 +106,12 @@ function dayLines(state, date) {
     `- 目標: ${range(t.ranges.kcal)}kcal / たんぱく質 ${range(t.ranges.protein)}g / 脂質 ${range(t.ranges.fat)}g / 炭水化物 ${range(t.ranges.carbs)}g / 塩分 ${t.ranges.salt?.[1] ?? t.saltMaxG ?? '-'}g以下`,
     ...(t.stepsKcal ? [`- 歩数による目標の調整: ${t.stepsKcal > 0 ? '+' : ''}${t.stepsKcal}kcal（${t.steps?.toLocaleString()}歩）`] : []),
     `- 実績: ${Math.round(n.totals.kcal)}kcal / たんぱく質 ${r1(n.totals.protein)}g / 脂質 ${r1(n.totals.fat)}g / 炭水化物 ${r1(n.totals.carbs)}g / 塩分 ${r1(n.totals.salt)}g${n.complete ? '' : '（夕食が未記録）'}`);
-  if (n.meals.length) {
+  if (n.meals.length && !brief) {
     for (const [slot, label] of Object.entries(MEAL_SLOTS)) {
       const ms = n.meals.filter((m) => m.slot === slot);
       if (ms.length) add(`- ${label}: ${ms.map((m) => `${m.name}${m.amount ? `（${m.amount}）` : ''}`).join('、')}`);
     }
-  } else add('- 食べたもの: 記録なし');
+  } else if (!n.meals.length) add('- 食べたもの: 記録なし');
 
   // 体調
   const rc = state.recovery?.[date] ?? {};
@@ -239,7 +239,7 @@ export function buildDailyReviewPrompt(state, date, { extraDates = [] } = {}) {
 
   add(...goalLines(state, date, d));
 
-  for (const x of extraDates) add('', `===== ${formatMD(x)} の記録（まだ評価していない日） =====`, ...dayLines(state, x).lines);
+  for (const x of extraDates) add('', `===== ${formatMD(x)} の記録（まだ評価していない日） =====`, ...dayLines(state, x, { brief: true }).lines);
   add('', `===== ${formatMD(date)}${extraDates.length ? '（今日）' : ''} の記録 =====`, ...lines);
 
   // 今週と明日

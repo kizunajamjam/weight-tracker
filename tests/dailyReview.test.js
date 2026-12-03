@@ -51,7 +51,7 @@ test('点数を出していない日は、次に送るときにまとめる（�
   assert.ok(p.includes('まだ評価していない日（12/1'), p.slice(0, 200));
   assert.ok(p.includes('📅 まだ評価していなかった日'));
   assert.ok(p.includes('===== 12/1') && p.includes('の記録（まだ評価していない日） ====='));
-  assert.ok(p.includes('豚の生姜焼き'), 'まとめた日の食事も入る');
+  assert.ok(p.split('【食事】').length >= 3, 'まとめた日の食事（合計）も入る');
   assert.equal((p.match(/【目標】/g) ?? []).length, 1, '目標は1回だけ');
   assert.ok(!/undefined|NaN/.test(p));
 });
@@ -75,4 +75,12 @@ test('今からどうする？: 夜中は「寝る前の遅い時間」として
   const { buildNowAdvicePrompt } = await import('../js/core/dailyReview.js');
   const p = buildNowAdvicePrompt(sampleState(), DATE, { hour: 0, minute: 30 });
   assert.ok(p.includes('0:30（寝る前の遅い時間）'));
+});
+
+test('まとめて送る前の日は短く（食べたものの一覧を省く）。今日の分はくわしく', () => {
+  const st = sampleState();
+  const p = buildDailyReviewPrompt(st, '2026-12-02', { extraDates: [DATE] });
+  const before = p.slice(p.indexOf('===== 12/1'), p.indexOf('===== 12/2'));
+  assert.ok(!before.includes('豚の生姜焼き'), '前の日は食べたものの一覧なし');
+  assert.ok(before.includes('- 実績:'), '前の日も合計は入る');
 });

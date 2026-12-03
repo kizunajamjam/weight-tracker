@@ -4,7 +4,7 @@
 // - 画面が消えないよう Wake Lock を使う。アプリが裏に回ったら自動で一時停止
 // - 時間は performance.now() の差で計算する（タイマーの遅れで狂わない）
 
-import { esc, toast } from './dom.js';
+import { esc, toast, focusDialog } from './dom.js';
 import { icon } from './icons.js';
 import { buildTimeline, timelineSec, repPosition, INTERVAL_PRESETS, resumeTimeline } from '../core/workoutSession.js';
 import { STRENGTH_MENUS } from '../core/strengthPlan.js';
@@ -150,6 +150,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
     <div class="sheet-head"><h2>${esc(menu.title)}</h2><button class="icon-btn" data-wp="close" aria-label="閉じる">✕</button></div>
     <div data-wp-body></div></div>`;
   document.body.appendChild(ov);
+  const restoreFocus = focusDialog(ov.querySelector('.sheet'));
   const body = ov.querySelector('[data-wp-body]');
 
   let steps = [];
@@ -174,6 +175,7 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
     try { speechSynthesis.cancel(); } catch { /* なし */ }
     document.removeEventListener('visibilitychange', onVis);
     ov.remove();
+    restoreFocus();
   };
 
   // ---------- 開始前 ----------
@@ -301,7 +303,9 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
     svg.innerHTML = figureSvg(pose, fx);
   };
   let raf = 0;
-  const loop = () => { drawFigure(); raf = requestAnimationFrame(loop); };
+  // 描き直しは 1 秒に約 30 回まで（30 分の筋トレでも電池を食いすぎないように）
+  let lastDraw = 0;
+  const loop = (t = 0) => { if (t - lastDraw >= 32) { lastDraw = t; drawFigure(); } raf = requestAnimationFrame(loop); };
   const updateStage = (st, elapsed, pos) => {
     const ring = body.querySelector('[data-ring]');
     if (ring) ring.setAttribute('stroke-dashoffset', String(CIRC * Math.min(1, elapsed / st.sec)));

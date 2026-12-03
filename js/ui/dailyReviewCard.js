@@ -4,7 +4,7 @@
 // 点数・バー・よかった点・改善点・ミッションは、AI の答えの中に絵文字で楽しく出してもらう（アプリには取り込まない）
 import { buildDailyReviewPrompt, buildNowAdvicePrompt, pendingReviewDates } from '../core/dailyReview.js';
 import { addDays, formatMD } from '../core/date.js';
-import { esc, toast } from './dom.js';
+import { esc, toast, openAi } from './dom.js';
 import { icon } from './icons.js';
 
 const ui = { open: false };
@@ -68,14 +68,13 @@ export function bindDailyReview(root, ctx) {
       : buildNowAdvicePrompt(ctx.repo.state, date, { hour: at.getHours(), minute: at.getMinutes() });
     // タップの直後（await の前）にコピーと新しいタブを始める。待ってからだと iPhone でブロックされる
     const copying = navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('no clipboard'));
-    if (el.dataset.dr === 'open') {
-      const q = encodeURIComponent(text);
-      window.open(el.dataset.target === 'claude' ? `https://claude.ai/new?q=${q}` : `https://chatgpt.com/?q=${q}`, '_blank', 'noopener');
-    }
+    const filled = el.dataset.dr === 'open' ? openAi(el.dataset.target, text) : true;
     let ok = true;
     try { await copying; } catch { ok = false; }
     // 振り返りは、AI を開いたかコピーできたら「送った」ことにする（まとめた日も）。点数を出していない日は、次の振り返りにまとめて入る
     if (review && (el.dataset.dr === 'open' || ok)) ctx.repo.markReviewsSent([...extraDates, date]);
-    toast(ok ? `${review ? '振り返り' : '今からのプラン'}の文をコピーしました${extraDates.length ? `（${extraDates.length + 1}日分）` : ''}。AI に送ってください` : 'コピーできませんでした');
+    const what = `${review ? '振り返り' : '今からのプラン'}の文${extraDates.length ? `（${extraDates.length + 1}日分）` : ''}`;
+    // 長すぎて AI の画面に入れられなかったときは、貼り付けてもらう
+    toast(!ok ? 'コピーできませんでした' : filled ? `${what}をコピーしました。AI に送ってください` : `${what}は長いので、AI の入力欄に貼り付けて送ってください（コピー済み）`);
   });
 }

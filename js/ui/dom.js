@@ -46,6 +46,32 @@ export function linkLabels(root) {
   }
 }
 
+/**
+ * ダイアログを開いたら中へフォーカスを移し、閉じたら元のボタンへ戻す（読み上げ・キーボード操作のため）
+ * @returns {() => void} 閉じるときに呼ぶ
+ */
+export function focusDialog(dialog) {
+  const back = document.activeElement;
+  dialog.setAttribute('tabindex', '-1');
+  if (!dialog.contains(document.activeElement)) dialog.focus({ preventScroll: true });
+  return () => { if (back?.isConnected) back.focus?.({ preventScroll: true }); };
+}
+
+/** AI の画面に文を入れて開ける長さ（URL の上限より十分短く） */
+export const AI_URL_MAX = 16000;
+
+/**
+ * ChatGPT・Claude を開く。文が長すぎるときは URL に入れずに開く（コピー済みの文を貼り付けてもらう）
+ * @returns {boolean} 文を入れて開けたか
+ */
+export function openAi(target, text) {
+  const q = encodeURIComponent(text);
+  const fits = q.length <= AI_URL_MAX;
+  const base = target === 'claude' ? 'https://claude.ai/new' : 'https://chatgpt.com/';
+  window.open(fits ? `${base}?q=${q}` : base, '_blank', 'noopener');
+  return fits;
+}
+
 export function openSheet(title, bodyHtml, onMount) {
   closeSheet();
   const ov = document.createElement('div');
@@ -54,7 +80,8 @@ export function openSheet(title, bodyHtml, onMount) {
       <div class="sheet-head"><h2>${esc(title)}</h2><button class="icon-btn" data-close aria-label="閉じる">✕</button></div>
       <div class="sheet-body">${bodyHtml}</div>
     </div>`;
-  const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
+  let restore = () => {};
+  const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); restore(); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   ov.addEventListener('click', (e) => { if (e.target === ov || e.target.closest('[data-close]')) close(); });
   document.addEventListener('keydown', onKey);
@@ -63,6 +90,7 @@ export function openSheet(title, bodyHtml, onMount) {
   clearErrorsOnInput(sheet);
   linkLabels(sheet);
   onMount?.(sheet, close);
+  restore = focusDialog(sheet);
   return { el: sheet, close };
 }
 

@@ -1,5 +1,5 @@
 // 食事・栄養画面
-import { esc, toneChip, toast } from './dom.js';
+import { esc, toneChip, toast, openAi } from './dom.js';
 import { icon } from './icons.js';
 import { buildMealPrompt, parseMealReply } from '../core/mealImport.js';
 import { openMealForm, openQuickAdd, openPresetForm } from './careForms.js';
@@ -96,12 +96,8 @@ async function onAi(act, el, root, ctx, today) {
     const text = prompt(ctx);
     // タップの直後（await の前）にコピーと新しいタブを始める。待ってからだと iPhone でブロックされる
     const copying = navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('no clipboard'));
-    if (act === 'ai-open') {
-      const q = encodeURIComponent(text);
-      const url = el.dataset.target === 'claude' ? `https://claude.ai/new?q=${q}` : `https://chatgpt.com/?q=${q}`;
-      window.open(url, '_blank', 'noopener');
-    }
-    try { await copying; toast('AI への文をコピーしました。AI に貼り付けて送ってください'); } catch { toast('コピーできませんでした'); }
+    const filled = act === 'ai-open' ? openAi(el.dataset.target, text) : true;
+    try { await copying; toast(filled ? 'AI への文をコピーしました。AI に貼り付けて送ってください' : 'AI への文は長いので、AI の入力欄に貼り付けて送ってください（コピー済み）'); } catch { toast('コピーできませんでした'); }
     return;
   }
   if (act === 'ai-paste') {

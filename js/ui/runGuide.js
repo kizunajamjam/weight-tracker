@@ -4,7 +4,7 @@
 // 距離は目安なので、時計の距離とずれたら「次へ」で進める。全力区間・クールダウンは経過時間を数え、「次へ」で終了。
 // 画面は消さない（Wake Lock）。ポケットでの誤タップを防ぐロック付き。
 
-import { esc } from './dom.js';
+import { esc, focusDialog } from './dom.js';
 import { icon } from './icons.js';
 import { beep, say, unlockAudio, voicePrefs, voiceOptionsHtml, handleVoiceOption, loadProgress, saveProgress, clearProgress } from './workoutPlayer.js';
 import { runTimeline } from '../core/workout.js';
@@ -42,6 +42,7 @@ export function openRunGuide(session, raceDate, zones, { onRecord, hr = null } =
     <div class="sheet-head"><h2>${icon('run')}${esc(e.title)}</h2><button class="icon-btn" data-rg="close" aria-label="閉じる">✕</button></div>
     <div data-rg-body></div></div>`;
   document.body.appendChild(ov);
+  const restoreFocus = focusDialog(ov.querySelector('.sheet'));
   const body = ov.querySelector('[data-rg-body]');
 
   let idx = 0;
@@ -62,6 +63,7 @@ export function openRunGuide(session, raceDate, zones, { onRecord, hr = null } =
     try { speechSynthesis.cancel(); } catch { /* なし */ }
     document.removeEventListener('visibilitychange', onVis);
     ov.remove();
+    restoreFocus();
   };
 
   const total = steps.reduce((a, s) => a + (s.sec ?? 0), 0);
