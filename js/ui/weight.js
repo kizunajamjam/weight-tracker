@@ -142,8 +142,8 @@ function drawChart(ctx, w, today) {
   renderChart('ct-weight-chart', {
     type: 'line',
     data: { labels, datasets: [
-      { label: '体重', data: daily, borderColor: 'rgba(59,130,246,.3)', backgroundColor: '#93c5fd', pointRadius: dates.length > 120 ? 1.5 : 3, showLine: false },
-      { label: '7日平均', data: dates.map((d) => (d <= today ? ma.get(d) ?? null : null)), borderColor: '#2563eb', borderWidth: 2.5, pointRadius: 0, spanGaps: true, tension: .3 },
+      { label: '体重', data: daily, borderColor: 'rgba(234,88,12,.3)', backgroundColor: '#fdba74', pointRadius: dates.length > 120 ? 1.5 : 3, showLine: false },
+      { label: '7日平均', data: dates.map((d) => (d <= today ? ma.get(d) ?? null : null)), borderColor: '#ea580c', borderWidth: 2.5, pointRadius: 0, spanGaps: true, tension: .3 },
       { label: '計画', data: plan, borderColor: '#22c55e', borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0 },
       { label: '目標', data: target, borderColor: 'rgba(22,163,74,.5)', borderWidth: 1, pointRadius: 0 },
     ] },

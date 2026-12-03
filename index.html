@@ -34,23 +34,23 @@
       --story-pill-border: rgba(17,17,17,0.1);
       --story-text: rgba(17,17,17,0.4);
       --story-line: rgba(17,17,17,0.06);
-      --bg: #f4f4f4;
+      --bg: #f7f5f2;
       --card: #ffffff;
-      --text: #111111;
-      --text2: #6c6c6c;
-      --text3: #6b6b6b;
-      --border: #e5e5e5;
-      --input-bg: #f0f0f0;
-      --accent: #111111;
+      --text: #1c1917;
+      --text2: #6b645d;
+      --text3: #6b645d;
+      --border: #ece6df;
+      --input-bg: #f4efe9;
+      --accent: #cc4410;
       --accent-fg: #ffffff;
       --good: #197b45;
       --warn: #cc2a2a;
       --good-bg: rgba(26,140,78,0.08);
       --warn-bg: rgba(204,42,42,0.08);
-      --muted-bg: #f0f0f0;
-      --muted: #6b6b6b;
-      --progress-track: #e5e5e5;
-      --shadow: rgba(0,0,0,0.05);
+      --muted-bg: #f4efe9;
+      --muted: #6b645d;
+      --progress-track: #efe8e0;
+      --shadow: rgba(60,30,10,0.05);
     }
     [data-theme="dark"] {
       --story-bg: #050505;
@@ -59,22 +59,22 @@
       --story-pill-border: rgba(255,255,255,0.1);
       --story-text: rgba(255,255,255,0.28);
       --story-line: rgba(255,255,255,0.05);
-      --bg: #0e0e0e;
-      --card: #1c1c1c;
-      --text: #eeeeee;
-      --text2: #8e8e8e;
-      --text3: #8f8f8f;
-      --border: #2a2a2a;
-      --input-bg: #242424;
-      --accent: #eeeeee;
-      --accent-fg: #111111;
+      --bg: #12100e;
+      --card: #1e1b18;
+      --text: #f1ece6;
+      --text2: #a39a91;
+      --text3: #a39a91;
+      --border: #2f2a25;
+      --input-bg: #28241f;
+      --accent: #ff7a33;
+      --accent-fg: #1c1006;
       --good: #34d399;
       --warn: #f87171;
       --good-bg: rgba(52,211,153,0.1);
       --warn-bg: rgba(248,113,113,0.1);
-      --muted-bg: #262626;
-      --muted: #8f8f8f;
-      --progress-track: #2a2a2a;
+      --muted-bg: #28241f;
+      --muted: #a39a91;
+      --progress-track: #2f2a25;
       --shadow: rgba(0,0,0,0.4);
     }
     [data-theme="sand"] {
@@ -248,8 +248,8 @@
       border-radius: 50%;
       border: 1.5px solid var(--border);
     }
-    .theme-swatch-light { background: linear-gradient(135deg, #f4f4f4 50%, #111111 50%); }
-    .theme-swatch-dark  { background: #111111; }
+    .theme-swatch-light { background: linear-gradient(135deg, #f7f5f2 50%, #ff5a1f 50%); }
+    .theme-swatch-dark  { background: linear-gradient(135deg, #1e1b18 50%, #ff7a33 50%); }
     .theme-swatch-sand  { background: linear-gradient(135deg, #f8f4ee 50%, #c8b89a 50%); }
     .theme-swatch-sage  { background: linear-gradient(135deg, #f4f8f2 50%, #7aaa78 50%); }
 
@@ -1803,15 +1803,15 @@ function updateChart() {
 
   // 最新の記録だけ目立たせ、それ以前は控えめな色・小さめサイズにする
   const lastIdx = data.length - 1;
-  const pointColors = data.map((_, i) => i === lastIdx ? '#4299e1' : '#94a3b8');
+  const pointColors = data.map((_, i) => i === lastIdx ? '#ea580c' : '#fdba74');
   const pointRadii  = data.map((_, i) => i === lastIdx ? 5 : 3);
 
   const datasets = [
     {
       label: '体重 (kg)',
       data: data,
-      borderColor: 'rgba(66,153,225,0.45)',
-      backgroundColor: 'rgba(66,153,225,0.08)',
+      borderColor: 'rgba(234,88,12,0.55)',
+      backgroundColor: 'rgba(255,122,51,0.08)',
       borderWidth: 1.5,
       pointBackgroundColor: pointColors,
       pointBorderWidth: 0,
@@ -1828,7 +1828,7 @@ function updateChart() {
     datasets.push({
       label: `目標 ${goalWeight.toFixed(1)}kg`,
       data: goalData,
-      borderColor: '#fc8181',
+      borderColor: '#22c55e',
       borderWidth: 2,
       borderDash: [8, 5],
       pointRadius: 0,
