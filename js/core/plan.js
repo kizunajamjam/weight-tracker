@@ -80,7 +80,7 @@ export function raceDayDetail(racePaceSec) {
  * startDate〜raceDate の練習計画を生成する。
  * 休養日は明示的なセッションとして持たない（予定がない日 = 休養日）。
  */
-/** ロング走の距離（longKm を決めていれば、強化の週はその距離・回復週は8割。調整期は計画どおり） */
+/** ロング走の距離（longKm を決めていれば、強化の週はその距離・回復週は8割。調整期は計画どおり。土日のロング走だけに使う） */
 export function longKmFor(weeksBefore, longKm = null) {
   const b = blockFor(weeksBefore);
   if (!longKm || weeksBefore <= 1) return b.long.km;
@@ -115,7 +115,13 @@ export function generatePlan({ startDate, raceDate, racePaceSec, weekdays, longK
     }
     else if (dow === weekdays.easy1) push(d, 'easy', b.easy1, TITLE.easy, 'ゆっくり会話できるペース');
     else if (dow === weekdays.easy2) push(d, 'easy', b.easy2, TITLE.easy, 'ゆっくり。ラスト流し3本');
-    else if (dow === weekdays.long) push(d, 'long', longKmFor(wb, longKm), TITLE.long, b.long.detail);
+    else if (dow === weekdays.long) {
+      // 決めた距離（毎週20kmなど）は土日だけ。平日のロング走は計画どおり
+      const weekend = dow === 0 || dow === 6;
+      const km = weekend ? longKmFor(wb, longKm) : b.long.km;
+      push(d, 'long', km, TITLE.long, b.long.detail);
+      if (km > b.long.km) sessions.at(-1).longBase = b.long.km; // サッカーで平日に移したときは、この距離に戻す
+    }
     else if (dow === weekdays.optional && b.optional > 0) push(d, 'recovery', b.optional, 'リカバリーラン（任意）', '余裕がある週だけ。疲労があれば休養', true);
   }
   return sessions;

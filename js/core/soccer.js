@@ -90,13 +90,16 @@ export function arrangeAroundSoccer(input, today) {
         sessions = sessions.filter((x) => !(x.date === slot && x.optional && x !== s));
         s.date = slot;
         s.moved = { from, reason: 'サッカー' };
+        // 土日だけの長い距離（毎週20kmなど）は、平日に移したら計画どおりの距離に
+        const dow = dayOfWeek(slot);
+        if (s.longBase && dow !== 0 && dow !== 6) s.distanceKm = s.longBase;
         s.edited = true;
         changes.push({ type: 'moved', from, to: slot, title: s.title });
       } else if (from === d) {
         sessions = sessions.filter((x) => x !== s);
         changes.push({ type: 'removed', from, title: s.title });
       } else {
-        const km = Math.max(4, Math.round(s.distanceKm * 0.6));
+        const km = Math.max(4, Math.round((s.longBase ?? s.distanceKm) * 0.6));
         Object.assign(s, { type: 'easy', distanceKm: km, title: 'イージージョグ（試合の前後）', detail: `${s.title}の予定を、試合の${after ? '翌日' : '前日'}のため軽いジョグに変更`, paceRange: null, adjustment: null, edited: true, moved: { from, reason: 'サッカー', eased: true } });
         changes.push({ type: 'eased', from, title: s.title });
       }
