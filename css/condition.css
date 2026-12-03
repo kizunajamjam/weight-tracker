@@ -442,5 +442,10 @@ nav.tabbar button { font-weight: 600; }
 /* 計画: 今週の過ぎた日（たたんで下に） */
 .ct .past-days { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 4px; }
 .ct .past-days > summary { color: var(--text2); }
-.ct .past-days > summary::before { content: '▸'; display: inline-block; margin-right: 6px; transition: transform .15s; }
-.ct .past-days[open] > summary::before { transform: rotate(90deg); }
+.ct .past-days > summary::before, .ct .st-how > summary::before, .ct .vc-why > summary::before { content: '▸'; display: inline-block; margin-right: 6px; transition: transform .15s; }
+.ct .past-days[open] > summary::before, .ct .st-how[open] > summary::before, .ct .vc-why[open] > summary::before { transform: rotate(90deg); }
+/* 筋トレの予定: くわしい進め方はたたむ */
+.ct .st-how { margin-top: 2px; }
+.ct .st-how > summary { color: var(--text2); padding: 4px 0; }
+.ct .st-how .how-steps { padding-left: 18px; margin-top: 2px; }
+.ct details.st-how > summary, .ct details.vc-why > summary { font-size: 12px; font-weight: 600; color: var(--text2); padding: 4px 0; min-height: 32px; display: flex; align-items: center; }

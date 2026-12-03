@@ -1,4 +1,4 @@
-const CACHE = 'weight-tracker-v77';
+const CACHE = 'weight-tracker-v79';
 // オフラインでも起動できるよう、初回にアプリ本体を保存しておく（js/ のファイルはすべて入れる。テストで確認）
 const LOCAL = [
   './',
@@ -64,7 +64,8 @@ const LOCAL = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(LOCAL)));
+  // 最初の保存もブラウザの HTTP キャッシュを通さない（古いファイルを保存しないように）
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(LOCAL.map(u => new Request(u, { cache: 'reload' })))));
   self.skipWaiting();
 });
 
@@ -78,8 +79,12 @@ self.addEventListener('activate', e => {
 });
 
 // ネットワーク優先、オフライン時のみキャッシュを使う
+// ブラウザの HTTP キャッシュ（GitHub Pages は10分）は使わず、毎回サーバーに新しいか確かめる（変わっていなければ 304 で軽い）。
+// そうしないと、更新直後に新しいファイルと古いファイルが混ざって、古いメニューが出ることがある
 function networkFirst(request, cacheKey = request) {
-  return fetch(request)
+  // ページの読み込み（navigate）の Request には設定を足せないので、URL から作り直す
+  const fresh = request.mode === 'navigate' ? new Request(request.url, { cache: 'no-cache' }) : new Request(request, { cache: 'no-cache' });
+  return fetch(fresh)
     .then(res => {
       if (res.ok) {
         const clone = res.clone();

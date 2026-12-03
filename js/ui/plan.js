@@ -152,8 +152,11 @@ function weekView(ctx, today) {
     <div class="xsmall muted mb8">達成率 ${sum.pct ?? '--'}%</div>
     ${(() => { const vc = ctx.repo.state.meta.volumeCap; if (vc?.week !== from) return '';
       const tone = vc.mode === 'aggressive' ? 'good' : vc.mode === 'hold' ? 'warn' : 'ok';
-      const base = vc.applied ? `今週の距離は、先週の実績（${vc.prev}km）から無理なく増やせる量（約${vc.cap}km）に合わせています。` : '';
-      return base || vc.reason ? `<div class="notice tone-${tone}" style="margin-top:0">${base}${vc.reason ? `${vc.mode === 'aggressive' ? icon('fire') : ''}${esc(vc.reason)}。` : 'こなせたら来週はさらに増えます。'}</div>` : ''; })()}
+      const label = vc.mode === 'aggressive' ? '攻めモード' : vc.mode === 'hold' ? '据え置き' : '通常の増やし方';
+      // ひとことだけ出して、理由はたたむ
+      const head = vc.applied ? `今週は約${vc.cap}km（先週${vc.prev}kmから・${label}）` : vc.reason ? `今週の距離: ${label}` : '';
+      return head ? `<div class="notice tone-${tone}" style="margin-top:0">${vc.mode === 'aggressive' ? icon('fire') : ''}${esc(head)}
+        ${vc.reason ? `<details class="more vc-why"><summary class="xsmall">理由</summary><div class="xsmall">${esc(vc.reason)}。${vc.applied ? '先週の実績から無理なく増やせる量に合わせています。' : ''}</div></details>` : ''}</div>` : ''; })()}
     ${daysHtml(ctx, days, today)}
   </div>`;
 }
