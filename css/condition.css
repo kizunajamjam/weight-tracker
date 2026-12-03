@@ -443,3 +443,8 @@ nav.tabbar button { font-weight: 600; }
 /* インターバルの回数の種目: 回数（大）と、目安・残り秒（小さく2行目） */
 .ct .wp-left { display: block; font-size: 15px; font-weight: 600; color: var(--muted); line-height: 1.4; }
 .ct .wp-left strong { font-size: 20px; color: var(--text); font-variant-numeric: tabular-nums; }
+/* 計画: 今週の過ぎた日（たたんで下に） */
+.ct .past-days { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 4px; }
+.ct .past-days > summary { color: var(--text2); }
+.ct .past-days > summary::before { content: '▸'; display: inline-block; margin-right: 6px; transition: transform .15s; }
+.ct .past-days[open] > summary::before { transform: rotate(90deg); }

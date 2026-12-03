@@ -17,7 +17,7 @@ import { startStrengthGuide } from './workoutPlayer.js';
 import { openRunGuide } from './runGuide.js';
 import { addDays, diffDays, weekStart, formatShort, formatMD, dowJa, dayOfWeek, monthStart, daysInMonth, addMonths } from '../core/date.js';
 
-const ui = { view: 'week', anchor: null, month: null, tz: null, soccerMsg: null, raceDate: null };
+const ui = { view: 'week', anchor: null, month: null, tz: null, soccerMsg: null, raceDate: null, pastOpen: false };
 
 /** 他の画面から表示を切り替える（例: ホームの「先週の振り返り」） */
 export function setPlanView(view) { ui.view = view; }
@@ -49,6 +49,8 @@ export function renderPlan(root, ctx) {
   root.querySelector('[data-seg="view"]') && bindSeg(root.querySelector('[data-seg="view"]'), (v) => { ui.view = v || 'week'; renderPlan(root, ctx); });
   // 同じ要素に描き直すことがあるため、addEventListener ではなく onclick で1つだけにする
   root.onclick = (e) => onClick(e, root, ctx, today);
+  // 過ぎた日を開いたかどうかを、描き直しても保つ
+  root.querySelector('[data-past-days]')?.addEventListener('toggle', (e) => { ui.pastOpen = e.target.open; });
 }
 
 /** サッカーの予定（貼り付けで取り込み・一覧） */
@@ -152,8 +154,17 @@ function weekView(ctx, today) {
       const tone = vc.mode === 'aggressive' ? 'good' : vc.mode === 'hold' ? 'warn' : 'ok';
       const base = vc.applied ? `今週の距離は、先週の実績（${vc.prev}km）から無理なく増やせる量（約${vc.cap}km）に合わせています。` : '';
       return base || vc.reason ? `<div class="notice tone-${tone}" style="margin-top:0">${base}${vc.reason ? `${vc.mode === 'aggressive' ? icon('fire') : ''}${esc(vc.reason)}。` : 'こなせたら来週はさらに増えます。'}</div>` : ''; })()}
-    ${days.map((d) => dayRow(ctx, d, today)).join('')}
+    ${daysHtml(ctx, days, today)}
   </div>`;
+}
+
+/** 今週は今日がいちばん上。過ぎた日は下にたたむ（ほかの週は月曜から順に） */
+function daysHtml(ctx, days, today) {
+  if (!days.includes(today)) return days.map((d) => dayRow(ctx, d, today)).join('');
+  const past = days.filter((d) => d < today);
+  return `${days.filter((d) => d >= today).map((d) => dayRow(ctx, d, today)).join('')}
+    ${past.length ? `<details class="more past-days" data-past-days ${ui.pastOpen ? 'open' : ''}><summary>今週の過ぎた日（${past.length > 1 ? `${esc(formatMD(past[0]))}〜${esc(formatMD(past.at(-1)))}・${past.length}日` : esc(formatMD(past[0]))}）</summary>
+      ${past.map((d) => dayRow(ctx, d, today)).join('')}</details>` : ''}`;
 }
 
 function dayRow(ctx, date, today) {

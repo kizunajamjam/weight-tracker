@@ -327,6 +327,10 @@ await shot('05-plan');
 await page.locator('#ct-plan [data-act="skip"]').first().click().catch(() => {});
 await page.goto(url('2026-12-03'));
 await nav('plan');
+// 今週は今日がいちばん上。過ぎた日は下にたたんである
+assert.ok(await page.$eval('#ct-plan .day-row', (el) => el.classList.contains('today')), '今日がいちばん上');
+assert.equal(await page.$eval('#ct-plan [data-past-days]', (el) => el.open), false, '過ぎた日はたたむ');
+await page.click('#ct-plan [data-past-days] > summary');
 await page.locator('#ct-plan [data-act="skip"]').first().click();
 await page.click('.sheet [data-seg="reason"] button[data-v="fatigue"]');
 await page.click('.sheet button[type="submit"]');
