@@ -434,3 +434,9 @@ nav.tabbar button { font-weight: 600; }
 [data-theme="light"] nav.tabbar button.active, [data-theme="dark"] nav.tabbar button.active { color: var(--accent); }
 /* 大会までの日数をオレンジに */
 [data-theme="light"] .ct .hero-days strong, [data-theme="dark"] .ct .hero-days strong { color: var(--accent); }
+/* ライトでは濃いめのオレンジにして、背景のレールとの差（3:1 以上）を保つ */
+[data-theme="light"] { --brand-grad: linear-gradient(90deg, #e0500f, #b93d0c); }
+/* AI コーチ */
+.ct .dr-sec { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.ct .dr-sec:first-of-type { border-top: none; padding-top: 0; }
+.ct .dr-h { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; margin-bottom: 4px; }

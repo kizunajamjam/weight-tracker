@@ -55,3 +55,24 @@ test('点数を出していない日は、次に送るときにまとめる（�
   assert.equal((p.match(/【目標】/g) ?? []).length, 1, '目標は1回だけ');
   assert.ok(!/undefined|NaN/.test(p));
 });
+
+test('今からどうする？: 今の時刻・まだのこと・このあと食べられる量・明日の予定と、時刻つきのプランの形が入る', async () => {
+  const { buildNowAdvicePrompt, remainingToday } = await import('../js/core/dailyReview.js');
+  const st = sampleState();
+  st.meals = st.meals.filter((m) => m.slot === 'breakfast'); // 夕食はまだ
+  const p = buildNowAdvicePrompt(st, DATE, { hour: 18, minute: 5 });
+  for (const s of ['18:05', '（夜）', '【まだのこと】', '食事の記録がまだ', '夕食', '【今日このあと食べられる量（目標の範囲まで）】', 'カロリー あと', '【明日】',
+    '🕒 18:05 からのプラン', '⏰ これからやること', '| 時刻 |', '🍽️ 次の食事のおすすめ', '🙅 今日はやめておくこと', '睡眠を優先', '【目標】', '平均心拍152']) {
+    assert.ok(p.includes(s), `「${s}」が入っていない`);
+  }
+  assert.ok(!/undefined|NaN|\[object/.test(p), p);
+  assert.ok(!/男性|女性/.test(p), '性別を決めつけない');
+  assert.ok(remainingToday(st, DATE).some((x) => x.includes('寝る前のストレッチ')), 'まだのストレッチ');
+  assert.ok(!remainingToday(st, DATE).some((x) => x.startsWith('ラン:')), '走った日はランを「まだ」にしない');
+});
+
+test('今からどうする？: 夜中は「寝る前の遅い時間」として伝える', async () => {
+  const { buildNowAdvicePrompt } = await import('../js/core/dailyReview.js');
+  const p = buildNowAdvicePrompt(sampleState(), DATE, { hour: 0, minute: 30 });
+  assert.ok(p.includes('0:30（寝る前の遅い時間）'));
+});

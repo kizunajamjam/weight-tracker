@@ -259,11 +259,16 @@ assert.ok(aiMeals.every((m) => m.slot === 'dinner'));
 // 4b') AI の1日の振り返り（ホームから送るだけ）
 await nav('home');
 await page.evaluate(() => { const d = document.querySelector('#ct-home details[data-dr-card]'); if (d) d.open = true; });
-assert.equal(await page.locator('#ct-home [data-dr="open"]').count(), 2, 'ChatGPT・Claude に送るボタン');
+assert.equal(await page.locator('#ct-home [data-dr="open"][data-kind="review"]').count(), 2, 'ChatGPT・Claude に送るボタン');
+assert.equal(await page.locator('#ct-home [data-dr="open"][data-kind="now"]').count(), 2, '今からどうする？のボタン');
 // まだ点数を出していない日（記録のある前の日）も、まとめて送る
 assert.ok(await page.locator('#ct-home [data-dr-card] >> text=まとめて一緒に送ります').count(), 'まとめて送る日の案内');
 await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
-await page.click('#ct-home [data-dr="copy"]');
+// 今からどうする？: 時刻つきのプランを聞く文（送信済みにはしない）
+await page.click('#ct-home [data-dr="copy"][data-kind="now"]');
+await page.waitForFunction(async () => (await navigator.clipboard.readText()).includes('からのプラン'));
+assert.equal(Object.keys(JSON.parse(await page.evaluate(() => localStorage.getItem('wt-condition'))).reviewLog ?? {}).length, 0, '今からのプランは送信済みにしない');
+await page.click('#ct-home [data-dr="copy"][data-kind="review"]');
 await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('wt-condition')).reviewLog ?? {}).length >= 2);
 const copied = await page.evaluate(() => navigator.clipboard.readText());
 assert.match(copied, /まだ評価していなかった日/);

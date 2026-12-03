@@ -131,6 +131,100 @@ function dayLines(state, date) {
   return { lines: L, d };
 }
 
+/** 目標（大会・減量・優先順位） */
+function goalLines(state, date, d) {
+  const s = state.settings;
+  return ['【目標】',
+    `- ハーフマラソン ${s.race.date}（あと${diffDays(date, s.race.date)}日・${d.race.phase ?? ''}）。目標タイム ${hms(s.race.targetTimeSec)}`,
+    `- 減量: 目標体重 ${d.weight.target}kg。計画: ${milestoneText(s.weightPlan?.milestones, date)}`,
+    '- 優先順位: 減量 > ランの記録 > サッカー > ケガの予防'];
+}
+
+const aboutMe = (state) => `私は${state.settings.body?.heightCm ?? state.settings.body?.height ? `身長${state.settings.body.heightCm ?? state.settings.body.height}cmの` : ''}市民ランナーで、ハーフマラソンの記録更新と減量を同時に目指しています${state.planSessions.some((x) => x.type === 'soccer') ? '（サッカーもしています）' : ''}。`;
+
+/** 今日まだやっていないこと（練習・筋トレ・ストレッチ・食事・体調の記録） */
+export function remainingToday(state, date) {
+  const d = buildDashboard(state, date);
+  const tr = d.training;
+  const out = [];
+  const e = tr.effective;
+  if (e && !['rest', 'soccer'].includes(e.type) && tr.session?.status !== 'skipped' && !tr.runsToday.length) out.push(`ラン: ${sessionText(tr.session, state.settings.race.date)}`);
+  const plan = strengthPlanOn(state.planSessions, date, state.settings.race.date);
+  if (plan && !state.strength.some((x) => x.date === date)) out.push(`筋トレ: ${plan.title}（約${plan.minutes}分）`);
+  const log = new Set(state.stretchLog?.[date] ?? []);
+  const sd = stretchDay(state.stretchLog, date, e?.type ?? 'rest', { ranToday: tr.runsToday.length > 0 });
+  const st = sd.ids.filter((id) => !log.has(id));
+  if (st.length) out.push(`ストレッチ: ${st.map((id) => `${ROUTINES[id].title}（${ROUTINES[id].minutes ?? '-'}分）`).join('、')}`);
+  const slots = new Set(d.nutrition.meals.map((m) => m.slot));
+  const meals = ['breakfast', 'lunch', 'dinner'].filter((k) => !slots.has(k)).map((k) => MEAL_SLOTS[k]);
+  if (meals.length) out.push(`食事の記録がまだ: ${meals.join('・')}`);
+  if (!state.weights?.[date]) out.push('今朝の体重がまだ');
+  return out;
+}
+
+/** 目標まであとどれだけ食べられるか（範囲） */
+function leftText(r, total, unit, { upperOnly = false } = {}) {
+  if (!r) return '-';
+  const lo = Math.max(0, Math.round(r[0] - total));
+  const hi = Math.max(0, Math.round(r[1] - total));
+  if (upperOnly) return hi > 0 ? `あと${hi}${unit}まで` : `上限をこえています（+${Math.round(total - r[1])}${unit}）`;
+  return hi <= 0 ? `目標をこえています（+${Math.round(total - r[1])}${unit}）` : `あと${lo}〜${hi}${unit}`;
+}
+
+/**
+ * 「今からどうする？」を AI に聞く文: 今の時刻までの記録と、まだのこと・残りの食事量を送って、寝るまでにやると良いことを時刻つきで聞く
+ * @param {object} state
+ * @param {string} date その日
+ * @param {{ hour: number, minute?: number }} now 今の時刻（0〜4時は前の日の夜の続き）
+ */
+export function buildNowAdvicePrompt(state, date, { hour, minute = 0 }) {
+  const { lines, d } = dayLines(state, date);
+  const t = d.nutrition.targets;
+  const tot = d.nutrition.totals;
+  const h = hour < 5 ? hour + 24 : hour; // 夜中は「24時・25時…」として扱う
+  const clock = `${hour}:${String(minute).padStart(2, '0')}`;
+  const timeOfDay = h < 10 ? '朝' : h < 14 ? '昼' : h < 18 ? '夕方' : h < 22 ? '夜' : '寝る前の遅い時間';
+  const rest = remainingToday(state, date);
+  const tmr = sessionsOn(state.planSessions, addDays(date, 1));
+  const tPlan = strengthPlanOn(state.planSessions, addDays(date, 1), state.settings.race.date);
+
+  const L = [...goalLines(state, date, d), '',
+    `===== ${formatMD(date)} の今（${clock}）までの記録 =====`, ...lines, '',
+    '【まだのこと】', ...(rest.length ? rest.map((x) => `- ${x}`) : ['- 予定はすべて済み']), '',
+    '【今日このあと食べられる量（目標の範囲まで）】',
+    `- カロリー ${leftText(t.ranges.kcal, tot.kcal, 'kcal')} / たんぱく質 ${leftText(t.ranges.protein, tot.protein, 'g')} / 脂質 ${leftText(t.ranges.fat, tot.fat, 'g', { upperOnly: true })} / 炭水化物 ${leftText(t.ranges.carbs, tot.carbs, 'g')} / 塩分 ${leftText([0, t.ranges.salt?.[1] ?? t.saltMaxG ?? 0], tot.salt, 'g', { upperOnly: true })}`, '',
+    '【明日】',
+    `- ${formatMD(addDays(date, 1))}: ${sessionText(tmr.find((x) => !x.optional) ?? tmr[0] ?? null, state.settings.race.date)}${tPlan ? ` ＋ ${tPlan.title}` : ''}`];
+
+  return `あなたはランニングコーチ兼管理栄養士です。今は ${formatMD(date)} の ${clock}（${timeOfDay}）です。
+${aboutMe(state)}
+下の「今までの記録」を見て、今から寝るまでに何をすれば今日がさらに良くなるかを教えてください。
+
+大事なこと:
+- 今の時刻から考えて、現実的にできることだけ。時刻（〜時ごろ）をつけて、時間の順に
+- 夜遅いときは、激しい運動・重い食事・カフェインを避け、睡眠を優先（寝る2〜3時間前からは軽めに）。もう遅ければ「今日は寝るのがいちばん」と言ってOK
+- 食事は「このあと食べられる量」におさまる、コンビニや家で用意できる具体的なメニューと量で
+- 体調（痛み・疲れ・睡眠）が悪いときは、予定を減らす・休む提案を優先
+- 明日の予定に向けた準備（食事・睡眠・ストレッチ）も入れる
+- 食事の記録がまだの分は、まだ食べていないのか、記録し忘れなのか分からない。過ぎた時間の食事は記録し忘れかもしれないので、決めつけずにひとこと確認して
+
+日本語・やさしい言葉で、短く。次の形で、絵文字を使って見やすく書いてください:
+
+## 🕒 ${clock} からのプラン
+今日のここまで: ○○点 → このプランをやれば ○○点 見込み（100点満点・目標に対して厳しめに）
+
+### ⏰ これからやること（時間の順に、3〜5個）
+| 時刻 | やること | ひとこと |
+|---|---|---|
+| ○:○○ | … | … |
+
+### 🍽️ 次の食事のおすすめ（量つき。もう食べなくてよければそう書く）
+### 🙅 今日はやめておくこと（1〜2個）
+### 🌙 寝る前のひとこと（1行）
+
+${L.join('\n')}`;
+}
+
 /**
  * AI に送る文
  * @param {object} state
@@ -143,13 +237,7 @@ export function buildDailyReviewPrompt(state, date, { extraDates = [] } = {}) {
   const L = [];
   const add = (...x) => L.push(...x);
 
-  // 目標
-  const dtr = diffDays(date, s.race.date);
-  add('【目標】',
-    `- ハーフマラソン ${s.race.date}（あと${dtr}日・${d.race.phase ?? ''}）。目標タイム ${hms(s.race.targetTimeSec)}`,
-    `- 減量: 目標体重 ${d.weight.target}kg。計画: ${milestoneText(s.weightPlan?.milestones, date)}`,
-    '- 優先順位: 減量 > ランの記録 > サッカー > ケガの予防');
-
+  add(...goalLines(state, date, d));
 
   for (const x of extraDates) add('', `===== ${formatMD(x)} の記録（まだ評価していない日） =====`, ...dayLines(state, x).lines);
   add('', `===== ${formatMD(date)}${extraDates.length ? '（今日）' : ''} の記録 =====`, ...lines);
@@ -164,7 +252,7 @@ export function buildDailyReviewPrompt(state, date, { extraDates = [] } = {}) {
 
 
   return `あなたはランニングコーチ兼管理栄養士です。下の記録を全部見て、${extraDates.length ? `今日（${formatMD(date)}）と、まだ評価していない日（${extraDates.map(formatMD).join('・')}）` : '今日'}を評価してください。
-私は${s.body?.heightCm ?? s.body?.height ? `身長${s.body.heightCm ?? s.body.height}cmの` : ''}市民ランナーで、ハーフマラソンの記録更新と減量を同時に目指しています${state.planSessions.some((x) => x.type === 'soccer') ? '（サッカーもしています）' : ''}。
+${aboutMe(state)}
 
 日本語・やさしい言葉で、短く。次の形で、絵文字とバーを使って楽しく見やすく書いてください。総合点（100点満点）と項目ごとの点は、目標に対して厳しめに採点:
 
