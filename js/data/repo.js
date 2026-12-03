@@ -436,6 +436,7 @@ export class Repo {
       const s = this.findSession(id);
       if (!s) throw new Error('予定が見つかりません');
       Object.assign(s, res.value, { edited: true, adjustment: null });
+      delete s.moved; // 自分で直した予定は、自動の組み替えの対象から外す
     } else {
       this.state.planSessions.push({ id: newId(), ...res.value, paceRange: null, generated: false, edited: true, status: null, skipReason: null, skipNote: '', adjustment: null });
     }

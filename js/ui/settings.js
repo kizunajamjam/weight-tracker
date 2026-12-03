@@ -113,7 +113,7 @@ function paceCard(ctx) {
     </details>` : ''}
     <div class="field mt8"><label for="set-longkm">ロング走の距離</label>
       <select id="set-longkm" name="longKm">${[['', '計画どおり（13→18km に増やす）'], ['16', '毎週 16km'], ['18', '毎週 18km'], ['20', '毎週 20km'], ['22', '毎週 22km']].map(([v, l]) => `<option value="${v}" ${String(t.longKm ?? '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <div class="xsmall muted">土日のロング走だけこの距離（サッカーで平日に移ったときは計画どおり）。週の距離を減らすときもそのままで、ほかのランを短くする。回復週は8割、大会前2週は計画どおり。</div></div>
+      <div class="xsmall muted">土日のロング走だけこの距離。土日にサッカーがある週は、試合がロング走の代わり（平日に移さない）。週の距離を減らすときもそのままで、ほかのランを短くする。回復週は8割、大会前2週は計画どおり。</div></div>
     <label class="row small mt8"><input type="checkbox" name="followActual" ${t.followActual !== false ? 'checked' : ''}> 週の距離を、前の週の実績に合わせて減らす（ケガの予防）</label>
     <div class="xsmall muted">オフにすると、計画どおりの距離になります（急に増えるので、痛みが出たらオンに戻してください）。</div>
     <label class="row small mt8"><input type="checkbox" name="aggressive" ${t.progression !== 'standard' ? 'checked' : ''}> ${icon('fire')}攻めモード（調子がいい週は距離を多めに増やす）</label>${termBtn('aggressive')}

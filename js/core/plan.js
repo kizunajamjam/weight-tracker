@@ -120,7 +120,8 @@ export function generatePlan({ startDate, raceDate, racePaceSec, weekdays, longK
       const weekend = dow === 0 || dow === 6;
       const km = weekend ? longKmFor(wb, longKm) : b.long.km;
       push(d, 'long', km, TITLE.long, b.long.detail);
-      if (km > b.long.km) sessions.at(-1).longBase = b.long.km; // サッカーで平日に移したときは、この距離に戻す
+      // 距離を決めたロング走は土日だけ（平日は走る時間がない）。サッカーの週は、平日に移さず試合を代わりにする
+      if (longKm && weekend) sessions.at(-1).weekendLong = true;
     }
     else if (dow === weekdays.optional && b.optional > 0) push(d, 'recovery', b.optional, 'リカバリーラン（任意）', '余裕がある週だけ。疲労があれば休養', true);
   }
@@ -132,7 +133,8 @@ export function generatePlan({ startDate, raceDate, racePaceSec, weekdays, longK
  * 今日以降の未着手の自動生成分だけを置き換える。
  */
 export function mergeRegeneratedPlan(existing, generated, today) {
-  const keep = existing.filter((s) => s.date < today || s.status || s.edited || !s.generated);
+  // サッカーのために自動で移した予定（moved）は、ユーザーの編集ではないので作り直す（あとで組み替え直す）
+  const keep = existing.filter((s) => s.date < today || s.status || (s.edited && !s.moved) || !s.generated);
   // 残す予定の日付に加え、サッカーなどで移動した予定の「元の日付」にも新しい予定を入れない
   const keptDates = new Set(keep.filter((s) => s.date >= today).flatMap((s) => [s.date, s.moved?.from].filter(Boolean)));
   const fresh = generated.filter((s) => s.date >= today && !keptDates.has(s.date));

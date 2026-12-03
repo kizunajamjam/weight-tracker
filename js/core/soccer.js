@@ -79,6 +79,12 @@ export function arrangeAroundSoccer(input, today) {
     const targets = sessions.filter((s) => s !== match && isRunSession(s) && pending(s) && HARD_TYPES.includes(eff(s).type)
       && (s.date === d || s.date === addDays(d, -1) || s.date === addDays(d, 1)));
     for (const s of targets) {
+      // 土日だけのロング走（平日は時間がない）は、平日に移さず、試合をロング走の代わりにする
+      if (s.weekendLong && eff(s).type === 'long') {
+        sessions = sessions.filter((x) => x !== s);
+        changes.push({ type: 'removed', from: s.date, title: s.title, reason: '試合がロング走の代わり' });
+        continue;
+      }
       const after = s.date > d;
       const candidates = after
         ? [2, 3].map((i) => addDays(d, i))
@@ -90,16 +96,13 @@ export function arrangeAroundSoccer(input, today) {
         sessions = sessions.filter((x) => !(x.date === slot && x.optional && x !== s));
         s.date = slot;
         s.moved = { from, reason: 'サッカー' };
-        // 土日だけの長い距離（毎週20kmなど）は、平日に移したら計画どおりの距離に
-        const dow = dayOfWeek(slot);
-        if (s.longBase && dow !== 0 && dow !== 6) s.distanceKm = s.longBase;
         s.edited = true;
         changes.push({ type: 'moved', from, to: slot, title: s.title });
       } else if (from === d) {
         sessions = sessions.filter((x) => x !== s);
         changes.push({ type: 'removed', from, title: s.title });
       } else {
-        const km = Math.max(4, Math.round((s.longBase ?? s.distanceKm) * 0.6));
+        const km = Math.max(4, Math.round(s.distanceKm * 0.6));
         Object.assign(s, { type: 'easy', distanceKm: km, title: 'イージージョグ（試合の前後）', detail: `${s.title}の予定を、試合の${after ? '翌日' : '前日'}のため軽いジョグに変更`, paceRange: null, adjustment: null, edited: true, moved: { from, reason: 'サッカー', eased: true } });
         changes.push({ type: 'eased', from, title: s.title });
       }
@@ -115,6 +118,6 @@ export function describeChanges(changes) {
     const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
     if (c.type === 'moved') return `${md(c.from)} の${c.title} → ${md(c.to)} に移動`;
     if (c.type === 'eased') return `${md(c.from)} の${c.title} → 軽いジョグに変更`;
-    return `${md(c.from)} の${c.title} → 試合の前後のため休み`;
+    return `${md(c.from)} の${c.title} → ${c.reason ?? '試合の前後のため休み'}`;
   });
 }
