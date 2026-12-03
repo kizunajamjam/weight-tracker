@@ -80,7 +80,14 @@ export function raceDayDetail(racePaceSec) {
  * startDate〜raceDate の練習計画を生成する。
  * 休養日は明示的なセッションとして持たない（予定がない日 = 休養日）。
  */
-export function generatePlan({ startDate, raceDate, racePaceSec, weekdays }) {
+/** ロング走の距離（longKm を決めていれば、強化の週はその距離・回復週は8割。調整期は計画どおり） */
+export function longKmFor(weeksBefore, longKm = null) {
+  const b = blockFor(weeksBefore);
+  if (!longKm || weeksBefore <= 1) return b.long.km;
+  return Math.max(b.long.km, b.phase === '回復週' ? Math.round(longKm * 0.8) : longKm);
+}
+
+export function generatePlan({ startDate, raceDate, racePaceSec, weekdays, longKm = null }) {
   const zones = paceZones(racePaceSec);
   const sessions = [];
   const push = (date, type, km, title, detail, optional = false) => {
@@ -108,7 +115,7 @@ export function generatePlan({ startDate, raceDate, racePaceSec, weekdays }) {
     }
     else if (dow === weekdays.easy1) push(d, 'easy', b.easy1, TITLE.easy, 'ゆっくり会話できるペース');
     else if (dow === weekdays.easy2) push(d, 'easy', b.easy2, TITLE.easy, 'ゆっくり。ラスト流し3本');
-    else if (dow === weekdays.long) push(d, 'long', b.long.km, TITLE.long, b.long.detail);
+    else if (dow === weekdays.long) push(d, 'long', longKmFor(wb, longKm), TITLE.long, b.long.detail);
     else if (dow === weekdays.optional && b.optional > 0) push(d, 'recovery', b.optional, 'リカバリーラン（任意）', '余裕がある週だけ。疲労があれば休養', true);
   }
   return sessions;
@@ -212,7 +219,7 @@ export function weeklyVolumeCap(runs, ws, { lighter = false, factor = 1.2, maxSt
  * 全体を同じ割合で縮め、短くなりすぎないよう種類ごとの下限を守る。上限を下回るときは何もしない。
  * タイムトライアル・大会・サッカーは変えない。距離を減らす週は任意のランを外す。
  */
-export function fitWeekToCap(sessions, ws, cap, today = null) {
+export function fitWeekToCap(sessions, ws, cap, today = null, { keepTypes = [] } = {}) {
   const we = addDays(ws, 6);
   // 今日より前の予定は、もう走った（または過ぎた）ので変えない
   const past = (s) => today != null && s.date < today;
@@ -221,14 +228,15 @@ export function fitWeekToCap(sessions, ws, cap, today = null) {
   if (core <= cap) return { sessions, changed: 0, core, cap };
   // サッカーのために自動で移した予定（moved）は、ユーザーの編集ではないので縮めてよい
   const userEdited = (s) => s.edited && !s.moved;
-  const fixed = inWeek.filter((s) => !s.optional && (['race', 'rest', 'soccer'].includes(s.type) || s.status || userEdited(s) || !s.generated || past(s))).reduce((a, s) => a + (s.distanceKm || 0), 0);
+  const fixedTypes = ['race', 'rest', 'soccer', ...keepTypes]; // keepTypes: 自分で決めた距離（ロング走など）は縮めない
+  const fixed = inWeek.filter((s) => !s.optional && (fixedTypes.includes(s.type) || s.status || userEdited(s) || !s.generated || past(s))).reduce((a, s) => a + (s.distanceKm || 0), 0);
   const scalable = core - fixed;
   const factor = scalable > 0 ? Math.max(0.3, (cap - fixed) / scalable) : 1;
   let changed = 0;
   const out = [];
   for (const s of sessions) {
     if (s.date < ws || s.date > we) { out.push(s); continue; }
-    const editable = s.generated && !userEdited(s) && !s.status && !past(s) && !['race', 'rest', 'soccer'].includes(s.type);
+    const editable = s.generated && !userEdited(s) && !s.status && !past(s) && !fixedTypes.includes(s.type);
     if (!editable) { out.push(s); continue; }
     if (s.optional) { changed++; continue; } // 増やしている途中の週は任意のランなし
     const km = Math.max(MIN_KM[s.type] ?? 3, half(s.distanceKm * factor));

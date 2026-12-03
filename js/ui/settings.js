@@ -111,6 +111,9 @@ function paceCard(ctx) {
       ${ctx.repo.state.meta.hrZonesSeen !== tz.hrModel.signature ? `<button class="btn btn-primary btn-sm mt8" data-act="hr-zones-done" data-sig="${tz.hrModel.signature}">✓ 時計に入れた</button>` : `<div class="xsmall mt8">${icon('done')}時計に設定済み</div>`}
       <div class="xsmall muted mt4">基準が更新されると（全力の記録が増えたときなど）、ホームでお知らせします。そのときは時計の設定も合わせて直してください。</div>
     </details>` : ''}
+    <div class="field mt8"><label for="set-longkm">ロング走の距離</label>
+      <select id="set-longkm" name="longKm">${[['', '計画どおり（13→18km に増やす）'], ['16', '毎週 16km'], ['18', '毎週 18km'], ['20', '毎週 20km'], ['22', '毎週 22km']].map(([v, l]) => `<option value="${v}" ${String(t.longKm ?? '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <div class="xsmall muted">決めると、週の距離を減らすときもロング走はそのまま（ほかのランを短くする）。回復週は8割、大会前2週は計画どおり。</div></div>
     <label class="row small mt8"><input type="checkbox" name="followActual" ${t.followActual !== false ? 'checked' : ''}> 週の距離を、前の週の実績に合わせて減らす（ケガの予防）</label>
     <div class="xsmall muted">オフにすると、計画どおりの距離になります（急に増えるので、痛みが出たらオンに戻してください）。</div>
     <label class="row small mt8"><input type="checkbox" name="aggressive" ${t.progression !== 'standard' ? 'checked' : ''}> ${icon('fire')}攻めモード（調子がいい週は距離を多めに増やす）</label>${termBtn('aggressive')}
@@ -205,6 +208,10 @@ function bindTraining(root, ctx) {
   paceBox.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act="hr-zones-done"]');
     if (b) { ctx.repo.markHrZonesSeen(b.dataset.sig); toast('時計の心拍ゾーンを設定済みにしました'); }
+  });
+  paceBox.querySelector('[name="longKm"]').addEventListener('change', (e) => {
+    ctx.repo.setLongKm(e.target.value || null);
+    toast(e.target.value ? `ロング走を毎週 ${e.target.value}km にしました` : 'ロング走を計画どおりにしました');
   });
   paceBox.querySelector('[name="followActual"]').addEventListener('change', (e) => {
     ctx.repo.setFollowActual(e.target.checked);

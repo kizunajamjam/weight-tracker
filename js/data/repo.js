@@ -118,7 +118,9 @@ export class Repo {
       this.state.meta.volumeCap = { week: ws, cap, prev, applied: false, mode: 'off', reason: null };
       return 0;
     }
-    const fit = fitWeekToCap(this.state.planSessions, ws, cap, this.today());
+    // ロング走の距離を自分で決めているときは、ロング走は縮めず、ほかのランで調整する
+    const keepTypes = this.state.settings.training?.longKm ? ['long'] : [];
+    const fit = fitWeekToCap(this.state.planSessions, ws, cap, this.today(), { keepTypes });
     this.state.planSessions = fit.sessions;
     this.state.meta.volumeCap = { week: ws, cap, prev, applied: fit.changed > 0, mode, reason };
     return fit.changed;
@@ -127,6 +129,14 @@ export class Repo {
   /** 週の距離を実績に合わせるかを切り替え、未着手の予定を作り直す（オフにすると、減らしていた距離が元に戻る） */
   setFollowActual(on) {
     this.state.settings.training.followActual = Boolean(on);
+    this.rebuildPlan();
+    this.persist();
+  }
+
+  /** ロング走の距離を決める（null で計画どおり）。未着手の予定を作り直す */
+  setLongKm(km) {
+    const v = Number(km);
+    this.state.settings.training.longKm = Number.isFinite(v) && v >= 10 && v <= 30 ? Math.round(v) : null;
     this.rebuildPlan();
     this.persist();
   }
@@ -371,7 +381,7 @@ export class Repo {
   // ---------- トレーニング計画 ----------
   buildPlan(startDate) {
     const s = this.state.settings;
-    return generatePlan({ startDate, raceDate: s.race.date, racePaceSec: this.racePaceSec(), weekdays: s.training.weekdays });
+    return generatePlan({ startDate, raceDate: s.race.date, racePaceSec: this.racePaceSec(), weekdays: s.training.weekdays, longKm: s.training.longKm ?? null });
   }
 
   /** 未着手の予定を作り直す（保存はしない） */

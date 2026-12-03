@@ -185,3 +185,18 @@ test('Repo: 実績に合わせて減らさない設定にすると、計画ど�
   assert.ok(wk().some((s) => s.scaledFrom), 'オンに戻すと再び減らす');
   assert.notEqual(repo.state.meta.volumeCap.mode, 'off');
 });
+
+test('ロング走の距離を決めると、毎週その距離（回復週は8割・大会前は計画どおり）で、週の距離を減らすときも縮めない', () => {
+  const repo = new Repo(new MemStorage2(), () => '2026-12-03');
+  repo.setLongKm(20);
+  const longs = repo.state.planSessions.filter((s) => s.type === 'long' && s.date >= '2026-12-03');
+  const byDate = Object.fromEntries(longs.map((s) => [s.date, s.distanceKm]));
+  assert.equal(byDate['2026-12-05'], 20, '今週も 20km（実績に合わせて減らす週でも）');
+  assert.equal(byDate['2026-12-12'], 20);
+  assert.equal(byDate['2026-12-26'], 16, '回復週は8割');
+  assert.equal(byDate['2027-01-23'], 13, '大会前の調整期は計画どおり');
+  const fri = repo.state.planSessions.find((s) => s.date === '2026-12-04');
+  assert.ok(fri.distanceKm < 6, 'ほかのランを短くする');
+  repo.setLongKm(null);
+  assert.equal(repo.state.planSessions.find((s) => s.date === '2026-12-12').distanceKm, 14, '計画どおりに戻る');
+});
