@@ -424,18 +424,14 @@ nav.tabbar button { font-weight: 600; }
 .ct .stretch-line { border: none; }
 
 /* ---- 色のテーマ: アイコンのオレンジ（ライト・ダーク）。アニメーション以外は落ち着かせ、要所だけオレンジ ---- */
-:root, [data-theme="light"], [data-theme="dark"] { --brand-grad: linear-gradient(90deg, #ff9a2e, #ff4a1c); }
-/* 進み具合のバーはアイコンと同じグラデーション */
-[data-theme="light"] .ct .prog > div, [data-theme="dark"] .ct .prog > div,
-[data-theme="light"] .ct .mini-prog > span, [data-theme="dark"] .ct .mini-prog > span { background: var(--brand-grad); }
+/* 進み具合のバーはオレンジにしない（オレンジは「足りない・注意」に見えるため）。途中は落ち着いた色、達成は緑 */
+.ct .prog > div, .ct .mini-prog > span { background: var(--text2); }
 .ct .prog.green > div { background: var(--good) !important; }
 /* 選んでいるタブ・下のタブはオレンジ */
 [data-theme="light"] .ct .seg.tabs button.on, [data-theme="dark"] .ct .seg.tabs button.on { color: var(--accent); }
 [data-theme="light"] nav.tabbar button.active, [data-theme="dark"] nav.tabbar button.active { color: var(--accent); }
 /* 大会までの日数をオレンジに */
 [data-theme="light"] .ct .hero-days strong, [data-theme="dark"] .ct .hero-days strong { color: var(--accent); }
-/* ライトでは濃いめのオレンジにして、背景のレールとの差（3:1 以上）を保つ */
-[data-theme="light"] { --brand-grad: linear-gradient(90deg, #e0500f, #b93d0c); }
 /* AI コーチ */
 .ct .dr-sec { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .ct .dr-sec:first-of-type { border-top: none; padding-top: 0; }

@@ -136,7 +136,8 @@ export function intakeBars(day, { keys = NUTRIENTS.map((n) => n.key) } = {}) {
     const chip = e.status === 'pending'
       ? toneChip('muted', `あと ${fmt(e.remaining)}〜${fmt(e.toMax)}${e.unit}`)
       : e.status === 'ok' && (onlyMax || k === 'fat') ? toneChip('good', `残り ${fmt(Math.max(0, e.toMax))}${e.unit}`) : toneChip(st.tone, st.label);
-    const color = e.status === 'high' ? 'var(--warn)' : e.status === 'low' ? '#d97706' : e.status === 'ok' ? 'var(--good)' : 'var(--accent)';
+    // まだ途中（pending）は落ち着いた灰色。オレンジ（テーマ色）だと「足りない・ダメ」に見えるため使わない
+    const color = e.status === 'high' ? 'var(--warn)' : e.status === 'low' ? '#d97706' : e.status === 'ok' ? 'var(--good)' : 'var(--text2)';
     // バーの目盛りは上限の 1.15 倍。目安のレンジを薄い帯で示す
     const scale = (e.max || e.target || 1) * 1.15;
     const pos = (v) => Math.max(0, Math.min(100, (v / scale) * 100));
