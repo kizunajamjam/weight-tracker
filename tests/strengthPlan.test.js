@@ -83,12 +83,12 @@ test('筋トレのインターバル形式: 運動40秒 → 休憩20秒。片脚
   const p = INTERVAL_PRESETS[0];
   const c = buildTimeline(STRENGTH_MENUS.circuitC, { interval: p });
   assert.equal(c[0].kind, 'prep');
-  assert.deepEqual([c[1].kind, c[1].sec, c[1].label], ['hold', 40, '運動']);
+  assert.deepEqual([c[1].kind, c[1].sec, c[1].label], ['reps', 40, '運動'], '回数の種目はテンポつき');
   assert.deepEqual([c[2].kind, c[2].sec], ['rest', 20]);
-  const works = c.filter((s) => s.kind === 'hold');
+  const works = c.filter((s) => s.interval);
   assert.equal(works.length, (6 + 1) * 3, '6種目（ランジは左右）× 3周');
   assert.equal(c.filter((s) => s.kind === 'rest' && s.sec === 60).length, 2, '周の間は1分');
-  assert.equal(c.at(-1).kind, 'hold', '最後は運動で終わる');
+  assert.equal(c.at(-1).kind, 'hold', '最後は運動（マウンテンクライマーは秒数なのでキープ）で終わる');
   const a = buildTimeline(STRENGTH_MENUS.baseA, { interval: p, maxSets: 2 });
   assert.equal(a[1].sub, '1/2セット・右脚');
   assert.equal(a[3].sub, '1/2セット・左脚');
@@ -138,4 +138,24 @@ test('筋トレだけの日（ランのない休養日）は強化版。ラン�
   }
   const a = buildTimeline(STRENGTH_MENUS.baseAPlus);
   assert.equal(a.find((x) => x.kind === 'rest').sec, 45, 'A＋ の脚の休憩は45秒（通常75秒）');
+});
+
+test('インターバルでも回数の種目はテンポ音つき: 時間いっぱい同じリズムで、目安の回数はメニューに近い', async () => {
+  const { STRENGTH_MENUS } = await import('../js/core/strengthPlan.js');
+  const { buildTimeline, INTERVAL_PRESETS, repPosition } = await import('../js/core/workoutSession.js');
+  const t = buildTimeline(STRENGTH_MENUS.baseBPlus, { interval: INTERVAL_PRESETS.find((p) => p.key === '45-15') });
+  const reps = t.filter((s) => s.kind === 'reps');
+  assert.ok(reps.length > 0 && reps.every((s) => s.open && s.sec === 45 && s.tempo.length >= 2), 'テンポつきの運動');
+  for (const id of ['slhipbridge', 'pushup', 'invrow']) {
+    const s = reps.find((x) => x.exerciseId === id);
+    const menuReps = STRENGTH_MENUS.baseBPlus.items.find((i) => i.exerciseId === id).reps;
+    assert.ok(Math.abs(s.reps - menuReps) <= 3, `${id}: 目安 ${s.reps}回（メニュー ${menuReps}回）`);
+    assert.ok(s.tempo.some((p) => p.tone === 'up') && s.tempo.some((p) => p.tone === 'down'), `${id}: 上げる・下ろすの音`);
+  }
+  assert.ok(t.filter((s) => s.kind === 'hold').every((s) => ['copenhagen', 'mountainclimber'].includes(s.exerciseId)), '秒数の種目はキープ');
+  assert.equal(repPosition(reps[0], 0.5).label, '上げる');
+  assert.match(t[0].say, /上げる1秒、止める1秒、下ろす2秒/, '最初の種目のテンポを声で');
+  const rests = t.filter((s) => s.kind === 'rest');
+  assert.match(rests.find((r) => r.say.includes('プッシュアップ')).say, /プッシュアップ.*下ろす2秒、押す1秒/, '初めての種目は休憩中にテンポを予告');
+  assert.ok(!rests.slice(6).some((r) => /秒、/.test(r.say)), '2周目からは言わない');
 });

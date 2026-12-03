@@ -22,7 +22,7 @@ const amount = (it, circuit) => `${circuit ? '' : `${it.sets}セット × `}${it
 function restText(menu, f) {
   if (menu.interval) {
     const [w, r] = menu.interval.split('-');
-    return `1種目${w}秒（回数は目安。時間いっぱい続ける）→ ${r}秒休んで次の種目へ。片脚の種目は右・左で1回ずつ。1周したら1分休む`;
+    return `1種目${w}秒（音声ガイドのテンポ音に合わせて、時間いっぱい続ける。回数は目安）→ ${r}秒休んで次の種目へ。片脚の種目は右・左で1回ずつ。1周したら1分休む`;
   }
   if (menu.rest) return `セットの間は、脚・お尻の種目は${menu.rest.legs}秒、ほかは${menu.rest.other}秒だけ休む（短め）。全部のセットを終えてから次の種目へ`;
   return f.rest;

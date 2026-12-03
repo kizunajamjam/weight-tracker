@@ -440,3 +440,6 @@ nav.tabbar button { font-weight: 600; }
 .ct .dr-sec { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .ct .dr-sec:first-of-type { border-top: none; padding-top: 0; }
 .ct .dr-h { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+/* インターバルの回数の種目: 回数（大）と、目安・残り秒（小さく2行目） */
+.ct .wp-left { display: block; font-size: 15px; font-weight: 600; color: var(--muted); line-height: 1.4; }
+.ct .wp-left strong { font-size: 20px; color: var(--text); font-variant-numeric: tabular-nums; }

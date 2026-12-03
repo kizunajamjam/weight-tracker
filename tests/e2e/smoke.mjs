@@ -115,8 +115,10 @@ await page.click('.wplayer [data-wp-mode="40-20"]');
 await page.waitForSelector('.wplayer [data-wp-mode="40-20"].on');
 await page.click('.wplayer [data-wp="start"]');
 await page.click('.wplayer [data-wp="skip"]'); // 準備を飛ばす
-await page.waitForSelector('.wplayer [data-wp-phase]:has-text("運動")');
-await page.waitForSelector('.wplayer [data-wp-big]:has-text("0:40"), .wplayer [data-wp-big]:has-text("0:39")');
+// 回数の種目はインターバルでもテンポ（下ろす・上げる）と残り秒数を出す
+await page.waitForSelector('.wplayer [data-wp-phase]:has-text("下ろす"), .wplayer [data-wp-phase]:has-text("上げる")');
+await page.waitForSelector('.wplayer [data-wp-big]:has-text("残り")');
+assert.ok(await page.$('.wplayer [data-ball]'), 'テンポのボール');
 await page.waitForTimeout(300);
 await shot('01e-strength-interval');
 await page.click('.wplayer [data-wp="skip"]');

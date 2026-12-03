@@ -195,10 +195,10 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
       ${!simple && maxSetsOf > 2 ? `<label class="row small mt4"><input type="checkbox" data-wp-opt="less" ${opts.maxSets ? 'checked' : ''}> 今日は2セット（2周）にする</label>` : ''}
       ${simple ? '' : `<div class="field mt8"><span class="lbl">進め方</span>
         <div class="seg seg-col">
-          <button type="button" data-wp-mode="" class="${opts.interval ? '' : 'on'}">回数とテンポ（メニューの回数・休憩）</button>
+          <button type="button" data-wp-mode="" class="${opts.interval ? '' : 'on'}">回数で（メニューの回数・休憩）</button>
           ${INTERVAL_PRESETS.map((p) => `<button type="button" data-wp-mode="${p.key}" class="${opts.interval === p.key ? 'on' : ''}">${icon('timer')}インターバル: ${esc(p.label)}</button>`).join('')}
         </div>
-        <div class="xsmall muted mt4">インターバルは回数を数えず、時間いっぱい正しいフォームでくり返します。${menu.format === 'circuit' ? 'サーキットは1周ごとに1分休憩。' : ''}片脚の種目は右・左で1回ずつ。</div></div>`}
+        <div class="xsmall muted mt4">インターバルは時間いっぱい、テンポ音（低い音＝下ろす・高い音＝上げる）に合わせて正しいフォームでくり返します（回数は目安。プランクなど秒数の種目はキープ）。${menu.format === 'circuit' ? 'サーキットは1周ごとに1分休憩。' : ''}片脚の種目は右・左で1回ずつ。</div></div>`}
       <div class="xsmall muted mt8">所要 約${total}分</div>
       <button class="btn btn-primary btn-block mt12" data-wp="start">${icon('play')}スタート</button>`;
     // アイコンの人が走って待っている
@@ -334,8 +334,15 @@ export function openWorkoutPlayer(menu, { onFinish, onExerciseDone, progressKey 
       updateStage(st, elapsed, pos);
       el('phase').textContent = pos.label;
       el('phase').dataset.tone = pos.tone;
-      el('big').innerHTML = `${pos.rep}<span class="wp-of">/${st.reps}回</span>`;
-      if (pos.rep !== last.rep || pos.phase !== last.phase) {
+      // インターバル: 時間いっぱいテンポで続ける（回数は目安）。最後の1回分に満たない残りは、止まって待つ
+      const over = st.open && pos.rep > st.reps;
+      if (over) { el('phase').textContent = 'そのまま'; el('phase').dataset.tone = 'hold'; }
+      el('big').innerHTML = st.open
+        ? `${Math.min(pos.rep, st.reps)}<span class="wp-of">回目</span><span class="wp-left">目安${st.reps}回・残り <strong>${secLeft}</strong>秒</span>`
+        : `${pos.rep}<span class="wp-of">/${st.reps}回</span>`;
+      if (st.open && secLeft !== last.sec && secLeft === 10 && st.sec > 15) say('あと10秒', opts, { low: true, delayMs: 300 });
+      last.sec = secLeft;
+      if (!over && (pos.rep !== last.rep || pos.phase !== last.phase)) {
         beep(pos.tone, pos.phase === 0 ? 160 : 110);
         // 回数だけを読む（動きはビープ音の高さで。前の案内は途中で切らない）
         if (pos.phase === 0) say(String(pos.rep), opts, { low: pos.rep > 1, delayMs: 120 });

@@ -31,6 +31,21 @@ export const TEMPO = Object.freeze({
 });
 const DEFAULT_TEMPO = [['下ろす', 2, 'down'], ['上げる', 1, 'up']];
 
+/**
+ * インターバル（時間で区切る）でのテンポ。上げる・押す・引くは速く（1秒）、下ろす・戻すはコントロールして（2秒）。
+ * 1回の秒数は「運動45秒 ÷ メニューの目安回数」に近くして、時間いっぱい同じリズムで続けられるようにする。
+ * ここにない種目は TEMPO と同じ
+ */
+export const INTERVAL_TEMPO = Object.freeze({
+  hipbridge: [['上げる', 1, 'up'], ['止める', 1, 'hold'], ['下ろす', 2, 'down']],
+  slhipbridge: [['上げる', 1, 'up'], ['止める', 1, 'hold'], ['下ろす', 2, 'down']],
+  invrow: [['引く', 1, 'up'], ['止める', 1, 'hold'], ['戻す', 2, 'down']],
+  pikepushup: [['下ろす', 3, 'down'], ['押す', 1, 'up']],
+  calf: [['上げる', 1, 'up'], ['止める', 1, 'hold'], ['下ろす', 2, 'down']],
+});
+const tempoOf = (id, interval = false) => ((interval && INTERVAL_TEMPO[id]) || TEMPO[id] || DEFAULT_TEMPO).map(([label, sec, tone]) => ({ label, sec, tone }));
+const tempoSay = (tempo) => tempo.map((t) => `${t.label}${t.sec}秒`).join('、');
+
 /** セットの間の休み（秒）。脚・お尻は長め、体幹・上半身は短め */
 export function restSecFor(category) {
   return ['lower', 'hip', 'hamstring'].includes(category) ? 75 : 40;
@@ -54,7 +69,7 @@ export function buildTimeline(menu, { maxSets = null, interval = null } = {}) {
     const name = EXERCISE_BY_ID[it.exerciseId]?.name ?? it.name;
     const sub = [setLabel, sideLabel(it, side)].filter(Boolean).join('・');
     if (it.unit === 'sec') return { kind: 'hold', sec: it.reps, title: name, sub, exerciseId: it.exerciseId };
-    const tempo = (TEMPO[it.exerciseId] ?? DEFAULT_TEMPO).map(([label, sec, tone]) => ({ label, sec, tone }));
+    const tempo = tempoOf(it.exerciseId);
     const per = tempo.reduce((a, t) => a + t.sec, 0);
     return { kind: 'reps', sec: per * it.reps, reps: it.reps, tempo, title: name, sub, exerciseId: it.exerciseId };
   };
@@ -128,15 +143,30 @@ function intervalTimeline(menu, items, { work, rest }) {
   const steps = [];
   const nameOf = (it) => EXERCISE_BY_ID[it.exerciseId]?.name ?? it.name;
   const subOf = (b) => [b.label, sideLabel(b.it, b.side)].filter(Boolean).join('・');
+  // 回数の種目は、時間いっぱいテンポ（音）に合わせて続ける。秒数の種目（プランクなど）はキープ
+  const workStep = (b) => {
+    const base = { label: '運動', sec: work, title: nameOf(b.it), sub: subOf(b), exerciseId: b.it.exerciseId, interval: true };
+    if (b.it.unit === 'sec') return { kind: 'hold', ...base };
+    const tempo = tempoOf(b.it.exerciseId, true);
+    const per = tempo.reduce((a, t) => a + t.sec, 0);
+    return { kind: 'reps', ...base, tempo, reps: Math.max(1, Math.floor(work / per)), open: true };
+  };
+  // 初めて出てくる種目だけ、テンポも声で言う（毎回だと長い）
+  const told = new Set();
+  const tempoHint = (b) => {
+    if (b.it.unit === 'sec' || told.has(b.it.exerciseId)) return '';
+    told.add(b.it.exerciseId);
+    return `。${tempoSay(tempoOf(b.it.exerciseId, true))}`;
+  };
   blocks.forEach((b, i) => {
-    if (i === 0) steps.push({ kind: 'prep', sec: 8, title: nameOf(b.it), sub: subOf(b), say: `インターバル、${work}秒運動、${rest}秒休憩。最初は${nameOf(b.it)}${b.side ? `、${sideLabel(b.it, b.side)}` : ''}`, exerciseId: b.it.exerciseId });
-    steps.push({ kind: 'hold', label: '運動', sec: work, title: nameOf(b.it), sub: subOf(b), exerciseId: b.it.exerciseId, interval: true });
+    if (i === 0) steps.push({ kind: 'prep', sec: 8, title: nameOf(b.it), sub: subOf(b), say: `インターバル、${work}秒運動、${rest}秒休憩。最初は${nameOf(b.it)}${b.side ? `、${sideLabel(b.it, b.side)}` : ''}${tempoHint(b)}`, exerciseId: b.it.exerciseId });
+    steps.push(workStep(b));
     const next = blocks[i + 1];
     if (!next) return;
     const roundBreak = next.round && next.round !== b.round;
     const sec = roundBreak ? 60 : rest;
     const nextText = `${nameOf(next.it)}${next.side ? `、${sideLabel(next.it, next.side)}` : ''}`;
-    steps.push({ kind: 'rest', sec, title: '休憩', sub: `次は ${nextText}`, say: roundBreak ? `${b.round}周目終了。1分休憩。次は${nextText}` : `休憩。次は${nextText}` });
+    steps.push({ kind: 'rest', sec, title: '休憩', sub: `次は ${nextText}`, say: `${roundBreak ? `${b.round}周目終了。1分休憩。` : '休憩。'}次は${nextText}${tempoHint(next)}` });
   });
   return steps;
 }
