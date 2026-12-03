@@ -53,7 +53,7 @@ test('メニューの順番: 難しい種目を先に、体幹は最後。進め
   const { STRENGTH_MENUS, FORMATS } = await import('../js/core/strengthPlan.js');
   for (const m of Object.values(STRENGTH_MENUS)) assert.ok(FORMATS[m.format], `${m.key} の進め方`);
   const ids = (k) => STRENGTH_MENUS[k].items.map((i) => i.exerciseId);
-  assert.ok(ids('buildA').indexOf('nordic') < ids('buildA').indexOf('slrdl'), '太もも裏が疲れる前にノルディック');
+  assert.equal(ids('buildA')[0], 'splitsquat', '脚の重い種目を元気なうちに');
   assert.equal(ids('baseA').at(-1), 'plank', '体幹は最後');
   assert.equal(STRENGTH_MENUS.circuitC.format, 'circuit');
 });
@@ -100,7 +100,7 @@ test('途中から再開: 指定位置以降の最初の運動から、「続き
   const t = buildTimeline(STRENGTH_MENUS.baseA);
   const r = resumeTimeline(t, 4); // 4 は休憩 → 次の運動（2セット目・右脚）から
   assert.equal(r[0].kind, 'prep');
-  assert.match(r[0].say, /^続きから。ブルガリアンスクワット、2\/3セット・右脚/);
+  assert.match(r[0].say, /^続きから。スプリットスクワット、2\/3セット・右脚/);
   assert.equal(r[1].abs, 6);
   assert.equal(r[1].kind, 'reps');
   assert.equal(r.length, t.length - 6 + 1);
@@ -126,7 +126,7 @@ test('筋トレだけの日（ランのない休養日）は強化版。ラン�
     const total = timelineSec(t);
     return { min: total / 60, density: t.filter((x) => x.kind === 'reps' || x.kind === 'hold').reduce((a, x) => a + x.sec, 0) / total };
   };
-  const heavy = (k) => STRENGTH_MENUS[k].items.filter((i) => ['bulgarian', 'nordic', 'slrdl'].includes(i.exerciseId)).reduce((a, i) => a + i.sets, 0);
+  const heavy = (k) => STRENGTH_MENUS[k].items.filter((i) => ['splitsquat', 'slrdl'].includes(i.exerciseId)).reduce((a, i) => a + i.sets, 0);
   for (const [base, plus] of [['baseA', 'baseAPlus'], ['buildA', 'buildAPlus'], ['baseB', 'baseBPlus'], ['buildB', 'buildBPlus'], ['peakB', 'peakBPlus'], ['circuitC', 'circuitCPlus']]) {
     const g = guide(plus);
     assert.ok(g.min <= 30, `${plus} は30分以内（${g.min.toFixed(1)}分）`);
@@ -146,16 +146,26 @@ test('インターバルでも回数の種目はテンポ音つき: 時間いっ
   const t = buildTimeline(STRENGTH_MENUS.baseBPlus, { interval: INTERVAL_PRESETS.find((p) => p.key === '45-15') });
   const reps = t.filter((s) => s.kind === 'reps');
   assert.ok(reps.length > 0 && reps.every((s) => s.open && s.sec === 45 && s.tempo.length >= 2), 'テンポつきの運動');
-  for (const id of ['slhipbridge', 'pushup', 'invrow']) {
+  for (const id of ['slhipbridge', 'pushup', 'pronerow', 'adductor']) {
     const s = reps.find((x) => x.exerciseId === id);
     const menuReps = STRENGTH_MENUS.baseBPlus.items.find((i) => i.exerciseId === id).reps;
     assert.ok(Math.abs(s.reps - menuReps) <= 3, `${id}: 目安 ${s.reps}回（メニュー ${menuReps}回）`);
     assert.ok(s.tempo.some((p) => p.tone === 'up') && s.tempo.some((p) => p.tone === 'down'), `${id}: 上げる・下ろすの音`);
   }
-  assert.ok(t.filter((s) => s.kind === 'hold').every((s) => ['copenhagen', 'mountainclimber'].includes(s.exerciseId)), '秒数の種目はキープ');
+  assert.ok(t.filter((s) => s.kind === 'hold').every((s) => ['mountainclimber'].includes(s.exerciseId)), '秒数の種目はキープ');
   assert.equal(repPosition(reps[0], 0.5).label, '上げる');
   assert.match(t[0].say, /上げる1秒、止める1秒、下ろす2秒/, '最初の種目のテンポを声で');
   const rests = t.filter((s) => s.kind === 'rest');
   assert.match(rests.find((r) => r.say.includes('プッシュアップ')).say, /プッシュアップ.*下ろす2秒、押す1秒/, '初めての種目は休憩中にテンポを予告');
   assert.ok(!rests.slice(6).some((r) => /秒、/.test(r.say)), '2周目からは言わない');
+});
+
+test('メニューはヨガマットだけでできる種目だけ（椅子・机・段差・足を固定する家具はいらない）', async () => {
+  const { STRENGTH_MENUS } = await import('../js/core/strengthPlan.js');
+  const { EXERCISE_BY_ID, TEMPLATES } = await import('../js/core/strength.js');
+  for (const m of Object.values(STRENGTH_MENUS)) for (const it of m.items) assert.ok(!EXERCISE_BY_ID[it.exerciseId].equip, `${m.key}: ${it.name}（${EXERCISE_BY_ID[it.exerciseId].equip}）`);
+  for (const t of TEMPLATES) for (const it of t.items) assert.ok(!EXERCISE_BY_ID[it.exerciseId].equip, `${t.name}: ${it.name}`);
+  const { STRENGTH_POSES } = await import('../js/ui/stickFigure.js');
+  const { EXERCISE_GUIDE } = await import('../js/core/exerciseGuide.js');
+  for (const id of ['splitsquat', 'adductor', 'pronerow']) { assert.ok(STRENGTH_POSES[id], `${id} の棒人間`); assert.ok(EXERCISE_GUIDE[id], `${id} のやり方`); }
 });

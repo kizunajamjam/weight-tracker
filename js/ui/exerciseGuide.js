@@ -14,7 +14,8 @@ export function exerciseLink(item, extra = '') {
 export function guideHtml(id) {
   const g = EXERCISE_GUIDE[id];
   if (!g) return '<div class="small muted">説明はまだありません。</div>';
-  return `
+  const equip = EXERCISE_BY_ID[id]?.equip;
+  return `${equip ? `<div class="notice tone-warn" style="margin-top:0">${icon('warn')}必要なもの: ${esc(equip)}。ヨガマットだけではできないので、メニューには入れていません。</div>` : ''}
     <div class="small"><strong>効くところ:</strong> ${esc(g.target)}</div>
     <div class="xsmall muted mt4">${esc(g.why)}</div>
     <div class="card-title mt12">やり方</div>
@@ -35,10 +36,16 @@ export function openExerciseGuide(id) {
   openSheet(e.name, guideHtml(id));
 }
 
-/** 部位ごとの種目一覧（筋トレタブ） */
+const chip = (x) => `<button type="button" class="chip-btn" data-act="exercise-how" data-ex="${esc(x.id)}">${esc(x.name)}</button>`;
+
+/** 部位ごとの種目一覧（筋トレタブ）。道具がいる種目は最後に分けて出す */
 export function exerciseListCard() {
+  const tools = EXERCISES.filter((x) => x.equip);
   return `<details class="card more"><summary class="small">${icon('book')}種目のやり方</summary>
+    <div class="xsmall muted mt4">メニューは、ヨガマットだけでできる種目で組んでいます。</div>
     ${Object.entries(STRENGTH_CATEGORIES).map(([cat, label]) => `<div class="xsmall muted mt8">${esc(label)}</div>
-      <div class="row wrap">${EXERCISES.filter((x) => x.category === cat).map((x) => `<button type="button" class="chip-btn" data-act="exercise-how" data-ex="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>`).join('')}
+      <div class="row wrap">${EXERCISES.filter((x) => x.category === cat && !x.equip).map(chip).join('')}</div>`).join('')}
+    ${tools.length ? `<div class="xsmall muted mt12">道具がいる種目（メニューには入れていません）</div>
+      <div class="row wrap">${tools.map((x) => `<button type="button" class="chip-btn" data-act="exercise-how" data-ex="${esc(x.id)}">${esc(x.name)}<span class="muted">（${esc(x.equip)}）</span></button>`).join('')}</div>` : ''}
   </details>`;
 }

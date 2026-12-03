@@ -98,7 +98,7 @@ await page.waitForSelector('.wplayer [data-wp="start"]');
 await page.click('.wplayer [data-wp-opt="less"]');
 await page.waitForSelector('.wplayer >> text=今日は2セット');
 await page.click('.wplayer [data-wp="start"]');
-await page.waitForSelector('.wplayer [data-wp-title]:has-text("ブルガリアンスクワット")');
+await page.waitForSelector('.wplayer [data-wp-title]:has-text("スプリットスクワット")');
 await page.click('.wplayer [data-wp="skip"]'); // 準備を飛ばして1セット目へ
 await page.waitForSelector('.wplayer [data-wp-big]:has-text("/8回")');
 await page.waitForSelector('.wplayer svg.sf .sf-head', { state: 'attached' }); // 棒人間
@@ -290,8 +290,13 @@ assert.equal((await cond()).strength[0].items.length, 4);
 await shot('08-strength');
 // 種目のやり方
 await page.click('#ct-runs summary:has-text("種目のやり方")');
+// 道具がいる種目は「必要なもの」を出す（メニューには入れない）
 await page.click('#ct-runs .chip-btn[data-act="exercise-how"][data-ex="nordic"]');
-await page.waitForSelector('.sheet >> text=ゆっくり下ろすところが大事');
+await page.waitForSelector('.sheet >> text=必要なもの');
+await page.click('.sheet [data-close]');
+await page.waitForSelector('.sheet', { state: 'detached' });
+await page.click('#ct-runs .chip-btn[data-act="exercise-how"][data-ex="splitsquat"]');
+await page.waitForSelector('.sheet >> text=足を前後に大きく開いて立つ');
 await page.waitForTimeout(400); // シートのアニメーションを待つ
 await shot('08b-exercise-guide');
 await page.click('.sheet [data-close]');

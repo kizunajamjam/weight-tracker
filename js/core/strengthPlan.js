@@ -31,26 +31,27 @@ export const FORMATS = Object.freeze({
   circuit: { label: 'サーキット（上から順に1周）', rest: '種目の間は休まず（息を整える10秒まで）。1周したら1分休み、セット数の分だけ周回する' },
 });
 
+// どのメニューも、ヨガマットだけでできる種目（椅子・机・段差などはいらない）
 const MENUS = {
-  baseA: { key: 'baseA', format: 'sets', title: '筋トレA（脚・お尻）', minutes: 30, note: 'ブルガリアンとノルディックは、初めての週は2セットでOK。翌日に強い筋肉痛が出ない範囲で', items: items([['bulgarian', 3, 8], ['nordic', 3, 3], ['hipbridge', 3, 15], ['calf', 3, 20], ['plank', 3, 40]]) },
+  baseA: { key: 'baseA', format: 'sets', title: '筋トレA（脚・お尻）', minutes: 30, note: 'スプリットスクワットと片脚RDLは、初めての週は2セットでOK。翌日に強い筋肉痛が出ない範囲で', items: items([['splitsquat', 3, 8], ['slrdl', 3, 6], ['hipbridge', 3, 15], ['calf', 3, 20], ['plank', 2, 40]]) },
   baseB: { key: 'baseB', format: 'sets', title: '筋トレB（股関節・体幹）', minutes: 15, note: '膝・股関節の痛みの予防に', items: items([['clamshell', 2, 15], ['monsterwalk', 2, 15], ['sideplank', 2, 30], ['deadbug', 2, 10]]) },
-  buildA: { key: 'buildA', format: 'sets', title: '筋トレA（片脚で強く）', minutes: 30, note: '片脚ずつ。ゆっくり下ろす。カーフは片脚で', items: items([['bulgarian', 3, 8], ['nordic', 3, 5], ['slrdl', 3, 8], ['calf', 3, 15], ['copenhagen', 3, 20]]) },
+  buildA: { key: 'buildA', format: 'sets', title: '筋トレA（片脚で強く）', minutes: 30, note: '片脚ずつ。ゆっくり下ろす。カーフは片脚で', items: items([['splitsquat', 3, 8], ['slrdl', 3, 8], ['slhipbridge', 2, 10], ['calf', 3, 15], ['adductor', 2, 12]]) },
   buildB: { key: 'buildB', format: 'sets', title: '筋トレB（体幹・上半身）', minutes: 20, note: '後半に腕振りとフォームが崩れないように', items: items([['pushup', 3, 12], ['birddog', 2, 10], ['plank', 3, 45], ['sideplank', 3, 30]]) },
-  easyA: { key: 'easyA', format: 'sets', title: '筋トレA（軽め）', minutes: 20, note: '回復週なので2セットまで', items: items([['bulgarian', 2, 8], ['slrdl', 2, 8], ['calf', 2, 15], ['copenhagen', 2, 20]]) },
-  peakA: { key: 'peakA', format: 'sets', title: '筋トレA（維持）', minutes: 20, note: '量は減らして強さを保つ。疲れていれば省略してOK', items: items([['bulgarian', 2, 8], ['slrdl', 2, 8], ['calf', 2, 15], ['sideplank', 2, 30]]) },
+  easyA: { key: 'easyA', format: 'sets', title: '筋トレA（軽め）', minutes: 20, note: '回復週なので2セットまで', items: items([['splitsquat', 2, 10], ['slrdl', 2, 8], ['calf', 2, 15], ['adductor', 2, 12]]) },
+  peakA: { key: 'peakA', format: 'sets', title: '筋トレA（維持）', minutes: 20, note: '量は減らして強さを保つ。疲れていれば省略してOK', items: items([['splitsquat', 2, 10], ['slrdl', 2, 8], ['calf', 2, 15], ['sideplank', 2, 30]]) },
   peakB: { key: 'peakB', format: 'sets', title: '筋トレB（体幹）', minutes: 10, note: '軽く', items: items([['plank', 2, 40], ['deadbug', 2, 10]]) },
-  circuitC: { key: 'circuitC', format: 'circuit', title: '筋トレC（減量サーキット）', minutes: 25, note: '息が上がるテンポで。脚は軽めなので、翌日のランに疲れを残しにくい', items: items([['squat', 3, 15], ['pushup', 3, 12], ['invrow', 3, 10], ['lunge', 3, 10], ['pikepushup', 3, 8], ['mountainclimber', 3, 30]]) },
-  circuitLight: { key: 'circuitLight', format: 'circuit', title: '筋トレC（減量サーキット・軽め）', minutes: 15, note: '疲れを残さないよう2周まで', items: items([['squat', 2, 12], ['pushup', 2, 10], ['invrow', 2, 10], ['mountainclimber', 2, 30]]) },
+  circuitC: { key: 'circuitC', format: 'circuit', title: '筋トレC（減量サーキット）', minutes: 25, note: '息が上がるテンポで。脚は軽めなので、翌日のランに疲れを残しにくい', items: items([['squat', 3, 15], ['pushup', 3, 12], ['pronerow', 3, 12], ['lunge', 3, 10], ['pikepushup', 3, 8], ['mountainclimber', 3, 30]]) },
+  circuitLight: { key: 'circuitLight', format: 'circuit', title: '筋トレC（減量サーキット・軽め）', minutes: 15, note: '疲れを残さないよう2周まで', items: items([['squat', 2, 12], ['pushup', 2, 10], ['pronerow', 2, 10], ['mountainclimber', 2, 30]]) },
   // 筋トレだけの日（ランのない休養日）の強化版（＋）。時間は増やさず、きつさを上げる:
-  //   A＋: 回数を増やし（ブルガリアン・ノルディックのセット数は同じ）、休憩を短く。最後にマウンテンクライマーで息を上げる
+  //   A＋: 回数を増やし（スプリットスクワット・片脚RDL のセット数は同じ）、休憩を短く。最後にマウンテンクライマーで息を上げる
   //   B＋・C＋: 45秒運動・15秒休憩のサーキット（息が上がる。消費カロリーも多い）
-  baseAPlus: { key: 'baseAPlus', format: 'sets', title: '筋トレA＋（脚・お尻／休憩短め）', minutes: 30, note: '走らない日なので強め。休憩を短くして回数を増やす。時間は通常と同じくらい', rest: { legs: 45, other: 20, next: 30 }, items: items([['bulgarian', 3, 10], ['nordic', 3, 4], ['slhipbridge', 3, 12], ['calf', 3, 25], ['mountainclimber', 3, 30]]) },
-  buildAPlus: { key: 'buildAPlus', format: 'sets', title: '筋トレA＋（片脚で強く／休憩短め）', minutes: 30, note: '走らない日なので強め。休憩を短くして回数を増やす。時間は通常と同じくらい', rest: { legs: 45, other: 20, next: 30 }, items: items([['bulgarian', 3, 10], ['nordic', 3, 6], ['slrdl', 3, 10], ['calf', 3, 20], ['copenhagen', 3, 25]]) },
-  baseBPlus: { key: 'baseBPlus', format: 'circuit', interval: '45-15', title: '筋トレB＋（股関節・上半身サーキット）', minutes: 22, note: '走らない日なので強め。45秒運動・15秒休憩で休まず回す', items: items([['slhipbridge', 3, 12], ['pushup', 3, 12], ['invrow', 3, 10], ['copenhagen', 3, 20], ['mountainclimber', 3, 30]]) },
-  buildBPlus: { key: 'buildBPlus', format: 'circuit', interval: '45-15', title: '筋トレB＋（体幹・上半身サーキット）', minutes: 25, note: '走らない日なので強め。45秒運動・15秒休憩で休まず回す', items: items([['slhipbridge', 3, 12], ['pushup', 3, 15], ['invrow', 3, 10], ['pikepushup', 3, 8], ['copenhagen', 3, 25], ['mountainclimber', 3, 30]]) },
-  peakBPlus: { key: 'peakBPlus', format: 'circuit', interval: '40-20', title: '筋トレB＋（体幹・上半身サーキット）', minutes: 10, note: '走らない日なので少し強め。大会が近いので2周まで', items: items([['pushup', 2, 12], ['invrow', 2, 10], ['plank', 2, 40], ['mountainclimber', 2, 30]]) },
-  circuitCPlus: { key: 'circuitCPlus', format: 'circuit', interval: '45-15', title: '筋トレC＋（減量サーキット・きつめ）', minutes: 22, note: '走らない日なので45秒運動・15秒休憩。時間は同じで、きつさを上げる', items: items([['squat', 3, 15], ['pushup', 3, 12], ['invrow', 3, 10], ['lunge', 3, 10], ['pikepushup', 3, 8], ['mountainclimber', 3, 30]]) },
-  taperA: { key: 'taperA', format: 'sets', title: '筋トレ（ごく軽め）', minutes: 10, note: '筋肉痛が出ない軽さで。ノルディックはしない', items: items([['hipbridge', 2, 12], ['calf', 2, 15], ['plank', 2, 30]]) },
+  baseAPlus: { key: 'baseAPlus', format: 'sets', title: '筋トレA＋（脚・お尻／休憩短め）', minutes: 30, note: '走らない日なので強め。休憩を短くして回数を増やす。時間は通常と同じくらい', rest: { legs: 45, other: 20, next: 30 }, items: items([['splitsquat', 3, 10], ['slrdl', 3, 8], ['slhipbridge', 3, 10], ['calf', 3, 20], ['mountainclimber', 3, 30]]) },
+  buildAPlus: { key: 'buildAPlus', format: 'sets', title: '筋トレA＋（片脚で強く／休憩短め）', minutes: 30, note: '走らない日なので強め。休憩を短くして回数を増やす。時間は通常と同じくらい', rest: { legs: 45, other: 20, next: 30 }, items: items([['splitsquat', 3, 10], ['slrdl', 3, 10], ['slhipbridge', 2, 12], ['calf', 3, 20], ['adductor', 2, 12]]) },
+  baseBPlus: { key: 'baseBPlus', format: 'circuit', interval: '45-15', title: '筋トレB＋（股関節・上半身サーキット）', minutes: 22, note: '走らない日なので強め。45秒運動・15秒休憩で休まず回す', items: items([['slhipbridge', 3, 12], ['pushup', 3, 12], ['pronerow', 3, 12], ['adductor', 3, 12], ['mountainclimber', 3, 30]]) },
+  buildBPlus: { key: 'buildBPlus', format: 'circuit', interval: '45-15', title: '筋トレB＋（体幹・上半身サーキット）', minutes: 25, note: '走らない日なので強め。45秒運動・15秒休憩で休まず回す', items: items([['slhipbridge', 3, 12], ['pushup', 3, 15], ['pronerow', 3, 12], ['pikepushup', 3, 8], ['adductor', 3, 12], ['mountainclimber', 3, 30]]) },
+  peakBPlus: { key: 'peakBPlus', format: 'circuit', interval: '40-20', title: '筋トレB＋（体幹・上半身サーキット）', minutes: 10, note: '走らない日なので少し強め。大会が近いので2周まで', items: items([['pushup', 2, 12], ['pronerow', 2, 12], ['plank', 2, 40], ['mountainclimber', 2, 30]]) },
+  circuitCPlus: { key: 'circuitCPlus', format: 'circuit', interval: '45-15', title: '筋トレC＋（減量サーキット・きつめ）', minutes: 22, note: '走らない日なので45秒運動・15秒休憩。時間は同じで、きつさを上げる', items: items([['squat', 3, 15], ['pushup', 3, 12], ['pronerow', 3, 12], ['lunge', 3, 10], ['pikepushup', 3, 8], ['mountainclimber', 3, 30]]) },
+  taperA: { key: 'taperA', format: 'sets', title: '筋トレ（ごく軽め）', minutes: 10, note: '筋肉痛が出ない軽さで', items: items([['hipbridge', 2, 12], ['calf', 2, 15], ['plank', 2, 30]]) },
 };
 
 /**

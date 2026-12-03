@@ -13,6 +13,9 @@ import { EXERCISE_BY_ID, UNILATERAL } from './strength.js';
 export const TEMPO = Object.freeze({
   squat: [['下ろす', 2, 'down'], ['上げる', 1, 'up']],
   bulgarian: [['下ろす', 2, 'down'], ['上げる', 1, 'up']],
+  splitsquat: [['下ろす', 2, 'down'], ['上げる', 1, 'up']],
+  adductor: [['上げる', 1, 'up'], ['止める', 1, 'hold'], ['下ろす', 2, 'down']],
+  pronerow: [['引く', 1, 'up'], ['止める', 1, 'hold'], ['戻す', 2, 'down']],
   lunge: [['下ろす', 2, 'down'], ['戻る', 1, 'up']],
   stepup: [['上る', 1, 'up'], ['下りる', 2, 'down']],
   calf: [['上げる', 1, 'up'], ['止める', 1, 'hold'], ['下ろす', 3, 'down']],
@@ -64,7 +67,7 @@ export function buildTimeline(menu, { maxSets = null, interval = null } = {}) {
   const steps = [];
   const items = menu.items.map((it) => ({ ...it, sets: maxSets ? Math.min(it.sets, maxSets) : it.sets }));
   if (interval) return intervalTimeline(menu, items, interval);
-  const sideLabel = (it, side) => (side ? `${side}${['sideplank', 'copenhagen', 'clamshell'].includes(it.exerciseId) ? '側' : '脚'}` : null);
+  const sideLabel = (it, side) => (side ? `${side}${['sideplank', 'copenhagen', 'clamshell', 'adductor'].includes(it.exerciseId) ? '側' : '脚'}` : null);
   const work = (it, setLabel, side) => {
     const name = EXERCISE_BY_ID[it.exerciseId]?.name ?? it.name;
     const sub = [setLabel, sideLabel(it, side)].filter(Boolean).join('・');
@@ -131,7 +134,7 @@ export const INTERVAL_PRESETS = Object.freeze([
 function intervalTimeline(menu, items, { work, rest }) {
   const blocks = []; // { it, label, side }
   const sidesOf = (it) => (UNILATERAL.has(it.exerciseId) ? SIDES : [null]);
-  const sideLabel = (it, side) => (side ? `${side}${['sideplank', 'copenhagen', 'clamshell'].includes(it.exerciseId) ? '側' : '脚'}` : null);
+  const sideLabel = (it, side) => (side ? `${side}${['sideplank', 'copenhagen', 'clamshell', 'adductor'].includes(it.exerciseId) ? '側' : '脚'}` : null);
   if (menu.format === 'circuit') {
     const rounds = Math.max(...items.map((it) => it.sets));
     for (let r = 1; r <= rounds; r++) {

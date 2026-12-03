@@ -9,42 +9,48 @@ export const STRENGTH_CATEGORIES = Object.freeze({
   upper: '上半身',
 });
 
-// unit: reps（回）/ sec（秒）
+// unit: reps（回）/ sec（秒）/ equip: 道具が必要な種目（メニューには入れない。ヨガマットだけでできる種目で組む）
 export const EXERCISES = Object.freeze([
   { id: 'squat', name: 'スクワット', category: 'lower', unit: 'reps' },
-  { id: 'bulgarian', name: 'ブルガリアンスクワット', category: 'lower', unit: 'reps' },
+  { id: 'bulgarian', name: 'ブルガリアンスクワット', category: 'lower', unit: 'reps', equip: '椅子・ソファ' },
+  { id: 'splitsquat', name: 'スプリットスクワット', category: 'lower', unit: 'reps' },
   { id: 'lunge', name: 'ランジ', category: 'lower', unit: 'reps' },
-  { id: 'stepup', name: 'ステップアップ', category: 'lower', unit: 'reps' },
+  { id: 'stepup', name: 'ステップアップ', category: 'lower', unit: 'reps', equip: '段差・台' },
   { id: 'calf', name: 'カーフレイズ', category: 'lower', unit: 'reps' },
   { id: 'hipbridge', name: 'ヒップリフト', category: 'hip', unit: 'reps' },
   { id: 'slhipbridge', name: '片脚ヒップリフト', category: 'hip', unit: 'reps' },
   { id: 'clamshell', name: 'クラムシェル', category: 'hip', unit: 'reps' },
   { id: 'monsterwalk', name: 'モンスターウォーク', category: 'hip', unit: 'reps' },
-  { id: 'copenhagen', name: 'コペンハーゲンプランク', category: 'hip', unit: 'sec' },
-  { id: 'nordic', name: 'ノルディックハムストリング', category: 'hamstring', unit: 'reps' },
+  { id: 'copenhagen', name: 'コペンハーゲンプランク', category: 'hip', unit: 'sec', equip: '椅子・ソファ' },
+  { id: 'adductor', name: '内もも上げ（横向き）', category: 'hip', unit: 'reps' },
+  { id: 'nordic', name: 'ノルディックハムストリング', category: 'hamstring', unit: 'reps', equip: '足を固定するソファ・ベッド' },
   { id: 'slrdl', name: '片脚ルーマニアンデッドリフト', category: 'hamstring', unit: 'reps' },
-  { id: 'legcurl', name: 'スライディングレッグカール', category: 'hamstring', unit: 'reps' },
+  { id: 'legcurl', name: 'スライディングレッグカール', category: 'hamstring', unit: 'reps', equip: 'すべる床とタオル' },
   { id: 'plank', name: 'プランク', category: 'core', unit: 'sec' },
   { id: 'sideplank', name: 'サイドプランク', category: 'core', unit: 'sec' },
   { id: 'deadbug', name: 'デッドバグ', category: 'core', unit: 'reps' },
   { id: 'birddog', name: 'バードドッグ', category: 'core', unit: 'reps' },
   { id: 'mountainclimber', name: 'マウンテンクライマー', category: 'core', unit: 'sec' },
   { id: 'pushup', name: 'プッシュアップ', category: 'upper', unit: 'reps' },
-  { id: 'invrow', name: '斜め懸垂（インバーテッドロウ）', category: 'upper', unit: 'reps' },
+  { id: 'invrow', name: '斜め懸垂（インバーテッドロウ）', category: 'upper', unit: 'reps', equip: '丈夫なテーブル' },
+  { id: 'pronerow', name: 'うつ伏せ腕引き（プローンロウ）', category: 'upper', unit: 'reps' },
   { id: 'pikepushup', name: 'パイクプッシュアップ', category: 'upper', unit: 'reps' },
 ]);
 
 /** 左右それぞれ行う種目 */
-export const UNILATERAL = Object.freeze(new Set(['bulgarian', 'lunge', 'stepup', 'slhipbridge', 'slrdl', 'clamshell', 'copenhagen', 'sideplank']));
+export const UNILATERAL = Object.freeze(new Set(['bulgarian', 'splitsquat', 'lunge', 'stepup', 'slhipbridge', 'slrdl', 'clamshell', 'copenhagen', 'adductor', 'sideplank']));
+
+/** ヨガマットだけでできる種目 */
+export const MAT_ONLY = (id) => !EXERCISE_BY_ID[id]?.equip;
 
 export const EXERCISE_BY_ID = Object.freeze(Object.fromEntries(EXERCISES.map((e) => [e.id, e])));
 
-// よく使う組み合わせ（ワンタップで入力）
+// よく使う組み合わせ（ワンタップで入力）。ヨガマットだけでできる種目で
 export const TEMPLATES = Object.freeze([
-  { id: 'runner', name: 'ランナー基本', items: [['squat', 3, 15], ['hipbridge', 3, 15], ['calf', 3, 20], ['nordic', 3, 5], ['plank', 3, 45]] },
-  { id: 'hip', name: 'お尻・股関節', items: [['slhipbridge', 3, 12], ['clamshell', 3, 15], ['monsterwalk', 3, 15], ['copenhagen', 3, 20]] },
-  { id: 'soccer', name: 'サッカー強化', items: [['bulgarian', 3, 10], ['slrdl', 3, 10], ['nordic', 3, 5], ['copenhagen', 3, 20], ['sideplank', 3, 30]] },
-  { id: 'core', name: '体幹・上半身', items: [['plank', 3, 45], ['sideplank', 3, 30], ['deadbug', 3, 12], ['pushup', 3, 15], ['invrow', 3, 10]] },
+  { id: 'runner', name: 'ランナー基本', items: [['squat', 3, 15], ['hipbridge', 3, 15], ['calf', 3, 20], ['slrdl', 3, 8], ['plank', 3, 45]] },
+  { id: 'hip', name: 'お尻・股関節', items: [['slhipbridge', 3, 12], ['clamshell', 3, 15], ['monsterwalk', 3, 15], ['adductor', 3, 15]] },
+  { id: 'soccer', name: 'サッカー強化', items: [['splitsquat', 3, 10], ['slrdl', 3, 10], ['slhipbridge', 3, 12], ['adductor', 3, 15], ['sideplank', 3, 30]] },
+  { id: 'core', name: '体幹・上半身', items: [['plank', 3, 45], ['sideplank', 3, 30], ['deadbug', 3, 12], ['pushup', 3, 15], ['pronerow', 3, 12]] },
 ].map((t) => ({ ...t, items: t.items.map(([id, sets, reps]) => ({ exerciseId: id, name: EXERCISE_BY_ID[id].name, category: EXERCISE_BY_ID[id].category, unit: EXERCISE_BY_ID[id].unit, sets, reps })) })));
 
 export const WEEKLY_STRENGTH_TARGET = 2;

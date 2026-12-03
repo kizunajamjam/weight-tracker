@@ -219,7 +219,7 @@ export function recoverySummary(r) {
 // ---------------- 筋トレ ----------------
 function exerciseOptions(selectedId) {
   return Object.entries(STRENGTH_CATEGORIES).map(([cat, label]) => `<optgroup label="${esc(label)}">
-    ${EXERCISES.filter((e) => e.category === cat).map((e) => `<option value="${e.id}" ${e.id === selectedId ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</optgroup>`).join('')
+    ${EXERCISES.filter((e) => e.category === cat).map((e) => `<option value="${e.id}" ${e.id === selectedId ? 'selected' : ''}>${esc(e.name)}${e.equip ? `（${esc(e.equip)}）` : ''}</option>`).join('')}</optgroup>`).join('')
     + `<option value="custom" ${selectedId === 'custom' ? 'selected' : ''}>その他（自由入力）</option>`;
 }
 
