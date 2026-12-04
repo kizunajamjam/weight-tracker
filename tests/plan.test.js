@@ -200,3 +200,20 @@ test('ロング走の距離を決めると、毎週その距離（回復週は8�
   repo.setLongKm(null);
   assert.equal(repo.state.planSessions.find((s) => s.date === '2026-12-12').distanceKm, 14, '計画どおりに戻る');
 });
+
+test('既定: ロング走は土日に毎週20km・平日は10kmまで。前のデータ（未選択）にも入り、選んだ値は変えない', async () => {
+  const { migrate } = await import('../js/data/storage.js');
+  const repo = new Repo(new MemStorage2(), () => '2026-12-04');
+  assert.equal(repo.state.settings.training.longKm, 20);
+  assert.equal(repo.state.settings.training.weekdayMaxKm, 10);
+  assert.equal(repo.state.planSessions.find((s) => s.date === '2026-12-12').distanceKm, 20);
+  const old = JSON.parse(JSON.stringify(repo.state));
+  old.settings.training.longKm = null; old.settings.training.weekdayMaxKm = null; delete old.settings.training.prefsVersion;
+  const m = migrate(old, '2026-12-04').state.settings.training;
+  assert.equal(m.longKm, 20, '未選択（null）には新しい既定値');
+  assert.equal(m.weekdayMaxKm, 10);
+  old.settings.training.longKm = 18; delete old.settings.training.prefsVersion;
+  assert.equal(migrate(old, '2026-12-04').state.settings.training.longKm, 18, '選んだ値はそのまま');
+  const chosen = migrate(old, '2026-12-04').state; chosen.settings.training.longKm = null;
+  assert.equal(migrate(chosen, '2026-12-04').state.settings.training.longKm, null, '一度入れたあとに「計画どおり」を選んだら、そのまま');
+});

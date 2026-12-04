@@ -46,7 +46,7 @@ const RACE_WEEK = Object.freeze({
 });
 
 /** 計画のひな形を変えたら上げる（既存の計画を、未着手の分だけ作り直す） */
-export const PLAN_TEMPLATE_VERSION = 4;
+export const PLAN_TEMPLATE_VERSION = 5; // 5: ロング走 毎週20km（土日）・平日10kmまでを既定に
 
 const TITLE = { easy: 'イージージョグ', recovery: 'リカバリーラン', long: 'ロング走', threshold: '閾値走', interval: 'インターバル', race: '大会', rest: '休養日' };
 

@@ -119,6 +119,7 @@ test('ロング走を毎週20km（土日だけ）にしたとき、土日にサ�
 
 test('Repo: サッカーを取り込んだあとにロング走を毎週20kmにすると、移していたロング走も組み替え直す', () => {
   const repo = new Repo(new MemStorage(), () => '2026-12-03');
+  repo.setLongKm(null);
   repo.importSoccer('12/13(日) 練習試合');
   assert.equal(repo.state.planSessions.find((s) => s.moved?.from === '2026-12-12')?.date, '2026-12-10', '最初は木曜へ移す');
   repo.setLongKm(20);
@@ -130,6 +131,9 @@ test('Repo: サッカーを取り込んだあとにロング走を毎週20kmに�
 
 test('平日に走れる距離を決めると、平日の予定（サッカーで移した予定も）はその距離まで', () => {
   const repo = new Repo(new MemStorage(), () => '2026-12-03');
+  repo.setLongKm(null);
+  repo.setWeekdayMaxKm(null);
+  assert.equal(repo.state.planSessions.find((s) => s.date === '2027-01-05').distanceKm, 11);
   repo.importSoccer('12/13(日) 練習試合\n1/16(土) 試合');
   repo.setWeekdayMaxKm(10);
   const ps = repo.state.planSessions.filter((s) => s.date >= '2026-12-03');

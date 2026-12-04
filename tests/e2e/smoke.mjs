@@ -463,7 +463,7 @@ await page.waitForSelector('#ct-plan >> text=11/30〜12/6');
 await page.fill('#ct-plan [data-soccer-paste]', '12/13(日) 9時半KO 練習試合 vs チームA　審判：なし 場所:グラウンドA\n1/16(土) 9-13時 練習試合 vs 未定');
 await page.click('#ct-plan [data-act="import-soccer"]');
 await page.waitForSelector('#ct-plan >> text=2件を取り込みました');
-await page.waitForSelector('#ct-plan >> text=12/12 のロング走 → 12/10 に移動');
+await page.waitForSelector('#ct-plan >> text=12/12 のロング走 → 試合がロング走の代わり');
 await shot('13-soccer');
 assert.equal(await page.evaluate(() => window.__conditionRepo.state.planSessions.filter((s) => s.type === 'soccer').length), 2);
 

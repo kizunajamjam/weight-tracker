@@ -8,6 +8,7 @@ class MemStorage { constructor() { this.m = new Map(); } getItem(k) { return thi
 
 function setup() {
   const repo = new Repo(new MemStorage(), () => '2026-12-01'); // 計画は 11/30 の週から
+  repo.setLongKm(null); // ロング走も含めて、週の上限に合わせる計画で確かめる
   const st = repo.state;
   // 体重: 前週 70.0 → 今週 69.4
   for (let i = 0; i < 7; i++) st.weights[`2026-11-${String(23 + i).padStart(2, '0')}`] = { weight: 70.0 };

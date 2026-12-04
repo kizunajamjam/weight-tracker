@@ -112,6 +112,7 @@ export function migrate(current, today, weights = {}) {
   }
   // 希望の減量計画の版（補完の前に読む。補完すると新しい版で埋まるため）
   const desiredVer = state.settings?.weightPlan?.desiredVersion ?? 1;
+  const prefsVer = state.settings?.training?.prefsVersion ?? 0;
   // 設定・コレクションの不足を補完（項目追加に強くする）
   state.settings = deepMergeDefaults(state.settings, DEFAULT_SETTINGS);
   // 希望値が変わったら、希望の計画を使っている人だけ同じ開始日・開始体重で作り直す（安全・カスタムの計画はそのまま）。
@@ -121,6 +122,13 @@ export function migrate(current, today, weights = {}) {
     wp.desiredSteps = clone(DEFAULT_SETTINGS.weightPlan.desiredSteps);
     if (wp.source === 'desired' && wp.milestones?.length) wp.milestones = buildDesiredPlan(wp.milestones[0].date, wp.milestones[0].weight, wp.desiredSteps);
     wp.desiredVersion = DEFAULT_SETTINGS.weightPlan.desiredVersion;
+    changed = true;
+  }
+  // 練習の既定値（ロング走の距離・平日の距離）が増えたら、まだ選んでいない（null の）項目に入れる。どの端末でも同じ結果
+  const tr = state.settings.training;
+  if (prefsVer < DEFAULT_SETTINGS.training.prefsVersion) {
+    for (const k of ['longKm', 'weekdayMaxKm']) if (tr[k] == null) tr[k] = DEFAULT_SETTINGS.training[k];
+    tr.prefsVersion = DEFAULT_SETTINGS.training.prefsVersion;
     changed = true;
   }
   for (const k of ['runs', 'planSessions', 'meals', 'mealPresets', 'strength']) if (!Array.isArray(state[k])) state[k] = [];

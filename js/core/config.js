@@ -31,8 +31,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
     // 曜日割当（0=日…6=土）
     weekdays: { quality: 2, easy1: 3, easy2: 5, long: 6, optional: 0 },
     adaptivePace: true, // 練習ペースを今の走力に合わせる
-    weekdayMaxKm: null, // 平日（月〜金）に走れる最大の距離（null は制限なし）。平日の予定はこれより長くしない
-    longKm: null, // ロング走を毎週この距離にする（null は計画どおり。回復週は8割、調整期・大会週は計画どおり）
+    weekdayMaxKm: 10, // 平日（月〜金）に走れる最大の距離（null は制限なし）。平日の予定はこれより長くしない
+    longKm: 20, // 土日のロング走を毎週この距離にする（null は計画どおり。回復週は8割、調整期・大会週は計画どおり）
+    prefsVersion: 1, // 上の既定値を変えたら上げる（まだ選んでいない人に新しい既定値を入れる）
     followActual: true, // 週の距離を、前の週の実績に合わせて減らす（false なら計画どおりの距離）
     progression: 'aggressive', // 週の距離の増やし方: 'aggressive'（調子がいい週は +30%）/ 'standard'（+20%）
     maxHr: null,        // 最大心拍（未設定ならランの記録から推定）
