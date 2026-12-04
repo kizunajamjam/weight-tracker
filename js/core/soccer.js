@@ -96,6 +96,8 @@ export function arrangeAroundSoccer(input, today) {
         sessions = sessions.filter((x) => !(x.date === slot && x.optional && x !== s));
         s.date = slot;
         s.moved = { from, reason: 'サッカー' };
+        const dow = dayOfWeek(slot);
+        if (s.weekdayMaxKm && dow >= 1 && dow <= 5 && s.distanceKm > s.weekdayMaxKm) s.distanceKm = s.weekdayMaxKm; // 平日は走れる距離まで
         s.edited = true;
         changes.push({ type: 'moved', from, to: slot, title: s.title });
       } else if (from === d) {

@@ -576,6 +576,7 @@ recovery:    { 'YYYY-MM-DD': { sleepHours, sleepQuality, fatigue, soreness, pain
 
 - 設定 training.longKm（既定 null = 計画どおり）。⚙ の「ロング走の距離」で 16/18/20/22km
 - 強化の週はその距離（計画の方が長ければ計画）、回復週は8割、大会前の調整期・大会週は計画どおり
+- 設定 training.weekdayMaxKm（既定 null）。月〜金の予定をその距離までにする（ポイント練習はアップ・ダウンを短く）。サッカーで平日に移した予定も同じ（session.weekdayMaxKm）
 - 土日のロング走だけ（session.weekendLong）。平日は走る時間がないので、土日にサッカーがある週はロング走を平日に移さず外す（試合が代わり）
 - 週の距離を実績に合わせて減らすときも、ロング走は縮めず、ほかのランを短くする（fitWeekToCap の keepTypes）
 

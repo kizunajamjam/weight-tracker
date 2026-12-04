@@ -111,6 +111,9 @@ function paceCard(ctx) {
       ${ctx.repo.state.meta.hrZonesSeen !== tz.hrModel.signature ? `<button class="btn btn-primary btn-sm mt8" data-act="hr-zones-done" data-sig="${tz.hrModel.signature}">✓ 時計に入れた</button>` : `<div class="xsmall mt8">${icon('done')}時計に設定済み</div>`}
       <div class="xsmall muted mt4">基準が更新されると（全力の記録が増えたときなど）、ホームでお知らせします。そのときは時計の設定も合わせて直してください。</div>
     </details>` : ''}
+    <div class="field mt8"><label for="set-wdmax">平日に走れる距離</label>
+      <select id="set-wdmax" name="weekdayMaxKm">${[['', '制限なし'], ['6', '6km まで'], ['8', '8km まで'], ['10', '10km まで'], ['12', '12km まで'], ['15', '15km まで']].map(([v, l]) => `<option value="${v}" ${String(t.weekdayMaxKm ?? '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <div class="xsmall muted">月〜金の予定をこの距離までにします（ポイント練習はアップ・ダウンを短く）。サッカーで平日に移った予定も同じです。</div></div>
     <div class="field mt8"><label for="set-longkm">ロング走の距離</label>
       <select id="set-longkm" name="longKm">${[['', '計画どおり（13→18km に増やす）'], ['16', '毎週 16km'], ['18', '毎週 18km'], ['20', '毎週 20km'], ['22', '毎週 22km']].map(([v, l]) => `<option value="${v}" ${String(t.longKm ?? '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <div class="xsmall muted">土日のロング走だけこの距離。土日にサッカーがある週は、試合がロング走の代わり（平日に移さない）。週の距離を減らすときもそのままで、ほかのランを短くする。回復週は8割、大会前2週は計画どおり。</div></div>
@@ -208,6 +211,10 @@ function bindTraining(root, ctx) {
   paceBox.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act="hr-zones-done"]');
     if (b) { ctx.repo.markHrZonesSeen(b.dataset.sig); toast('時計の心拍ゾーンを設定済みにしました'); }
+  });
+  paceBox.querySelector('[name="weekdayMaxKm"]').addEventListener('change', (e) => {
+    ctx.repo.setWeekdayMaxKm(e.target.value || null);
+    toast(e.target.value ? `平日の予定を ${e.target.value}km までにしました` : '平日の距離の制限をなくしました');
   });
   paceBox.querySelector('[name="longKm"]').addEventListener('change', (e) => {
     ctx.repo.setLongKm(e.target.value || null);

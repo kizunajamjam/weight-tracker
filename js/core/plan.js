@@ -87,12 +87,17 @@ export function longKmFor(weeksBefore, longKm = null) {
   return Math.max(b.long.km, b.phase === '回復週' ? Math.round(longKm * 0.8) : longKm);
 }
 
-export function generatePlan({ startDate, raceDate, racePaceSec, weekdays, longKm = null }) {
+export function generatePlan({ startDate, raceDate, racePaceSec, weekdays, longKm = null, weekdayMaxKm = null }) {
   const zones = paceZones(racePaceSec);
   const sessions = [];
   const push = (date, type, km, title, detail, optional = false) => {
+    const dow = dayOfWeek(date);
+    const weekday = dow >= 1 && dow <= 5;
+    // 平日は走れる距離まで（ポイント練習はアップ・ダウンを短くする）
+    const dist = weekday && weekdayMaxKm && type !== 'race' ? Math.min(km, weekdayMaxKm) : km;
     sessions.push({
-      id: newId(), date, type, distanceKm: km, title, detail,
+      id: newId(), date, type, distanceKm: dist, title, detail,
+      ...(weekdayMaxKm ? { weekdayMaxKm } : {}), // サッカーで平日に移したときも、この距離まで
       paceRange: zones[type] || null, optional, generated: true, edited: false,
       status: null, skipReason: null, skipNote: '', adjustment: null,
     });

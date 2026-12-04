@@ -141,6 +141,14 @@ export class Repo {
     this.persist();
   }
 
+  /** 平日に走れる最大の距離（null で制限なし）。未着手の予定を作り直す */
+  setWeekdayMaxKm(km) {
+    const v = Number(km);
+    this.state.settings.training.weekdayMaxKm = Number.isFinite(v) && v >= 3 && v <= 30 ? Math.round(v) : null;
+    this.rebuildPlan();
+    this.persist();
+  }
+
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   notify() { this.listeners.forEach((fn) => fn(this.state)); }
 
@@ -381,7 +389,7 @@ export class Repo {
   // ---------- トレーニング計画 ----------
   buildPlan(startDate) {
     const s = this.state.settings;
-    return generatePlan({ startDate, raceDate: s.race.date, racePaceSec: this.racePaceSec(), weekdays: s.training.weekdays, longKm: s.training.longKm ?? null });
+    return generatePlan({ startDate, raceDate: s.race.date, racePaceSec: this.racePaceSec(), weekdays: s.training.weekdays, longKm: s.training.longKm ?? null, weekdayMaxKm: s.training.weekdayMaxKm ?? null });
   }
 
   /** 未着手の予定を作り直す（保存はしない） */

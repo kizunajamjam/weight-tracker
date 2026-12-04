@@ -127,3 +127,17 @@ test('Repo: サッカーを取り込んだあとにロング走を毎週20kmに�
   repo.setLongKm(null);
   assert.equal(repo.state.planSessions.find((s) => s.moved?.from === '2026-12-12')?.date, '2026-12-10', '戻すと平日へ');
 });
+
+test('平日に走れる距離を決めると、平日の予定（サッカーで移した予定も）はその距離まで', () => {
+  const repo = new Repo(new MemStorage(), () => '2026-12-03');
+  repo.importSoccer('12/13(日) 練習試合\n1/16(土) 試合');
+  repo.setWeekdayMaxKm(10);
+  const ps = repo.state.planSessions.filter((s) => s.date >= '2026-12-03');
+  const weekday = (d) => { const w = new Date(d).getUTCDay(); return w >= 1 && w <= 5; };
+  assert.ok(ps.filter((s) => weekday(s.date)).every((s) => s.distanceKm <= 10), '平日は10kmまで');
+  assert.equal(ps.find((s) => s.date === '2027-01-05').distanceKm, 10, '閾値走 11km → 10km');
+  assert.equal(ps.find((s) => s.moved?.from === '2026-12-12').distanceKm, 10, 'サッカーで平日に移したロング走も10km');
+  assert.equal(ps.find((s) => s.date === '2026-12-19').distanceKm, 16, '土曜はそのまま');
+  repo.setWeekdayMaxKm(null);
+  assert.equal(repo.state.planSessions.find((s) => s.date === '2027-01-05').distanceKm, 11, '戻せる');
+});
