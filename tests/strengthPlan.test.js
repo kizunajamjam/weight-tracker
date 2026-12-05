@@ -169,3 +169,33 @@ test('メニューはヨガマットだけでできる種目だけ（椅子・�
   const { EXERCISE_GUIDE } = await import('../js/core/exerciseGuide.js');
   for (const id of ['splitsquat', 'adductor', 'pronerow']) { assert.ok(STRENGTH_POSES[id], `${id} の棒人間`); assert.ok(EXERCISE_GUIDE[id], `${id} のやり方`); }
 });
+
+test('足の痛みがある日は、立つ種目・つま先の種目を寝てできる種目に替える（ランを休む日は筋トレを出す）', async () => {
+  const { STRENGTH_MENUS, footSafeMenu, strengthToday, lowerLegPain } = await import('../js/core/strengthPlan.js');
+  const STANDING = ['splitsquat', 'squat', 'lunge', 'slrdl', 'calf', 'monsterwalk', 'mountainclimber', 'pikepushup', 'bulgarian', 'stepup'];
+  for (const m of Object.values(STRENGTH_MENUS).filter((x) => !x.foot)) {
+    const f = footSafeMenu(m);
+    assert.equal(f.key, `${m.key}Foot`);
+    assert.ok(f.foot && f.items.length >= 2, m.key);
+    assert.ok(f.items.every((i) => !STANDING.includes(i.exerciseId)), `${m.key}: ${f.items.map((i) => i.exerciseId)}`);
+    assert.equal(new Set(f.items.map((i) => i.exerciseId)).size, f.items.length, `${m.key}: 同じ種目を2回入れない`);
+    assert.ok(/^[a-zA-Z0-9_-]{1,20}$/.test(f.key), '記録の menuKey に使える');
+  }
+  assert.equal(footSafeMenu(STRENGTH_MENUS.baseBPlus).items.find((i) => i.exerciseId === 'pushup').name, 'プッシュアップ（膝つき）');
+  assert.equal(footSafeMenu(STRENGTH_MENUS.baseBPlusFoot).key, 'baseBPlusFoot');
+
+  const state = { settings: { race: { date: RACE } }, planSessions: gen(), recovery: {}, runs: [] };
+  assert.equal(strengthToday(state, '2026-12-05').menu, null, '痛みがなければ、ロング走の日は筋トレなし');
+  state.recovery['2026-12-04'] = { painLevel: 2, painLocation: 'foot' };
+  assert.ok(lowerLegPain(state, '2026-12-05'), '昨日の痛みも見る');
+  const t = strengthToday(state, '2026-12-05');
+  assert.equal(t.footPain, true);
+  assert.equal(t.menu.key, 'baseBPlusFoot', 'ランを休む日は、筋トレだけの日の B を足をかばう形で');
+  assert.equal(strengthToday(state, '2026-12-03').footPain, false, '前の日の痛みは見ない');
+  state.recovery['2026-12-06'] = { painLevel: 1, painLocation: 'calf' };
+  assert.equal(strengthToday(state, '2026-12-06').menu.key, 'circuitCPlusFoot', '予定の筋トレも足をかばう形に');
+  state.recovery['2026-12-05'] = { painLevel: 0 };
+  assert.equal(lowerLegPain(state, '2026-12-05'), false, '今日「痛みなし」なら戻る');
+  state.recovery['2026-12-05'] = { painLevel: 1, painLocation: 'knee' };
+  assert.equal(lowerLegPain(state, '2026-12-05'), false, '膝は対象外');
+});

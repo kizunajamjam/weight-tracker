@@ -183,7 +183,9 @@ function trainingCard(vm) {
   // 予定のメニューを途中まで完了しているときは出し続ける。まだのときは、体調が悪い日・今週の回数に達した週は出さない
   const rec = vm.strengthRecord;
   // 記録が1つでもあれば（全部完了でも）出す。完了後はたたんで、押しまちがいを戻せるようにする
-  const strengthHtml = st.plan && (rec || (!st.today.length && readiness.level !== 'rest' && st.week.count < st.target)) ? strengthPlanHtml(st.plan, { record: rec }) : '';
+  // 足が痛い日は、体調が悪くても（足をかばう）筋トレを出す
+  const strengthHtml = st.plan && (rec || (!st.today.length && (st.footPain || (readiness.level !== 'rest' && st.week.count < st.target))))
+    ? `${st.footPain && !rec ? `<div class="xsmall muted mt8">${icon('info')}足の痛みの記録があるので、立つ種目・つま先を使う種目を、寝てできる種目に替えています</div>` : ''}${strengthPlanHtml(st.plan, { record: rec })}` : '';
   const tip = vm.nutrition.tips?.[0] ? `<div class="xsmall muted mt8">${icon('meal')}${esc(vm.nutrition.tips[0])}</div>` : '';
   const done = training.runsToday.length || vm.strength.today.length
     ? `<div class="day-sec done-sec"><div class="day-tag">${icon('done')}今日やったこと</div>${training.runsToday.map(runLine).join('')}${vm.strength.today.map(strengthLine).join('')}</div>` : '';

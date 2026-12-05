@@ -501,6 +501,14 @@ await page.click('.wplayer [data-wp="record"]');
 await page.waitForFunction(() => (window.__conditionRepo.state.stretchLog['2026-12-03'] ?? []).includes('bedtime'));
 await page.click('#ct-runs [data-seg="ttab"] button[data-v="run"]');
 
+// 9g) 足の痛みを記録した日は、筋トレを足をかばう形にする
+await page.evaluate(() => { const r = window.__conditionRepo; const t = r.today(); r.state.recovery[t] = { ...(r.state.recovery[t] ?? {}), painLevel: 2, painLocation: 'foot' }; r.state.strength = r.state.strength.filter((x) => x.date !== t); r.persist(); });
+await nav('home');
+await page.waitForSelector('#ct-home >> text=（足をかばう）');
+await page.waitForSelector('#ct-home >> text=プッシュアップ（膝つき）');
+await shot('01h-foot-pain');
+await page.evaluate(() => { const r = window.__conditionRepo; r.state.recovery[r.today()].painLevel = 0; r.persist(); });
+
 // 10) ダークテーマでも表示できる
 await page.evaluate(() => setTheme('dark'));
 await nav('home');

@@ -58,9 +58,52 @@ const MENUS = {
  * slot: 週の中の役割（A: 脚 / B: 股関節・体幹 / C: 減量サーキット）。plus: 筋トレだけの日の強化版
  * rest: セット間の休憩（秒）の上書き { legs, other, next } / interval: ガイドの標準のインターバル（INTERVAL_PRESETS の key）
  */
-export const STRENGTH_MENUS = Object.freeze(Object.fromEntries(Object.entries(MENUS).map(([k, m]) => [k, Object.freeze({
+const BASE_MENUS = Object.fromEntries(Object.entries(MENUS).map(([k, m]) => [k, Object.freeze({
   ...m, slot: k.startsWith('circuit') ? 'C' : /B(Plus)?$/.test(k) ? 'B' : 'A', plus: k.endsWith('Plus'),
-})])));
+})]));
+
+// ---- 足をかばう日（足裏・足首・すね・ふくらはぎ・アキレス腱の痛み）のメニュー ----
+// 立つ種目・つま先で支える種目を、寝て（膝をついて）できる種目に替える
+const FOOT_ALT = {
+  splitsquat: ['slhipbridge', 'hipbridge'], squat: ['hipbridge', 'slhipbridge'], bulgarian: ['slhipbridge', 'hipbridge'], stepup: ['slhipbridge', 'hipbridge'],
+  lunge: ['adductor', 'clamshell', 'hipbridge'], slrdl: ['hipbridge', 'slhipbridge', 'clamshell'],
+  calf: ['clamshell', 'adductor', 'deadbug'], monsterwalk: ['clamshell', 'adductor'], copenhagen: ['adductor', 'clamshell'],
+  mountainclimber: ['deadbug', 'birddog'], pikepushup: ['birddog', 'pronerow', 'deadbug'],
+};
+const FOOT_ALT_REPS = { slhipbridge: 10, hipbridge: 15, clamshell: 15, adductor: 12, deadbug: 10, birddog: 10, pronerow: 12 };
+// 種目はそのままで、膝をついてやる（つま先を立てると足の裏が伸ばされるため）
+const FOOT_KNEE = new Set(['pushup', 'plank', 'sideplank']);
+export const FOOT_PAIN_AREAS = Object.freeze(['foot', 'shin', 'calf', 'achilles']);
+
+/** メニューを、足をかばう形にする（key は 元のkey + 'Foot'） */
+function footSafeOf(m) {
+  const used = new Set(m.items.map((i) => i.exerciseId).filter((id) => !FOOT_ALT[id]));
+  const list = [];
+  for (const it of m.items) {
+    const alts = FOOT_ALT[it.exerciseId];
+    if (!alts) { list.push(FOOT_KNEE.has(it.exerciseId) ? { ...it, name: `${it.name}（膝つき）` } : it); continue; }
+    const alt = alts.find((id) => !used.has(id));
+    if (!alt) continue; // 替えがない（もう入っている）なら外す
+    used.add(alt);
+    const e = EXERCISE_BY_ID[alt];
+    list.push({ exerciseId: alt, name: e.name, category: e.category, unit: e.unit, sets: it.sets, reps: FOOT_ALT_REPS[alt] ?? it.reps });
+  }
+  return Object.freeze({
+    ...m, key: `${m.key}Foot`, foot: true, items: list,
+    title: `${m.title.replace(/（.*）$/, '')}（足をかばう）`,
+    note: '足の痛みがある日用。立つ種目・つま先で支える種目を、寝てできる種目に替えています。プッシュアップ・プランクは膝をついて。痛みが出る種目は飛ばす',
+  });
+}
+
+export const STRENGTH_MENUS = Object.freeze({
+  ...BASE_MENUS,
+  ...Object.fromEntries(Object.values(BASE_MENUS).map((m) => { const f = footSafeOf(m); return [f.key, f]; })),
+});
+
+/** 足をかばうメニュー（もう足をかばう形ならそのまま） */
+export function footSafeMenu(menu) {
+  return menu && !menu.foot ? STRENGTH_MENUS[`${menu.key}Foot`] ?? menu : menu;
+}
 
 const PHASE_MENUS = {
   基礎期: ['baseA', 'baseB', 'circuitC'],
@@ -148,4 +191,36 @@ export function menuProgress(menu, record) {
     return { exerciseId: it.exerciseId, count, target: it.sets, done: Boolean(r && !r.partial) };
   });
   return { items, done: items.filter((i) => i.done).length };
+}
+
+/**
+ * 足（足裏・足首・すね・ふくらはぎ・アキレス腱）の痛みの記録が、今日か昨日にあるか。
+ * 体調の記録（recovery）と、ランの記録の痛みを見る
+ */
+export function lowerLegPain(state, today) {
+  const yest = addDays(today, -1);
+  const hit = (x) => (x?.painLevel ?? 0) > 0 && FOOT_PAIN_AREAS.includes(x.painLocation);
+  // 体調の記録は、今日の分があれば今日の分（「痛みなし」にすれば戻る）、なければ昨日の分を見る
+  const todayLog = state.recovery?.[today];
+  if (todayLog && todayLog.painLevel != null) return hit(todayLog) || (state.runs ?? []).some((r) => r.date === today && hit(r));
+  const runs = (state.runs ?? []).filter((r) => r.date === today || r.date === yest);
+  return hit(state.recovery?.[yest]) || runs.some(hit);
+}
+
+/**
+ * 今日の筋トレ（足の痛みがあれば、足をかばう形に）。
+ * 筋トレの予定がない日でも、足が痛くてランを休む日なら、その時期の B（股関節・体幹）を足をかばう形で出す
+ * @returns {{ menu: object|null, footPain: boolean }}
+ */
+export function strengthToday(state, today) {
+  const raceDate = state.settings.race.date;
+  const planned = strengthPlanOn(state.planSessions, today, raceDate);
+  if (!lowerLegPain(state, today)) return { menu: planned, footPain: false };
+  if (planned) return { menu: footSafeMenu(planned), footPain: true };
+  const runToday = state.planSessions.some((s) => s.date === today && !['rest', 'soccer', 'race'].includes(s.type) && s.status !== 'done');
+  const keys = PHASE_MENUS[phaseFor(today, raceDate)] ?? [];
+  const key = keys[1] ?? keys[0];
+  if (!runToday || !key) return { menu: null, footPain: true };
+  const light = ['回復週', '調整期'].includes(phaseFor(today, raceDate));
+  return { menu: footSafeMenu(STRENGTH_MENUS[(!light && REST_DAY_PLUS[key]) || key]), footPain: true };
 }

@@ -4,7 +4,7 @@ import { toSeries, latestEntry, windowAverage, currentTrend, classifyLossRate, f
 import { weekPlanSummary, sessionsOn, effectiveSession, sessionStatus, phaseFor, weeksBeforeRace } from './plan.js';
 import { assessReadiness, suggestAdjustment } from './readiness.js';
 import { dailyTargets, fuelingTips, planDeficit } from './nutrition.js';
-import { strengthPlanOn, strengthTargetFor } from './strengthPlan.js';
+import { strengthToday, strengthTargetFor } from './strengthPlan.js';
 import { workoutSteps } from './workout.js';
 import { mealsOn, sumNutrients, evaluateIntake, intakeAdvice, countedNutrients } from './meals.js';
 import { strengthWeekSummary, strengthAdvice } from './strength.js';
@@ -83,7 +83,7 @@ export function buildDashboard(state, today) {
   const strength = {
     week: strengthWeekSummary(state.strength, today), today: state.strength.filter((x) => x.date === today),
     advice: strengthAdvice(state.strength, today, strengthTarget), target: strengthTarget,
-    plan: strengthPlanOn(state.planSessions, today, s.race.date),
+    ...(() => { const t = strengthToday(state, today); return { plan: t.menu, footPain: t.footPain }; })(),
   };
   const tz = trainingZones(state, today);
   return {

@@ -9,7 +9,7 @@ import { fmtPace } from '../core/running.js';
 import { trainingZones, paceRangeFor, hrRangeFor } from '../core/fitness.js';
 import { describeChanges } from '../core/soccer.js';
 import { workoutSteps } from '../core/workout.js';
-import { weekStrengthPlan, STRENGTH_MENUS, menuProgress } from '../core/strengthPlan.js';
+import { weekStrengthPlan, STRENGTH_MENUS, menuProgress, strengthToday } from '../core/strengthPlan.js';
 import { stepsHtml, strengthPlanHtml } from './planExtras.js';
 import { termBtn, termKeyFor } from '../core/glossary.js';
 import { openExerciseGuide } from './exerciseGuide.js';
@@ -201,7 +201,9 @@ function dayContent(ctx, date, today) {
     return ['done', 'skipped', 'rest'].includes(st) ? planLine(s, st) : sessionBlock(s, dayRuns, date, today);
   });
   if (!sessions.length) parts.push('<div class="small muted">休養日</div>');
-  const menu = weekStrengthPlan(planSessions, date, ctx.repo.state.settings.race.date).find((x) => x.date === date)?.menu;
+  // 今日は、足の痛みがあれば足をかばう形（ランを休む日なら、筋トレだけの日のメニュー）
+  const menu = date === today ? strengthToday(ctx.repo.state, today).menu
+    : weekStrengthPlan(planSessions, date, ctx.repo.state.settings.race.date).find((x) => x.date === date)?.menu;
   if (menu) {
     const rec = ctx.repo.strengthForMenu(date, menu.key);
     // 予定のメニューの記録がなく、その日に別の筋トレを記録済みなら出さない
