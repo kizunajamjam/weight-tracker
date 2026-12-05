@@ -217,3 +217,16 @@ test('既定: ロング走は土日に毎週20km・平日は10kmまで。前の�
   const chosen = migrate(old, '2026-12-04').state; chosen.settings.training.longKm = null;
   assert.equal(migrate(chosen, '2026-12-04').state.settings.training.longKm, null, '一度入れたあとに「計画どおり」を選んだら、そのまま');
 });
+
+test('足の痛みを記録した日は、ロング走を休みに替える案と、足をかばう筋トレを出す', async () => {
+  const { buildDashboard } = await import('../js/core/summary.js');
+  const repo = new Repo(new MemStorage2(), () => '2026-12-05');
+  let vm = buildDashboard(repo.state, '2026-12-05');
+  assert.equal(vm.training.effective.type, 'long');
+  assert.equal(vm.strength.plan, null);
+  repo.upsertRecovery('2026-12-05', { painLevel: '1', painLocation: 'foot' });
+  vm = buildDashboard(repo.state, '2026-12-05');
+  assert.equal(vm.adjustment.to.type, 'rest', '違和感でも、ジョグにせず休み');
+  assert.equal(vm.strength.plan.key, 'baseBPlusFoot');
+  assert.equal(vm.strength.footPain, true);
+});

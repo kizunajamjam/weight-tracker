@@ -73,8 +73,12 @@ export function buildDashboard(state, today) {
   const weight = weightSummary(state, today);
   const training = todayTraining(state, today);
   const readiness = assessReadiness({ runs: state.runs, today, weightLossPctPerWeek: weight.trend?.pctPerWeek ?? null, plannedLossPctPerWeek: weight.plannedPct, recovery: recoveryWithGarmin(state), garminDaily: state.garmin?.data?.daily ?? null, weekCapKm: state.meta?.volumeCap?.cap ?? null });
-  const adjustment = training.session && !training.session.adjustment?.applied && !training.session.status && training.status === 'planned'
-    ? suggestAdjustment(training.effective, readiness) : null;
+  const st = strengthToday(state, today);
+  const pendingRun = training.session && !training.session.adjustment?.applied && !training.session.status && training.status === 'planned';
+  // 足（足裏・すね・ふくらはぎ・アキレス腱）が痛い日は、軽いジョグにも替えず休み（足をかばう筋トレに）
+  const footRest = st.footPain && pendingRun && !['rest', 'soccer'].includes(training.effective?.type) && !(training.effective?.type === 'race' && !training.effective?.tt)
+    ? { to: { type: 'rest', distanceKm: 0, title: '休養日（足をかばう筋トレ）', detail: '足の痛みが引くまで走らない。寝てできる筋トレとストレッチに替える' }, reason: '足の痛みのため、走らずに筋トレへ' } : null;
+  const adjustment = pendingRun ? footRest ?? suggestAdjustment(training.effective, readiness) : null;
   const daysToRace = diffDays(today, s.race.date);
   const week = weekPlanSummary(state.planSessions, state.runs, today, today);
   const lastRun = [...state.runs].filter((r) => r.date <= today).at(-1) ?? null;
@@ -83,7 +87,7 @@ export function buildDashboard(state, today) {
   const strength = {
     week: strengthWeekSummary(state.strength, today), today: state.strength.filter((x) => x.date === today),
     advice: strengthAdvice(state.strength, today, strengthTarget), target: strengthTarget,
-    ...(() => { const t = strengthToday(state, today); return { plan: t.menu, footPain: t.footPain }; })(),
+    plan: st.menu, footPain: st.footPain,
   };
   const tz = trainingZones(state, today);
   return {
