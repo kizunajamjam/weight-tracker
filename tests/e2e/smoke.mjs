@@ -310,6 +310,7 @@ await page.click('.sheet [data-close]');
 await page.waitForSelector('.sheet', { state: 'detached' });
 await page.click('#ct-runs .chip-btn[data-act="exercise-how"][data-ex="splitsquat"]');
 await page.waitForSelector('.sheet >> text=足を前後に大きく開いて立つ');
+assert.match(await page.getAttribute('.sheet a:has-text("動画で見る")', 'href'), /^https:\/\/www\.youtube\.com\/results\?search_query=/);
 await page.waitForTimeout(400); // シートのアニメーションを待つ
 await shot('08b-exercise-guide');
 await page.click('.sheet [data-close]');

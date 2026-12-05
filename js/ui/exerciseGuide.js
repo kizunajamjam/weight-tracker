@@ -11,6 +11,25 @@ export function exerciseLink(item, extra = '') {
   return `<button type="button" class="link how-link" data-act="exercise-how" data-ex="${esc(id)}">${esc(item.name)}</button>${extra}`;
 }
 
+// 動画を探すときの名前（アプリの名前では見つかりにくい種目は、よく使われる名前で）
+const VIDEO_QUERY = {
+  adductor: 'サイドライイング アダクション 内転筋',
+  pronerow: 'プローンロウ 自重 うつ伏せ',
+  slhipbridge: 'シングルレッグ ヒップリフト',
+  hipbridge: 'ヒップリフト',
+  slrdl: '片脚ルーマニアンデッドリフト 自重',
+  splitsquat: 'スプリットスクワット',
+  monsterwalk: 'モンスターウォーク',
+  deadbug: 'デッドバグ 体幹',
+  birddog: 'バードドッグ 体幹',
+};
+
+/** その種目のやり方の動画を YouTube で探すリンク */
+export function videoUrl(id) {
+  const q = VIDEO_QUERY[id] ?? EXERCISE_BY_ID[id]?.name;
+  return q ? `https://www.youtube.com/results?search_query=${encodeURIComponent(`${q} やり方`)}` : null;
+}
+
 export function guideHtml(id) {
   const g = EXERCISE_GUIDE[id];
   if (!g) return '<div class="small muted">説明はまだありません。</div>';
@@ -26,6 +45,7 @@ export function guideHtml(id) {
       <div class="stat"><div class="lbl">楽にするなら</div><div class="small">${esc(g.easier)}</div></div>
       <div class="stat"><div class="lbl">きつくするなら</div><div class="small">${esc(g.harder)}</div></div>
     </div>
+    ${videoUrl(id) ? `<div class="mt8"><a class="link" href="${esc(videoUrl(id))}" target="_blank" rel="noopener">${icon('play')}動画で見る（YouTube で検索）</a></div>` : ''}
     <div class="xsmall muted mt8">痛み（筋肉痛ではない鋭い痛み）が出たら中止してください。</div>
     <button class="btn btn-primary btn-block mt12" data-close>閉じる</button>`;
 }
