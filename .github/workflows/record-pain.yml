@@ -1,0 +1,33 @@
+# 痛みの記録を1件入れて、その日のランを体調に合わせて調整する（手動実行のみ）
+# 公開リポジトリのため、記録の値はログに出さない（スクリプトがイベントファイルから直接読む）。
+name: Record pain
+run-name: Record pain
+
+on:
+  workflow_dispatch:
+    inputs:
+      data:
+        description: '日付:部位:レベル（例: 2026-12-05:foot:2）'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    if: github.repository == 'kizunajamjam/weight-tracker'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Record
+        # 注意: inputs.data をここ（env や run）に書かないこと。ログに値が表示されてしまう
+        run: node scripts/record-pain.mjs
+        env:
+          TZ: Asia/Tokyo
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_UID: ${{ secrets.FIREBASE_UID }}
