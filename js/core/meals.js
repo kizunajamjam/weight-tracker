@@ -3,6 +3,9 @@ import { addDays } from './date.js';
 
 export const MEAL_SLOTS = Object.freeze({ breakfast: '朝食', lunch: '昼食', dinner: '夕食', snack: '間食' });
 
+/** 作り置きの弁当など、先の日の食事を何日先まで入れておけるか */
+export const MEAL_AHEAD_DAYS = 7;
+
 export const NUTRIENTS = Object.freeze([
   { key: 'kcal', label: 'カロリー', unit: 'kcal', digits: 0 },
   { key: 'protein', label: 'タンパク質', unit: 'g', digits: 1 },

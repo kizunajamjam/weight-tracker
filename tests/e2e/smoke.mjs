@@ -256,6 +256,24 @@ assert.equal(st.meals.length, 4);
 assert.equal(st.meals.find((m) => m.name === 'ごはん').kcal, 351, '×1.5');
 await shot('07-meals');
 
+// 作り置きの弁当: 明日の昼に入れて、あさっては「前日と同じ」でコピー
+await page.click('#ct-meals [data-act="next"]');
+await page.waitForSelector('#ct-meals >> text=先に入れておく食事です');
+await page.click('#ct-meals [data-act="add"][data-slot="lunch"]');
+await page.click('.sheet [data-act="manual"]');
+await page.fill('.sheet [name="name"]', '手作り弁当');
+await page.fill('.sheet [name="kcal"]', '600');
+await page.click('.sheet button[type="submit"]');
+await page.waitForSelector('.sheet', { state: 'detached' });
+await page.click('#ct-meals [data-act="next"]');
+await page.click('#ct-meals [data-act="add"][data-slot="lunch"]');
+await page.click('.sheet [data-act="copy"]');
+await page.waitForSelector('#ct-meals >> text=手作り弁当');
+await shot('07b-meals-ahead');
+st = await cond();
+assert.equal(st.meals.filter((m) => m.name === '手作り弁当').length, 2, '明日とあさって');
+await page.click('#ct-meals [data-act="today"]');
+
 // AI で記録（文章 → AI の答えを貼り付け → 読み込み → 記録）
 const mealsBefore = (await cond()).meals.length;
 await page.click('#ct-meals [data-ai-box] summary');
@@ -380,7 +398,7 @@ await page.waitForSelector('#account-signed-in', { state: 'visible' });
 await page.waitForFunction(() => window.__fake.doc?.records && window.__fake.doc?.condition);
 let doc = await page.evaluate(() => window.__fake.doc);
 assert.equal(JSON.parse(doc.condition).runs.length, 1);
-assert.equal(JSON.parse(doc.condition).meals.length, 7, '食事も同期（手入力4品＋AI で3品）');
+assert.equal(JSON.parse(doc.condition).meals.length, 9, '食事も同期（手入力4品＋先の日の弁当2品＋AI で3品）');
 assert.equal(JSON.parse(doc.condition).strength.length, 1, '筋トレも同期');
 assert.ok(doc.records.length >= 6);
 assert.ok(await page.evaluate(() => window.__fake.writes.every((w) => w.opts?.merge)), 'すべて merge で書き込む');

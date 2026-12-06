@@ -186,6 +186,14 @@ test('Repo: 食事（プリセット・倍率・コピー・編集・削除）',
   assert.ok(repo.state.mealPresets.some((p) => p.name === '自家製カレー'));
 });
 
+test('Repo: 作り置きの弁当を先の日に入れて、次の日へコピー（7日先まで）', () => {
+  const repo = new Repo(new MemStorage(), () => '2026-12-06');
+  repo.addMeal({ date: '2026-12-07', slot: 'lunch', name: '手作り弁当', amount: '1個', kcal: 600, protein: 30, fat: 15, carbs: 80, salt: 2 });
+  for (const d of ['2026-12-08', '2026-12-09', '2026-12-10']) assert.equal(repo.copyMeals(repo.state.meals.at(-1).date, d, 'lunch'), 1);
+  assert.deepEqual(repo.state.meals.map((m) => m.date), ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10']);
+  assert.throws(() => repo.addMeal({ date: '2026-12-14', slot: 'lunch', name: '弁当' }), /7日先/);
+});
+
 test('Repo: コンディションと筋トレ', () => {
   const repo = new Repo(new MemStorage(), () => '2026-12-02');
   repo.upsertRecovery('2026-12-02', { sleepHours: 7, fatigue: 2, condition: 4 });

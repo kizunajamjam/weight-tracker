@@ -133,7 +133,7 @@ export function nutritionDay(state, date, today) {
   // 推定の食事は悲観的に数える（設定でオフにできる）
   const totals = sumNutrients(meals.map((m) => countedNutrients(m, s.nutrition.conservative !== false)));
   // その日が終わったか、夕食まで記録済みなら「確定」として不足も判定する
-  const complete = date < today || meals.some((m) => m.slot === 'dinner');
+  const complete = date < today || (date === today && meals.some((m) => m.slot === 'dinner')); // 先の日（作り置きを入れた日）はまだ判定しない
   const evals = evaluateIntake(totals, targets, { complete });
   return { date, targets, totals, meals, complete, evals, tips, deficit, advice: meals.length ? intakeAdvice(evals, targets.dayType, { complete }) : [] };
 }

@@ -60,7 +60,10 @@ test('食事・メニューのバリデーション', () => {
   assert.equal(validateMeal({ date: '2026-12-01', slot: 'x', name: 'a' }).errors.slot != null, true);
   assert.ok(validateMeal({ date: '2026-12-01', slot: 'lunch', name: '' }).errors.name);
   assert.ok(validateMeal({ date: '2026-12-01', slot: 'lunch', name: 'a', kcal: -1 }).errors.kcal);
-  assert.ok(validateMeal({ date: '2026-12-02', slot: 'lunch', name: 'a' }, { today: '2026-12-01' }).errors.date);
+  // 作り置きの弁当などは7日先まで入れられる
+  assert.ok(validateMeal({ date: '2026-12-02', slot: 'lunch', name: 'a' }, { today: '2026-12-01' }).ok);
+  assert.ok(validateMeal({ date: '2026-12-08', slot: 'lunch', name: 'a' }, { today: '2026-12-01' }).ok);
+  assert.ok(validateMeal({ date: '2026-12-09', slot: 'lunch', name: 'a' }, { today: '2026-12-01' }).errors.date);
   assert.equal(validateMeal({ date: '2026-12-01', slot: 'lunch', name: 'a', protein: '12.34' }).value.protein, 12.3);
   assert.ok(validatePreset({ name: 'カレー', kcal: 800 }).ok);
   assert.ok(validatePreset({ name: '', kcal: 800 }).errors.name);
@@ -105,6 +108,9 @@ test('推定の食事は悲観的に数える（食塩・脂質・カロリー�
   const { DEFAULT_SETTINGS } = await import('../js/core/config.js');
   const state = { settings: structuredClone(DEFAULT_SETTINGS), weights: {}, planSessions: [], meals: [{ ...est, id: 'm1', date: '2026-12-01', slot: 'lunch' }] };
   assert.equal(nutritionDay(state, '2026-12-01', '2026-12-01').totals.salt, 2.4);
+  // 先の日は夕食まで入れてあっても、まだ不足を判定しない
+  state.meals.push({ ...est, id: 'm2', date: '2026-12-03', slot: 'dinner' });
+  assert.equal(nutritionDay(state, '2026-12-03', '2026-12-01').complete, false);
 });
 
 test('歩数の分だけ目標カロリーを調整（悲観的: 多い分は7割、少ない分は1日が終わってから。ランの歩数は除く）', async () => {

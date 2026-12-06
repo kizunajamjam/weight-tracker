@@ -1,6 +1,6 @@
 // 第2段階の入力フォーム: 食事・よく食べるメニュー・朝のチェックイン（体調）・筋トレ
 import { esc, openSheet, showErrors, bindSeg, segHtml, toast, fmtKg, clearErrorsOnInput } from './dom.js';
-import { MEAL_SLOTS, NUTRIENTS, sortPresets } from '../core/meals.js';
+import { MEAL_SLOTS, NUTRIENTS, MEAL_AHEAD_DAYS, sortPresets } from '../core/meals.js';
 import { PAIN_LEVELS, PAIN_LOCATIONS } from '../core/config.js';
 import { STRENGTH_CATEGORIES, EXERCISES, EXERCISE_BY_ID, TEMPLATES, lastSession } from '../core/strength.js';
 import { formatMD, addDays } from '../core/date.js';
@@ -39,7 +39,7 @@ export function openMealForm(ctx, { meal = null, date, slot } = {}) {
   const today = ctx.today();
   const v = meal ?? { date: date ?? today, slot: slot ?? guessSlot(), name: '', amount: '' };
   const body = `<form novalidate>
-    <div class="inline-fields"><div class="field"><label>日付</label><input type="date" name="date" value="${esc(v.date)}" max="${today}"><div class="err" data-err="date"></div></div></div>
+    <div class="inline-fields"><div class="field"><label>日付</label><input type="date" name="date" value="${esc(v.date)}" max="${addDays(today, MEAL_AHEAD_DAYS)}"><div class="err" data-err="date"></div></div></div>
     <div class="field"><span class="lbl">区分</span>${segHtml('slot', slotOpts, v.slot)}<div class="err" data-err="slot"></div></div>
     <div class="inline-fields">
       <div class="field" style="flex:2"><label>食品名</label><input type="text" name="name" maxlength="40" value="${esc(v.name)}" placeholder="例: 鶏むね肉の定食"><div class="err" data-err="name"></div></div>

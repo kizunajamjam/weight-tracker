@@ -3,7 +3,8 @@
 // 1. buildMealPrompt: AI に送る文（形式の指定・よく食べるメニューの値・食べたもの）を作る
 // 2. parseMealReply : AI の答え（JSON。前後の説明文や ``` があってもよい）を読み取り、食事の記録の形にする
 
-import { MEAL_SLOTS, NUTRIENTS } from './meals.js';
+import { MEAL_SLOTS, NUTRIENTS, MEAL_AHEAD_DAYS } from './meals.js';
+import { addDays } from './date.js';
 import { validateMeal } from './validation.js';
 
 const SLOT_ALIASES = [
@@ -134,7 +135,7 @@ export function parseMealReply(text, { defaultDate, today, presets = [], existin
   const data = extractJson(text);
   if (!data) return { ok: false, error: 'JSON が見つかりませんでした。AI の答えを全部コピーして貼り付けてください。', date: defaultDate, meals: [], skipped: [] };
   const list = Array.isArray(data) ? data : Array.isArray(data.meals) ? data.meals : Array.isArray(data.items) ? data.items : [];
-  const d = typeof data.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.date) && data.date <= today ? data.date : defaultDate;
+  const d = typeof data.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.date) && data.date <= addDays(today, MEAL_AHEAD_DAYS) ? data.date : defaultDate;
   const meals = [];
   const skipped = [];
   for (const raw of list) {

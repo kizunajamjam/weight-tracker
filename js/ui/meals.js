@@ -4,7 +4,7 @@ import { icon } from './icons.js';
 import { buildMealPrompt, parseMealReply } from '../core/mealImport.js';
 import { openMealForm, openQuickAdd, openPresetForm } from './careForms.js';
 import { nutritionDay } from '../core/summary.js';
-import { MEAL_SLOTS, NUTRIENTS, INTAKE_STATUS, mealsBySlot, sortPresets, sumNutrients, countedNutrients, CONSERVATIVE } from '../core/meals.js';
+import { MEAL_SLOTS, MEAL_AHEAD_DAYS, NUTRIENTS, INTAKE_STATUS, mealsBySlot, sortPresets, sumNutrients, countedNutrients, CONSERVATIVE } from '../core/meals.js';
 import { DAY_TYPE_LABELS, STEP_BASELINE } from '../core/nutrition.js';
 import { addDays, formatMD, formatShort } from '../core/date.js';
 
@@ -12,7 +12,9 @@ const ui = { date: null, aiOpen: false, aiText: '', aiReply: '', aiResult: null 
 
 export function renderMeals(root, ctx) {
   const today = ctx.today();
-  if (!ui.date || ui.date > today) ui.date = today;
+  const last = addDays(today, MEAL_AHEAD_DAYS); // 作り置きの弁当などは先の日にも入れられる
+  if (!ui.date || ui.date > last) ui.date = today;
+  const ahead = ui.date > today;
   const state = ctx.repo.state;
   const day = nutritionDay(state, ui.date, today);
   const bySlot = mealsBySlot(state.meals, ui.date);
@@ -21,9 +23,10 @@ export function renderMeals(root, ctx) {
       <div class="row between">
         <button class="btn btn-ghost btn-sm" data-act="prev" aria-label="前の日">‹</button>
         <div class="center"><strong>${esc(formatMD(ui.date))}</strong>
-          <div>${ui.date === today ? '<span class="xsmall muted">今日</span>' : '<button class="link" data-act="today">今日へ</button>'}</div></div>
-        <button class="btn btn-ghost btn-sm" data-act="next" ${ui.date >= today ? 'disabled' : ''} aria-label="次の日">›</button>
+          <div>${ui.date === today ? '<span class="xsmall muted">今日</span>' : `${ahead ? '<span class="xsmall muted">先の日 · </span>' : ''}<button class="link" data-act="today">今日へ</button>`}</div></div>
+        <button class="btn btn-ghost btn-sm" data-act="next" ${ui.date >= last ? 'disabled' : ''} aria-label="次の日">›</button>
       </div>
+      ${ahead ? '<div class="xsmall muted mt4 center">先に入れておく食事です。食べなかったらタップして削除してください。次の日も同じなら「＋ 追加」→「前日と同じ」が便利です</div>' : ''}
     </div>
     ${aiCard()}
     ${intakeCard(day, state.settings.nutrition.conservative !== false)}

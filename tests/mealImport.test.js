@@ -39,7 +39,12 @@ test('答えの読み取り: 区分の日本語・キーの別名・数値の文
   assert.match(r.skipped[0].reason, /朝食・昼食/);
 });
 
-test('未来の日付は選んでいる日に・同じものを2回貼っても二重にしない', () => {
+test('7日先までの日付はそのまま（作り置きの弁当など）', () => {
+  const reply = '{"date":"2026-12-04","meals":[{"slot":"lunch","name":"弁当","amount":"1個","kcal":600,"protein":30,"fat":15,"carbs":80,"salt":2}]}';
+  assert.equal(parseMealReply(reply, { defaultDate: '2026-12-01', today: '2026-12-01', presets }).date, '2026-12-04');
+});
+
+test('遠すぎる未来の日付は選んでいる日に・同じものを2回貼っても二重にしない', () => {
   const reply = '{"date":"2027-05-01","meals":[{"slot":"snack","name":"バナナ","amount":"1本","kcal":93,"protein":1.1,"fat":0.2,"carbs":22.5,"salt":0}]}';
   const r1 = parseMealReply(reply, { defaultDate: '2026-12-01', today: '2026-12-01', presets });
   assert.equal(r1.date, '2026-12-01');

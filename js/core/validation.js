@@ -1,8 +1,8 @@
 // 入力データのバリデーション（純粋関数）
 // 戻り値: { ok: boolean, errors: { field: message }, value: 正規化済みデータ }
-import { isValidDateStr } from './date.js';
+import { isValidDateStr, addDays } from './date.js';
 import { RUN_TYPES, PLAN_TYPES, PAIN_LOCATIONS, SKIP_REASONS } from './config.js';
-import { MEAL_SLOTS, NUTRIENTS } from './meals.js';
+import { MEAL_SLOTS, NUTRIENTS, MEAL_AHEAD_DAYS } from './meals.js';
 import { STRENGTH_CATEGORIES } from './strength.js';
 
 const num = (v) => (v === '' || v == null ? null : typeof v === 'number' ? v : Number(String(v).trim().replace(',', '.')));
@@ -155,7 +155,8 @@ export function validateMeal(input, { today } = {}) {
     presetId: input.presetId || null,
   };
   if (!isValidDateStr(v.date)) errors.date = '日付が正しくありません';
-  else if (today && v.date > today) errors.date = '未来の日付には記録できません';
+  // 作り置きの弁当などは、先の日にも入れておける
+  else if (today && v.date > addDays(today, MEAL_AHEAD_DAYS)) errors.date = `${MEAL_AHEAD_DAYS}日先までにしてください`;
   if (!MEAL_SLOTS[v.slot]) errors.slot = '食事の区分を選択してください';
   if (!v.name) errors.name = '食品名を入力してください';
   else if (v.name.length > 40) errors.name = '40文字以内にしてください';
