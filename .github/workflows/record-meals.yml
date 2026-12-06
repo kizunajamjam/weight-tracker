@@ -1,0 +1,33 @@
+# 同じ食事を何日かまとめて入れる（作り置きの弁当など）（手動実行のみ）
+# 公開リポジトリのため、記録の値はログに出さない（スクリプトがイベントファイルから直接読む）。
+name: Record meals
+run-name: Record meals
+
+on:
+  workflow_dispatch:
+    inputs:
+      data:
+        description: 'JSON（例: {"from":"2026-12-06","to":"2026-12-10","slot":"lunch","name":"弁当","amount":"1個","kcal":466,"protein":28,"fat":11.5,"carbs":65.8,"salt":1.6,"preset":true}）'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    if: github.repository == 'kizunajamjam/weight-tracker'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Record
+        # 注意: inputs.data をここ（env や run）に書かないこと。ログに値が表示されてしまう
+        run: node scripts/record-meals.mjs
+        env:
+          TZ: Asia/Tokyo
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_UID: ${{ secrets.FIREBASE_UID }}
