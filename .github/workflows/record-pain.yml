@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       data:
-        description: '日付:部位:レベル（例: 2026-12-05:foot:2）'
+        description: '日付:部位:レベル（例: 2026-12-05:foot:2）。末尾に :next で次の日のランも休みに（例: 2026-12-07:foot:1:next）'
         required: true
         type: string
 
