@@ -6,7 +6,8 @@ import { renderRunning } from './running.js';
 import { renderStretchTab } from './stretch.js';
 import { openStrengthForm, strengthLine, openCheckinForm, recoverySummary, garminDailyLine } from './careForms.js';
 import { recoveryWithGarmin } from '../core/summary.js';
-import { stepsFor, stepsSummary } from '../core/health.js';
+import { stepsFor, stepsSummary, todaySteps } from '../core/health.js';
+import { STEP_BASELINE } from '../core/nutrition.js';
 import { STRENGTH_CATEGORIES, strengthWeekSummary, categoryLastDone, strengthAdvice } from '../core/strength.js';
 import { weekStrengthPlan } from '../core/strengthPlan.js';
 import { exerciseListCard, openExerciseGuide } from './exerciseGuide.js';
@@ -88,6 +89,8 @@ function renderRecovery(root, ctx) {
   const avgSleep = last7.length ? Math.round((last7.reduce((a, b) => a + b, 0) / last7.length) * 10) / 10 : null;
   const readiness = assessReadiness({ runs: ctx.repo.state.runs, today, recovery: rec, garminDaily: gDaily, weekCapKm: ctx.repo.state.meta?.volumeCap?.cap ?? null });
   const rl = READINESS_LEVELS[readiness.level];
+  // 歩数（14日）。今日は途中の値
+  const stepDays = dateRange(addDays(today, -13), today).map((d) => ({ date: d, steps: (d === today ? todaySteps(ctx.repo.state, d) : stepsFor(ctx.repo.state, d))?.steps ?? null }));
   root.innerHTML = `
     <button class="btn btn-primary btn-block mb8" data-act="add">${manual[today] ? '今日のコンディションを編集' : '＋ 今日のコンディションを記録'}</button>
     <div class="card">
@@ -101,6 +104,8 @@ function renderRecovery(root, ctx) {
     </div>
     ${dates.length ? `<div class="card"><div class="card-title">睡眠と疲労感（14日）</div><div class="chart sm"><canvas id="ct-recovery-chart"></canvas></div>
       <div class="xsmall muted mt4">棒＝睡眠時間、線＝起床時の疲労感（1 元気〜5 疲労困憊）</div></div>` : ''}
+    ${stepDays.some((d) => d.steps != null) ? `<div class="card"><div class="card-title">歩数（14日）</div><div class="chart sm"><canvas id="ct-steps-chart"></canvas></div>
+      <div class="xsmall muted mt4">棒＝その日の歩数（今日は途中までなので薄い色）、点線＝${STEP_BASELINE.toLocaleString()}歩（これより多く歩いた分だけ、食事の目標カロリーが増えます）</div></div>` : ''}
     <div class="card"><div class="card-title">記録（タップで編集・削除）</div>
       ${dates.slice(0, ui.recoveryLimit).map((d) => `<div class="list-item clickable" data-rec="${d}">
         <div class="main"><div class="title">${esc(formatMD(d))}</div>${manual[d] ? `<div class="meta">${esc(recoverySummary(manual[d]))}</div>` : ''}${gDaily[d] ? `<div class="meta">${esc(garminDailyLine(gDaily[d]))}</div>` : ''}${(() => { const st = stepsFor(ctx.repo.state, d); return st ? `<div class="meta">${icon('steps')}${st.steps.toLocaleString()}歩</div>` : ''; })()}</div><span class="muted">›</span></div>`).join('')
@@ -128,6 +133,21 @@ function renderRecovery(root, ctx) {
           x: dateAxis(labels, 7),
           y: { min: 0, max: 10, ticks: { ...TICK, callback: (v) => `${v}h` }, grid: { color: GRID } },
           y2: { position: 'right', min: 1, max: 5, ticks: { ...TICK, stepSize: 1 }, grid: { display: false } },
+        } },
+    });
+  }
+  if (stepDays.some((d) => d.steps != null)) {
+    const labels = stepDays.map((d) => formatShort(d.date));
+    renderChart('ct-steps-chart', {
+      type: 'bar',
+      data: { labels, datasets: [
+        { type: 'bar', label: '歩数', data: stepDays.map((d) => d.steps), backgroundColor: stepDays.map((d) => (d.date === today ? 'rgba(234,88,12,.3)' : 'rgba(234,88,12,.7)')), borderRadius: 4 },
+        { type: 'line', label: `${STEP_BASELINE.toLocaleString()}歩`, data: stepDays.map(() => STEP_BASELINE), borderColor: '#64748b', borderWidth: 1.5, borderDash: [5, 4], pointRadius: 0 },
+      ] },
+      options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { display: false } },
+        scales: {
+          x: dateAxis(labels, 7),
+          y: { min: 0, suggestedMax: 12000, ticks: { ...TICK, callback: (v) => (v >= 1000 ? `${v / 1000}k` : v) }, grid: { color: GRID } },
         } },
     });
   }

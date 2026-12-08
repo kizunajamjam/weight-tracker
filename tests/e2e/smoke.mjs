@@ -469,6 +469,11 @@ await page.goto(url('2026-12-03'));
 await page.waitForSelector('#ct-home >> text=Garmin: 睡眠 6.8h（スコア78）');
 await page.waitForSelector('#ct-home >> text=昨日 9,876');  // ヘルスケアの歩数（Garmin より優先）
 await shot('12-home-garmin');
+// 回復タブに歩数のグラフ（14日）
+await nav('runs');
+await page.click('#ct-runs [data-seg="ttab"] button[data-v="recovery"]');
+await page.waitForSelector('#ct-steps-chart');
+await shot('12b-steps-chart');
 
 // 9c) サッカーの予定を貼り付けて取り込み → 練習が組み替わる
 await nav('plan');
