@@ -1,4 +1,5 @@
 // 大会・減量計画・連携・バックアップの設定（右上の⚙ の画面に表示）
+import { STEP_BASELINE } from '../core/nutrition.js';
 import { esc, showErrors, toast, fmtKg } from './dom.js';
 import { icon } from './icons.js';
 import { validateSettings } from '../core/validation.js';
@@ -28,6 +29,8 @@ export function renderGoalSettings(root, ctx) {
         <div class="xsmall muted">1日のカロリー赤字を計画の減り方から自動で決めます（上限 ${esc(s.nutrition.maxDeficitKcal ?? 700)}kcal）。</div></div>
       <div class="field"><label class="row"><input type="checkbox" name="conservative" ${s.nutrition.conservative !== false ? 'checked' : ''}> 推定の食事は悲観的に数える（おすすめ）</label>
         <div class="xsmall muted">推定（AI・手入力）は 食塩+20%・脂質とカロリー+10%・タンパク質−10%・炭水化物−5% で数えます。</div></div>
+      <div class="field"><label class="row"><input type="checkbox" name="stepsBonus" ${s.nutrition.stepsBonus === true ? 'checked' : ''}> 多く歩いた日は目標カロリーを増やす</label>
+        <div class="xsmall muted">オンにすると、${STEP_BASELINE.toLocaleString()}歩（ランの分を除く）より多い分の7割を目標に足します。少なかった日に減らすのは、オフでも同じです。</div></div>
       <div class="field" data-deficit-manual ${s.nutrition.deficitAuto !== false ? 'hidden' : ''}><label>1日の目標カロリー赤字 (kcal)</label><input type="number" name="deficitKcal" inputmode="numeric" step="50" value="${esc(s.nutrition.deficitKcal)}"><div class="err" data-err="deficitKcal"></div>
         <div class="xsmall muted">目安 300〜500kcal。糖質の下限は練習内容に応じて自動で確保します。</div></div>
       <div class="xsmall muted mb8">身長 ${esc(s.body.heightCm)}cm · 目標体重 ${fmtKg(s.body.targetWeight)}kg（下の「体重の目標」で変更できます）</div>
@@ -182,7 +185,7 @@ function bindGoal(root, ctx) {
     showErrors(form, res.errors);
     if (!res.ok) { toast(Object.values(res.errors)[0]); return; }
     const v = res.value;
-    const { raceChanged } = ctx.repo.updateSettings({ race: { date: v.raceDate, targetTimeSec: v.targetTimeSec }, nutrition: { deficitAuto: v.deficitAuto, conservative: form.conservative.checked, ...(v.deficitKcal != null ? { deficitKcal: v.deficitKcal } : {}) } });
+    const { raceChanged } = ctx.repo.updateSettings({ race: { date: v.raceDate, targetTimeSec: v.targetTimeSec }, nutrition: { deficitAuto: v.deficitAuto, conservative: form.conservative.checked, stepsBonus: form.stepsBonus.checked, ...(v.deficitKcal != null ? { deficitKcal: v.deficitKcal } : {}) } });
     toast('設定を保存しました');
     if (raceChanged && confirm('大会日または目標タイムが変わりました。練習計画（未着手分）を作り直しますか？')) ctx.repo.regeneratePlan();
   });

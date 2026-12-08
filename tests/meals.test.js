@@ -123,7 +123,16 @@ test('歩数の分だけ目標カロリーを調整（悲観的: 多い分は7�
   assert.equal(stepsKcal({ weightKg: 70, steps: { steps: 40000, complete: true } }), 400, '上限');
   assert.equal(stepsKcal({ weightKg: 70, steps: { steps: 0, complete: true } }), -250, '下限');
   const base = dailyTargets({ weightKg: 70, session: null, settings: DEFAULT_SETTINGS.nutrition });
-  const walk = dailyTargets({ weightKg: 70, session: null, settings: DEFAULT_SETTINGS.nutrition, steps: { steps: 15000, complete: false } });
-  assert.ok(walk.kcal > base.kcal && walk.stepsKcal === 200);
-  assert.ok(walk.estimatedDeficit >= base.estimatedDeficit, '赤字（減量のペース）は減らない');
+  const on = { ...DEFAULT_SETTINGS.nutrition, stepsBonus: true };
+  const baseOn = dailyTargets({ weightKg: 70, session: null, settings: on });
+  const walk = dailyTargets({ weightKg: 70, session: null, settings: on, steps: { steps: 15000, complete: false } });
+  assert.ok(walk.kcal > baseOn.kcal && walk.stepsKcal === 200);
+  assert.ok(walk.estimatedDeficit >= baseOn.estimatedDeficit, '赤字（減量のペース）は減らない');
+  // 既定（オフ）: 多く歩いても増やさない。少なかった日に減らすのは同じ
+  const off = dailyTargets({ weightKg: 70, session: null, settings: DEFAULT_SETTINGS.nutrition, steps: { steps: 15000, complete: true } });
+  assert.equal(off.stepsKcal, 0);
+  assert.equal(off.kcal, base.kcal);
+  assert.equal(off.stepsBonus, false);
+  assert.equal(dailyTargets({ weightKg: 70, session: null, settings: DEFAULT_SETTINGS.nutrition, steps: { steps: 3000, complete: true } }).stepsKcal, -140);
+  assert.equal(stepsKcal({ weightKg: 70, steps: { steps: 12000, complete: true }, bonus: false }), 0);
 });

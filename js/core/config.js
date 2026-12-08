@@ -43,6 +43,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
     deficitKcal: 500,         // 1日あたりの目標カロリー赤字（自動がオフのとき）
     deficitAuto: true,        // 減量計画のペースからカロリー赤字を自動で決める
     maxDeficitKcal: 700,      // 自動のときの上限（これ以上は練習の質が落ちやすい）
+    stepsBonus: false,        // 多く歩いた日に目標カロリーを増やす（少なかった日に減らすのは常に）
     conservative: true,       // 推定の食事は悲観的に見積もる（食塩・脂質・カロリーは多め、タンパク質・炭水化物は少なめ）
     proteinGPerKg: 2.0,
     fatGPerKg: 0.8,

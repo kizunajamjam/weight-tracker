@@ -105,7 +105,7 @@ function renderRecovery(root, ctx) {
     ${dates.length ? `<div class="card"><div class="card-title">睡眠と疲労感（14日）</div><div class="chart sm"><canvas id="ct-recovery-chart"></canvas></div>
       <div class="xsmall muted mt4">棒＝睡眠時間、線＝起床時の疲労感（1 元気〜5 疲労困憊）</div></div>` : ''}
     ${stepDays.some((d) => d.steps != null) ? `<div class="card"><div class="card-title">歩数（14日）</div><div class="chart sm"><canvas id="ct-steps-chart"></canvas></div>
-      <div class="xsmall muted mt4">棒＝その日の歩数（今日は途中までなので薄い色）、点線＝${STEP_BASELINE.toLocaleString()}歩（これより多く歩いた分だけ、食事の目標カロリーが増えます）</div></div>` : ''}
+      <div class="xsmall muted mt4">棒＝その日の歩数（今日は途中までなので薄い色）、点線＝${STEP_BASELINE.toLocaleString()}歩（${ctx.repo.state.settings.nutrition.stepsBonus === true ? 'これより多く歩いた分だけ、食事の目標カロリーが増えます' : '1日が終わってこれより少なかった分は、食事の目標カロリーを減らします'}）</div></div>` : ''}
     <div class="card"><div class="card-title">記録（タップで編集・削除）</div>
       ${dates.slice(0, ui.recoveryLimit).map((d) => `<div class="list-item clickable" data-rec="${d}">
         <div class="main"><div class="title">${esc(formatMD(d))}</div>${manual[d] ? `<div class="meta">${esc(recoverySummary(manual[d]))}</div>` : ''}${gDaily[d] ? `<div class="meta">${esc(garminDailyLine(gDaily[d]))}</div>` : ''}${(() => { const st = stepsFor(ctx.repo.state, d); return st ? `<div class="meta">${icon('steps')}${st.steps.toLocaleString()}歩</div>` : ''; })()}</div><span class="muted">›</span></div>`).join('')

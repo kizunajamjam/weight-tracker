@@ -167,7 +167,8 @@ function stepsNote(t) {
   const st = `${t.steps.toLocaleString()}歩`;
   const text = t.stepsKcal > 0 ? `歩数 ${st} の分、目標を +${t.stepsKcal}kcal（${STEP_BASELINE.toLocaleString()}歩より多い分の7割。ランの歩数は除く）`
     : t.stepsKcal < 0 ? `歩数 ${st} が少なかった分、目標を ${t.stepsKcal}kcal`
-      : `歩数 ${st}。${STEP_BASELINE.toLocaleString()}歩（ランの分を除く）より多く歩くと、その分目標カロリーが増えます`;
+      : t.stepsBonus ? `歩数 ${st}。${STEP_BASELINE.toLocaleString()}歩（ランの分を除く）より多く歩くと、その分目標カロリーが増えます`
+        : `歩数 ${st}。多く歩いた日も目標カロリーは増やしません（設定で変えられます）`;
   return `<div class="xsmall muted mt8">${icon('steps')}${text}。</div>`;
 }
 
